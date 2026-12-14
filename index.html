@@ -364,6 +364,64 @@ border-radius: 9999px; background: #fbe9f1; color: var(--pink-deep);
 .owner-links { display: grid; gap: 10px; margin-top: 14px;}
 .owner-links .big-btn { justify-content: space-between; font-size: 16px;}
 .owner-note { font-size: 14px; font-weight: 700; color: var(--dim); line-height: 1.8; margin: 12px 0 0;}
+/* 後台是整頁，不是跳出的小卡：進去後換掉整個畫面，
+首頁插圖、標題、頁尾、浮標、底部導覽和蝴蝶結都不在 */
+body.owner-mode { padding-bottom: calc(28px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));}
+body.owner-mode .bg-art,
+body.owner-mode .snow-layer,
+body.owner-mode header.shop,
+body.owner-mode footer.shop,
+body.owner-mode .float-actions,
+body.owner-mode .bottom-nav,
+body.owner-mode .owner-btn { display: none;}
+.owner-page {
+position: relative; width: 100vw; margin-left: calc(50% - 50vw);
+min-height: 100dvh; background: var(--surface);
+padding: calc(22px + env(safe-area-inset-top, 0px)) clamp(18px, 4vw, 40px) 36px;
+}
+.owner-inner { max-width: 880px; margin: 0 auto;}
+.upload-zone {
+margin-top: 20px; border: 2px dashed var(--pink); border-radius: 24px;
+background: #fff7fa; padding: 28px 18px; text-align: center;
+}
+.upload-zone.drag { background: #fbe9f1; border-color: var(--pink-deep);}
+.upload-zone h3 { margin: 0 0 6px; font-size: 20px; font-weight: 900; color: var(--pine-deep);}
+.upload-zone p { margin: 0 0 16px; font-size: 14px; font-weight: 700; line-height: 1.8; color: var(--dim);}
+.upload-btn {
+border: 0; border-radius: 9999px; background: var(--pink-deep); color: #fff;
+padding: 12px 30px; font-size: 16px; font-weight: 900; min-height: 48px;
+}
+.upload-msg { margin: 14px 0 0; font-size: 14px; font-weight: 700; line-height: 1.8; color: var(--pine);}
+.upload-msg.err { color: #dc2626;}
+.stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 20px;}
+@media (min-width: 640px) {.stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr));}}
+.stat-card { background: var(--surface2); border-radius: 18px; padding: 14px 16px; min-width: 0;}
+.stat-card .stat-label { font-size: 13px; font-weight: 700; color: var(--dim);}
+.stat-card .stat-value { font-size: clamp(19px, 4.5vw, 26px); font-weight: 900; color: var(--pine-deep); overflow-wrap: anywhere;}
+.owner-section { margin-top: 28px;}
+.owner-section h3 { margin: 0 0 12px; font-size: 20px; font-weight: 900; color: var(--pine-deep);}
+.batch-chips { display: flex; flex-wrap: wrap; gap: 8px;}
+.batch-chip {
+border: 0; border-radius: 9999px; background: var(--surface2); color: var(--pine-deep);
+padding: 8px 14px; font-size: 14px; font-weight: 900; min-height: 40px;
+}
+.batch-chip[aria-pressed="true"] { background: var(--pink); color: #5b2333;}
+.order-list { display: grid; gap: 10px; margin-top: 14px;}
+.order-card { background: #fff; border: 1px solid var(--border); border-radius: 18px; padding: 14px 16px;}
+.order-card .order-top { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline;}
+.order-card .order-name { font-weight: 900; color: var(--pine-deep);}
+.order-card .order-product { font-weight: 700; line-height: 1.6; margin-top: 2px; overflow-wrap: anywhere;}
+.order-card .order-meta { font-size: 13px; font-weight: 700; color: var(--dim); line-height: 1.9; overflow-wrap: anywhere;}
+.track-results { position: relative; z-index: 10; margin-top: 22px; display: grid; gap: 10px; max-width: 720px;}
+.track-results .order-card { background: rgba(255,253,248,0.95);}
+.owner-head { display: flex; align-items: flex-start; gap: 12px;}
+.owner-head h2 { margin: 0; flex: 1; min-width: 0; font-size: clamp(26px, 6vw, 34px); font-weight: 900; line-height: 1.3;}
+.owner-page .pill-row { margin-top: 16px;}
+.owner-page .pill { white-space: normal; line-height: 1.5;}
+.owner-lock { margin-top: 28px;}
+.owner-inner.pin-page { max-width: 360px; padding-top: clamp(48px, 14vh, 120px);}
+.pin-page .owner-head { justify-content: flex-end;}
+.pin-page .pin-bow { text-align: center; margin-top: 8px;}
 @keyframes pin-shake {
 0%, 100% { transform: translateX(0);}
 25% { transform: translateX(-7px);}
@@ -441,9 +499,12 @@ border-radius: 9999px; background: #fbe9f1; color: var(--pink-deep);
 <span>LINE社群匿名或電子郵件填一個就可以查。</span>
 </li>
 </ul>
+<div class="track-results" id="track-results" hidden></div>
 <button type="button" class="motion-btn" id="motion-btn" hidden>🍊 開啟晃動感應</button>
 </div>
 </section>
+
+<section id="owner-view" class="owner-page" hidden aria-label="橘毛子商行"></section>
 
 <footer class="shop">
 橘毛子商行・日韓美海外代購<br />
@@ -483,6 +544,7 @@ LINE 官方帳號 <a href="https://lin.ee/wtnLMEJ" target="_blank" rel="noreferr
 <svg width="40" height="44" viewBox="0 0 40 44" aria-hidden="true"><path fill="#e7a6c1" d="M18 12C12 3 3 1 2 7c-.8 5 4 9 10 7l6-2Zm4 0c6-9 15-11 16-5 .8 5-4 9-10 7l-6-2Z"/><path fill="#d96f9e" opacity="0.85" d="M16.5 14c-2.5 8-5.5 16-9 24l5.5-2.2L17 40c.8-8 1.2-16 .8-24l-1.3-2Z"/><path fill="#d96f9e" opacity="0.85" d="M23.5 14c2.5 8 5.5 16 9 24L27 35.8 23 40c-.8-8-1.2-16-.8-24l1.3-2Z"/><circle cx="20" cy="12" r="3.6" fill="#d96f9e"/><circle cx="20" cy="12" r="1.5" fill="#fff" opacity="0.9"/></svg>
 </button>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 var LINE_URL = "https://lin.ee/wtnLMEJ";
 var MYSHIP_URL = "https://myship.7-11.com.tw/general/detail/GM2604187822419";
@@ -582,7 +644,13 @@ card.hidden = tag!== "" && card.getAttribute("data-entry")!== tag;
 /* 底部分頁 */
 var shopView = document.getElementById("shop-view");
 var trackView = document.getElementById("track-view");
+var ownerView = document.getElementById("owner-view");
+var lastTab = "shop";
 function showTab(which) {
+lastTab = which;
+ownerView.hidden = true;
+ownerView.innerHTML = "";
+document.body.classList.remove("owner-mode");
 shopView.hidden = which!== "shop";
 trackView.hidden = which!== "track";
 document.body.classList.toggle("track-mode", which === "track");
@@ -599,18 +667,218 @@ document.getElementById("tab-track").addEventListener("click", function () { sho
 這支公開網頁沒有自己的後台，查詢結果開原本的貨況查詢頁看，
 資料還是同一份，不用透過任何人轉傳。 */
 var TRACK_URL = "https://yannnnng2.appsmith.com/app/my-first-application/page-6aba315671c4033791caed67?environment=production";
+
+/* 後台上傳的資料：上傳 Excel／CSV 後灌進這台裝置的後台跟查訂單，
+同一份資料馬上套用；沒有上傳時查訂單照原本開貨況查詢頁。 */
+var uploadedOrders = [];
+var uploadedMeta = null;
+function normKey(s) {
+return String(s == null ? "" : s).replace(/[\s　🔗🇹🇼🇯🇵🇰🇷🇺🇸]/g, "").toLowerCase();
+}
+function cellText(v) {
+if (v == null) return "";
+if (v instanceof Date) {
+return v.getFullYear() + "/" + (v.getMonth() + 1) + "/" + v.getDate() + " " +
+String(v.getHours()).padStart(2, "0") + ":" + String(v.getMinutes()).padStart(2, "0");
+}
+return String(v).trim();
+}
+function cellNum(v) {
+if (typeof v === "number") return isFinite(v) ? v : 0;
+var n = parseFloat(String(v == null ? "" : v).replace(/NT\$|[$,，\s]/g, ""));
+return isFinite(n) ? n : 0;
+}
+var COLUMN_ALIASES = {
+name: ["line社群名", "line社群匿名", "社群名", "匿名", "買家", "姓名", "訂購人"],
+email: ["電子郵件", "email", "信箱", "e-mail"],
+product: ["商品", "品項", "商品名稱"],
+qty: ["總數", "數量"],
+unit: ["單價"],
+paid: ["已匯款"],
+final: ["最終金額"],
+unpaid: ["買家未付-賣貨便", "買家未付", "未付"],
+second: ["二補"],
+batch: ["集運批次", "批次", "該集運批次"],
+company: ["公司"],
+status: ["購買情況", "出貨情況", "狀態"],
+pickup: ["711寄取時間", "寄取時間"],
+orderNo: ["訂單編號與備註", "訂單編號"],
+lastFive: ["匯款末五碼", "末五碼"]
+};
+function mapColumns(headerRow) {
+var map = {};
+headerRow.forEach(function (cell, idx) {
+var key = normKey(cell);
+if (!key) return;
+Object.keys(COLUMN_ALIASES).forEach(function (field) {
+if (map[field] != null) return;
+var hit = COLUMN_ALIASES[field].some(function (alias) {
+var a = normKey(alias);
+return key === a || key.indexOf(a) === 0;
+});
+if (hit) map[field] = idx;
+});
+});
+return map;
+}
+function rowsToOrders(rows) {
+var best = null;
+for (var r = 0; r < Math.min(rows.length, 15); r++) {
+var map = mapColumns(rows[r] || []);
+var score = Object.keys(map).length +
+(map.name != null ? 3 : 0) + (map.product != null ? 3 : 0) + (map.final != null ? 2 : 0);
+if (map.product != null && (map.name != null || map.email != null) &&
+(!best || score > best.score)) best = { row: r, map: map, score: score };
+}
+if (!best) return null;
+var orders = [];
+var fill = { name: "", batch: "", company: "" };
+for (var i = best.row + 1; i < rows.length; i++) {
+var row = rows[i] || [];
+function get(field) {
+var idx = best.map[field];
+return idx == null ? "" : cellText(row[idx]);
+}
+function getNum(field) {
+var idx = best.map[field];
+return idx == null ? 0 : cellNum(row[idx]);
+}
+var product = get("product");
+var name = get("name");
+if (/^已結單/.test(product) || /^已結單/.test(name)) break;
+if (!product && !name) continue;
+if (name) fill.name = name; else name = fill.name;
+var batch = get("batch");
+if (batch) fill.batch = batch; else batch = fill.batch;
+var company = get("company");
+if (company) fill.company = company; else company = fill.company;
+if (!product) continue;
+orders.push({
+name: name, email: get("email"), product: product,
+qty: getNum("qty"), unit: getNum("unit"), paid: getNum("paid"),
+final: getNum("final"), unpaid: getNum("unpaid"), second: getNum("second"),
+batch: batch, company: company, status: get("status"),
+pickup: get("pickup"), orderNo: get("orderNo"), lastFive: get("lastFive")
+});
+}
+return orders.length ? orders : null;
+}
+function parseCsvText(text) {
+var delim = text.indexOf("\t") !== -1 && text.indexOf(",") === -1 ? "\t" : ",";
+var rows = [], row = [], cell = "", quoted = false;
+for (var i = 0; i < text.length; i++) {
+var ch = text[i];
+if (quoted) {
+if (ch === '"') {
+if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false;
+} else cell += ch;
+} else if (ch === '"') quoted = true;
+else if (ch === delim) { row.push(cell); cell = ""; }
+else if (ch === "\n" || ch === "\r") {
+if (ch === "\r" && text[i + 1] === "\n") i++;
+row.push(cell); cell = "";
+rows.push(row); row = [];
+} else cell += ch;
+}
+row.push(cell);
+rows.push(row);
+return rows;
+}
+function importUploadedFile(file) {
+return file.arrayBuffer().then(function (buf) {
+var sheets = [];
+if (window.XLSX) {
+var wb = XLSX.read(new Uint8Array(buf), { type: "array", cellDates: true });
+wb.SheetNames.forEach(function (sheetName) {
+sheets.push({ name: sheetName,
+rows: XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: "", raw: true }) });
+});
+} else if (/\.(csv|tsv|txt)$/i.test(file.name)) {
+sheets.push({ name: file.name, rows: parseCsvText(new TextDecoder().decode(buf)) });
+} else {
+throw new Error("Excel 讀取元件還沒載入完成，等一下再上傳一次");
+}
+var preferred = ["IRIS總表", "對外", "瑄總表"];
+sheets.sort(function (a, b) {
+function rank(s) {
+var i = preferred.indexOf(s.name.trim());
+return i === -1 ? preferred.length : i;
+}
+return rank(a) - rank(b);
+});
+for (var s = 0; s < sheets.length; s++) {
+var orders = rowsToOrders(sheets[s].rows);
+if (orders) {
+uploadedOrders = orders;
+uploadedMeta = { fileName: file.name, sheetName: sheets[s].name, at: new Date() };
+return uploadedMeta;
+}
+}
+throw new Error("這份檔案裡找不到訂單資料，請上傳銷售清單的 Excel 或 CSV");
+});
+}
+function isClosedOrder(o) {
+return /已出貨|已結單|缺貨|沒買到|未買到/.test(o.status + " " + o.pickup + " " + o.batch);
+}
+function isShippingSoon(o) {
+return /即將/.test(o.status + " " + o.pickup + " " + o.batch);
+}
+function orderCardHtml(o, forCustomer) {
+var meta = [];
+if (o.batch) meta.push("批次：" + esc(o.batch));
+if (o.status) meta.push("購買情況：" + esc(o.status));
+if (o.pickup) meta.push("711寄取時間：" + esc(o.pickup));
+if (!forCustomer && o.company) meta.push("公司：" + esc(o.company));
+if (!forCustomer && o.orderNo) meta.push("訂單編號：" + esc(o.orderNo));
+if (!forCustomer && o.lastFive) meta.push("匯款末五碼：" + esc(o.lastFive));
+var amounts = [];
+if (o.unit) amounts.push("單價 " + money(Math.round(o.unit)));
+if (o.qty) amounts.push("數量 " + o.qty);
+if (o.paid) amounts.push("已匯款 " + money(Math.round(o.paid)));
+if (!forCustomer || isShippingSoon(o)) {
+if (o.final) amounts.push("最終金額 " + money(Math.round(o.final)));
+var unpaid = o.unpaid || (o.final && o.unit ? o.final - o.unit : 0);
+if (unpaid > 0) amounts.push("未付 " + money(Math.round(unpaid)));
+}
+return '<div class="order-card">' +
+'<div class="order-top"><span class="order-name">' + esc(o.name || o.email || "（未填匿名）") + '</span></div>' +
+'<div class="order-product">' + esc(o.product) + '</div>' +
+(amounts.length ? '<div class="order-meta">' + amounts.join("・") + '</div>' : "") +
+(meta.length ? '<div class="order-meta">' + meta.join("・") + '</div>' : "") +
+'</div>';
+}
 document.getElementById("track-form").addEventListener("submit", function (e) {
 e.preventDefault();
 var name = document.getElementById("track-name").value.trim();
 var email = document.getElementById("track-email").value.trim();
 var errEl = document.getElementById("track-error");
+var resultsEl = document.getElementById("track-results");
 if (!name && !email) {
 errEl.textContent = "LINE社群匿名或電子郵件至少填一個";
 errEl.hidden = false;
 return;
 }
 errEl.hidden = true;
+if (!uploadedOrders.length) {
 window.open(TRACK_URL, "_blank", "noreferrer");
+return;
+}
+var hits = uploadedOrders.filter(function (o) {
+if (isClosedOrder(o)) return false;
+var nameHit = name && normKey(o.name) === normKey(name);
+var emailHit = email && normKey(o.email) === normKey(email);
+return nameHit || emailHit;
+});
+if (!hits.length) {
+resultsEl.hidden = true;
+resultsEl.innerHTML = "";
+errEl.textContent = "查不到這個匿名或信箱的訂單，確認名字跟 LINE 社群裡一樣，或私訊 LINE @367gitns";
+errEl.hidden = false;
+return;
+}
+resultsEl.innerHTML = hits.map(function (o) { return orderCardHtml(o, true); }).join("");
+resultsEl.hidden = false;
+resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
 /* 查訂單掉落層：跟一開始的空間一樣，一顆一顆掉下迷你閃光、貨運車、橘子，
@@ -640,9 +908,11 @@ if (!ctx) return;
 canvas.hidden = false;
 var GLYPHS = ["🍊", "✨", "🚚", "🍊", "✨", "🍊", "🚚", "🍊"];
 var W = window.innerWidth, H = window.innerHeight;
+var baseH = H;
 function resize() {
 var dpr = Math.min(2, window.devicePixelRatio || 1);
 W = window.innerWidth; H = window.innerHeight;
+if (H > baseH) baseH = H;
 canvas.width = Math.round(W * dpr);
 canvas.height = Math.round(H * dpr);
 canvas.style.width = W + "px";
@@ -712,7 +982,15 @@ raf = requestAnimationFrame(step);
 var dt = Math.min(0.033, (now - prev) / 1000);
 prev = now;
 if (dt <= 0) return;
-var floor = H - 92;
+/* 鍵盤出現時掉落層整個藏起來、物理也停住，
+東西不會堆在輸入框跟鍵盤上方；打完字離開輸入框再回來 */
+var vvH = window.visualViewport ? window.visualViewport.height : H;
+if (isTyping() || baseH - vvH > 140) {
+canvas.style.opacity = "0";
+return;
+}
+canvas.style.opacity = "";
+var floor = baseH - 92;
 if (spawned < total && now - lastSpawn > 380) {
 lastSpawn = now;
 var glyph = GLYPHS[spawned % GLYPHS.length];
@@ -1428,70 +1706,194 @@ for (var i = 0; i < v.length; i++) h = ((h * 33) + v.charCodeAt(i)) >>> 0;
 return h;
 }
 var PUBLIC_URL = "https://kitsumoko.github.io/jumaozi-shop/";
+/* 蝴蝶結裡面是整頁：密碼頁和後台頁都換掉整個畫面，不跳小卡 */
+function enterOwnerPage(html, label) {
+closeModal();
+stopDrops();
+shopView.hidden = true;
+trackView.hidden = true;
+document.body.classList.remove("track-mode");
+document.body.classList.add("owner-mode");
+ownerView.innerHTML = html;
+ownerView.setAttribute("aria-label", label);
+ownerView.hidden = false;
+window.scrollTo({ top: 0});
+return ownerView;
+}
+function leaveOwnerPage() {
+showTab(lastTab);
+}
+document.addEventListener("keydown", function (e) {
+if (e.key === "Escape" && !ownerView.hidden) leaveOwnerPage();
+});
 function openOwnerPanel() {
-var tbl = deadlineInfo(DEADLINES.tbl);
-var gacha = deadlineInfo(DEADLINES.gacha);
-var overlay = openModal(
-'<div class="sheet">' +
-'<div class="sheet-head"><h2>橘毛子商行</h2>' +
-'<button type="button" class="close-btn" data-close aria-label="關閉">✕</button></div>' +
-'<div class="sheet-body">' +
-'<p class="pill-row">' +
-'<span class="pill ' + (tbl.closed? "": "gold") + '">THEBLACKLABEL ' + esc(tbl.text) + '</span>' +
-'<span class="pill ' + (gacha.closed? "": "gold") + '">吊飾扭蛋 ' + esc(gacha.text) + '</span>' +
-'</p>' +
-'<div class="owner-links">' +
-'<a class="big-btn soft" href="' + TRACK_URL + '" target="_blank" rel="noreferrer">貨況查詢 <span aria-hidden="true">›</span></a>' +
-'<a class="big-btn soft" href="' + MYSHIP_URL + '" target="_blank" rel="noreferrer">賣貨便 <span aria-hidden="true">›</span></a>' +
-'<a class="big-btn soft" href="' + LINE_URL + '" target="_blank" rel="noreferrer">LINE 官方帳號 @367gitns <span aria-hidden="true">›</span></a>' +
-'<a class="big-btn soft" href="' + PUBLIC_URL + '" target="_blank" rel="noreferrer">公開網址 <span aria-hidden="true">›</span></a>' +
+var overlay = enterOwnerPage(
+'<div class="owner-inner">' +
+'<div class="owner-head"><h2>橘毛子商行後台</h2>' +
+'<button type="button" class="close-btn" id="owner-close" aria-label="關閉">✕</button></div>' +
+'<div class="upload-zone" id="upload-zone">' +
+'<h3>上傳資料檔案</h3>' +
+'<p>上傳銷售清單 Excel 或 CSV，這台裝置的後台跟查訂單馬上套用這份檔案。<br />重新整理或換裝置時，再上傳一次最新檔案。把檔案拖進來，或按下面按鈕選檔案。</p>' +
+'<button type="button" class="upload-btn" id="upload-btn">選擇檔案上傳</button>' +
+'<input type="file" id="upload-input" accept=".xlsx,.xls,.csv,.tsv" hidden aria-label="上傳資料檔案" />' +
+'<p class="upload-msg" id="upload-msg" role="status"></p>' +
 '</div>' +
-'<p class="owner-note">客人下單後會複製訂單訊息到 LINE 送出。</p>' +
+'<div id="owner-data"></div>' +
 '<div class="owner-links">' +
-'<button type="button" class="big-btn soft" data-copy="' + PUBLIC_URL + '">複製公開網址 <span aria-hidden="true">⧉</span></button>' +
-'<button type="button" class="big-btn soft" data-copy="@367gitns">複製 LINE 官方帳號 <span aria-hidden="true">⧉</span></button>' +
-'<button type="button" class="big-btn soft" data-copy="' + MYSHIP_URL + '">複製賣貨便連結 <span aria-hidden="true">⧉</span></button>' +
 '<button type="button" class="big-btn soft" id="owner-bind-face">綁定掃臉 <span aria-hidden="true">›</span></button>' +
 '</div>' +
 '<p class="pin-error" id="owner-copy-msg" role="status" style="color:var(--pine)"></p>' +
+'<button type="button" class="big-btn soft owner-lock" id="owner-lock">鎖上</button>' +
+'</div>', "橘毛子商行後台");
+overlay.querySelector("#owner-close").addEventListener("click", leaveOwnerPage);
+overlay.querySelector("#owner-lock").addEventListener("click", leaveOwnerPage);
+var msg = overlay.querySelector("#upload-msg");
+var input = overlay.querySelector("#upload-input");
+var zone = overlay.querySelector("#upload-zone");
+var dataEl = overlay.querySelector("#owner-data");
+var batchFilter = "";
+var query = "";
+function renderData() {
+if (!uploadedOrders.length) { dataEl.innerHTML = ""; return; }
+var buyers = {};
+var qtyTotal = 0, finalTotal = 0, paidTotal = 0, unpaidTotal = 0;
+var batches = [], batchCounts = {};
+uploadedOrders.forEach(function (o) {
+if (o.name || o.email) buyers[normKey(o.name || o.email)] = true;
+qtyTotal += o.qty; finalTotal += o.final; paidTotal += o.paid; unpaidTotal += o.unpaid;
+var b = o.batch || "（未填批次）";
+if (!batchCounts[b]) { batchCounts[b] = 0; batches.push(b); }
+batchCounts[b] += 1;
+});
+function stat(label, value) {
+return '<div class="stat-card"><div class="stat-label">' + label + '</div>' +
+'<div class="stat-value">' + value + '</div></div>';
+}
+var q = normKey(query);
+var hits = uploadedOrders.filter(function (o) {
+if (batchFilter && (o.batch || "（未填批次）") !== batchFilter) return false;
+if (!q) return true;
+return normKey([o.name, o.email, o.product, o.batch, o.company, o.status,
+o.orderNo, o.lastFive].join(" ")).indexOf(q) !== -1;
+});
+dataEl.innerHTML =
+'<div class="stat-grid">' +
+stat("訂單列數", uploadedOrders.length + " 列") +
+stat("訂購人數", Object.keys(buyers).length + " 人") +
+stat("商品總數", qtyTotal + " 件") +
+stat("最終金額合計", money(Math.round(finalTotal))) +
+stat("已匯款合計", money(Math.round(paidTotal))) +
+stat("買家未付合計", money(Math.round(unpaidTotal))) +
 '</div>' +
-'<div class="sheet-foot"><button type="button" class="big-btn soft" id="owner-lock">鎖上</button></div>' +
-'</div>', "橘毛子商行");
-overlay.querySelector("#owner-lock").addEventListener("click", closeModal);
+'<div class="owner-section"><h3>批次</h3><div class="batch-chips">' +
+'<button type="button" class="batch-chip" data-batch="" aria-pressed="' + (!batchFilter) + '">全部批次</button>' +
+batches.map(function (b) {
+return '<button type="button" class="batch-chip" data-batch="' + esc(b) +
+'" aria-pressed="' + (batchFilter === b) + '">' + esc(b) + "（" + batchCounts[b] + "）</button>";
+}).join("") +
+'</div></div>' +
+'<div class="owner-section"><h3>訂單查詢</h3>' +
+'<input class="input" id="owner-search" aria-label="搜尋訂單" placeholder="搜尋匿名、商品、批次、訂單編號、匯款末五碼" value="' + esc(query) + '" />' +
+'<p class="owner-note">共 ' + hits.length + ' 列' + (hits.length > 100 ? "，先顯示前 100 列" : "") + '</p>' +
+'<div class="order-list">' +
+hits.slice(0, 100).map(function (o) { return orderCardHtml(o, false); }).join("") +
+'</div>' +
+'<div class="owner-links"><button type="button" class="big-btn soft" id="owner-clear">清除上傳資料</button></div>' +
+'</div>';
+dataEl.querySelectorAll("[data-batch]").forEach(function (btn) {
+btn.addEventListener("click", function () {
+batchFilter = btn.getAttribute("data-batch");
+renderData();
+});
+});
+var search = dataEl.querySelector("#owner-search");
+search.addEventListener("input", function () {
+query = search.value;
+var qq = normKey(query);
+var listHits = uploadedOrders.filter(function (o) {
+if (batchFilter && (o.batch || "（未填批次）") !== batchFilter) return false;
+if (!qq) return true;
+return normKey([o.name, o.email, o.product, o.batch, o.company, o.status,
+o.orderNo, o.lastFive].join(" ")).indexOf(qq) !== -1;
+});
+dataEl.querySelector(".order-list").innerHTML =
+listHits.slice(0, 100).map(function (o) { return orderCardHtml(o, false); }).join("");
+dataEl.querySelector(".owner-note").textContent =
+"共 " + listHits.length + " 列" + (listHits.length > 100 ? "，先顯示前 100 列" : "");
+});
+dataEl.querySelector("#owner-clear").addEventListener("click", function () {
+uploadedOrders = [];
+uploadedMeta = null;
+batchFilter = ""; query = "";
+msg.className = "upload-msg";
+msg.textContent = "";
+var resultsEl = document.getElementById("track-results");
+resultsEl.hidden = true;
+resultsEl.innerHTML = "";
+renderData();
+});
+}
+function showMeta() {
+if (!uploadedMeta) return;
+msg.className = "upload-msg";
+msg.textContent = "已灌入：" + uploadedMeta.fileName + "（" + uploadedMeta.sheetName +
+"）共 " + uploadedOrders.length + " 列，後台跟查訂單已更新。";
+}
+function handleFile(file) {
+if (!file) return;
+msg.className = "upload-msg";
+msg.textContent = "讀取中：" + file.name;
+importUploadedFile(file).then(function () {
+batchFilter = ""; query = "";
+showMeta();
+renderData();
+}).catch(function (err) {
+msg.className = "upload-msg err";
+msg.textContent = err && err.message ? err.message : "這個檔案讀不進來，換銷售清單的 Excel 或 CSV 再試一次";
+});
+}
+overlay.querySelector("#upload-btn").addEventListener("click", function () { input.click(); });
+input.addEventListener("change", function () {
+handleFile(input.files && input.files[0]);
+input.value = "";
+});
+["dragenter", "dragover"].forEach(function (ev) {
+zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.add("drag"); });
+});
+["dragleave", "drop"].forEach(function (ev) {
+zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.remove("drag"); });
+});
+zone.addEventListener("drop", function (e) {
+handleFile(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]);
+});
+showMeta();
+renderData();
 var bindBtn = overlay.querySelector("#owner-bind-face");
 bindBtn.addEventListener("click", function () {
-var msg = overlay.querySelector("#owner-copy-msg");
+var copyMsg = overlay.querySelector("#owner-copy-msg");
 bindBtn.disabled = true;
 bindFace().then(function (result) {
 bindBtn.disabled = false;
 if (result === "ok") {
 bindBtn.innerHTML = '已綁定掃臉 <span aria-hidden="true">✓</span>';
-msg.style.color = "var(--pine)";
-msg.textContent = "下次點蝴蝶結先掃臉，掃臉沒過再輸入密碼。";
+copyMsg.style.color = "var(--pine)";
+copyMsg.textContent = "下次點蝴蝶結先掃臉，掃臉沒過再輸入密碼。";
 } else if (result === "unsupported") {
-msg.style.color = "#dc2626";
-msg.textContent = "這台裝置或這個瀏覽器不支援掃臉，先用密碼。";
+copyMsg.style.color = "#dc2626";
+copyMsg.textContent = "這台裝置或這個瀏覽器不支援掃臉，先用密碼。";
 } else {
-msg.style.color = "#dc2626";
-msg.textContent = "綁定沒完成，再按一次，或先用密碼。";
+copyMsg.style.color = "#dc2626";
+copyMsg.textContent = "綁定沒完成，再按一次，或先用密碼。";
 }
-});
-});
-overlay.querySelectorAll("[data-copy]").forEach(function (btn) {
-btn.addEventListener("click", function () {
-var msg = overlay.querySelector("#owner-copy-msg");
-function done() { msg.textContent = "已複製";}
-if (navigator.clipboard && navigator.clipboard.writeText) {
-navigator.clipboard.writeText(btn.getAttribute("data-copy")).then(done, function () { msg.textContent = btn.getAttribute("data-copy");});
-} else msg.textContent = btn.getAttribute("data-copy");
 });
 });
 }
 function openOwnerPin() {
-var overlay = openModal(
-'<div class="sheet" style="max-width:360px">' +
-'<div class="sheet-body" style="padding-top:26px">' +
-'<div style="text-align:center" aria-hidden="true">' +
+var overlay = enterOwnerPage(
+'<div class="owner-inner pin-page">' +
+'<div class="owner-head">' +
+'<button type="button" class="close-btn" id="pin-close" aria-label="關閉">✕</button></div>' +
+'<div class="pin-bow" aria-hidden="true">' +
 '<svg width="44" height="48" viewBox="0 0 40 44"><path fill="#e7a6c1" d="M18 12C12 3 3 1 2 7c-.8 5 4 9 10 7l6-2Zm4 0c6-9 15-11 16-5 .8 5-4 9-10 7l-6-2Z"/><path fill="#d96f9e" opacity="0.85" d="M16.5 14c-2.5 8-5.5 16-9 24l5.5-2.2L17 40c.8-8 1.2-16 .8-24l-1.3-2Z"/><path fill="#d96f9e" opacity="0.85" d="M23.5 14c2.5 8 5.5 16 9 24L27 35.8 23 40c-.8-8-1.2-16-.8-24l1.3-2Z"/><circle cx="20" cy="12" r="3.6" fill="#d96f9e"/><circle cx="20" cy="12" r="1.5" fill="#fff" opacity="0.9"/></svg>' +
 '</div>' +
 '<form class="pin-form" id="pin-form">' +
@@ -1502,7 +1904,8 @@ var overlay = openModal(
 '<button type="button" class="pin-face" id="pin-face" aria-label="再掃一次臉" hidden>' +
 '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 10h.01M16 10h.01M12 9v4h-1M9.5 16.5c.8.7 1.6 1 2.5 1s1.7-.3 2.5-1"/></svg>' +
 '</button>' +
-'</div></div>', "輸入密碼");
+'</div>', "輸入密碼");
+overlay.querySelector("#pin-close").addEventListener("click", leaveOwnerPage);
 var form = overlay.querySelector("#pin-form");
 var input = overlay.querySelector("#pin-input");
 var errEl = overlay.querySelector("#pin-error");
