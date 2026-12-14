@@ -351,6 +351,11 @@ font-size: 20px; font-weight: 900;
 .pin-key:active { background: var(--pink); color: #5b2333;}
 .pin-key.ghost { background: transparent; color: var(--dim); font-size: 14px;}
 .pin-error { text-align: center; color: #dc2626; font-weight: 700; min-height: 22px; margin: 8px 0 0;}
+.pin-face {
+display: flex; align-items: center; justify-content: center;
+width: 52px; height: 52px; margin: 14px auto 2px; border: 0;
+border-radius: 9999px; background: #fbe9f1; color: var(--pink-deep);
+}
 .owner-links { display: grid; gap: 10px; margin-top: 14px;}
 .owner-links .big-btn { justify-content: space-between; font-size: 16px;}
 .owner-note { font-size: 14px; font-weight: 700; color: var(--dim); line-height: 1.8; margin: 12px 0 0;}
@@ -1357,8 +1362,59 @@ area.select(); document.execCommand("copy"); done();
 });
 }
 
-/* 店主入口：點粉色蝴蝶結，輸入密碼進入。圖示上不寫字。 */
-/* 只比對雜湊值，密碼本身不寫在頁面裡；面板裡也只放公開連結。 */
+/* 店主入口：點粉色蝴蝶結，先掃臉，掃臉沒過再輸入密碼。圖示上不寫字。 */
+/* 掃臉用裝置的平台驗證（Face ID／指紋）：第一次先用密碼進去綁定，
+之後這台裝置才掃得過；沒綁過的裝置掃臉會失敗，自動改跳密碼。
+只比對雜湊值，密碼本身不寫在頁面裡；面板裡也只放公開連結。 */
+function faceChallenge() {
+var a = new Uint8Array(32);
+crypto.getRandomValues(a);
+return a;
+}
+function faceAvailable() {
+if (!window.isSecureContext || !window.PublicKeyCredential || !navigator.credentials ||
+typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable !== "function")
+return Promise.resolve(false);
+return PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+.then(function (ok) { return !!ok;})
+.catch(function () { return false;});
+}
+function tryFace() {
+return faceAvailable().then(function (ok) {
+if (!ok) return false;
+return navigator.credentials.get({ publicKey: {
+challenge: faceChallenge(),
+timeout: 30000,
+userVerification: "required"
+}}).then(function (cred) { return !!cred;})
+.catch(function () { return false;});
+});
+}
+function bindFace() {
+return faceAvailable().then(function (ok) {
+if (!ok) return "unsupported";
+var userId = new Uint8Array(16);
+crypto.getRandomValues(userId);
+return navigator.credentials.create({ publicKey: {
+challenge: faceChallenge(),
+rp: { name: "橘毛子商行"},
+user: { id: userId, name: "owner", displayName: "橘毛子商行"},
+pubKeyCredParams: [
+{ type: "public-key", alg: -7},
+{ type: "public-key", alg: -257}
+],
+authenticatorSelection: {
+authenticatorAttachment: "platform",
+residentKey: "required",
+requireResidentKey: true,
+userVerification: "required"
+},
+timeout: 60000,
+attestation: "none"
+}}).then(function (cred) { return cred? "ok": "failed";})
+.catch(function () { return "failed";});
+});
+}
 var OWNER_PIN_HASH = 2088326577;
 function pinHash(v) {
 var h = 5381;
@@ -1389,12 +1445,32 @@ var overlay = openModal(
 '<button type="button" class="big-btn soft" data-copy="' + PUBLIC_URL + '">複製公開網址 <span aria-hidden="true">⧉</span></button>' +
 '<button type="button" class="big-btn soft" data-copy="@367gitns">複製 LINE 官方帳號 <span aria-hidden="true">⧉</span></button>' +
 '<button type="button" class="big-btn soft" data-copy="' + MYSHIP_URL + '">複製賣貨便連結 <span aria-hidden="true">⧉</span></button>' +
+'<button type="button" class="big-btn soft" id="owner-bind-face">綁定掃臉 <span aria-hidden="true">›</span></button>' +
 '</div>' +
 '<p class="pin-error" id="owner-copy-msg" role="status" style="color:var(--pine)"></p>' +
 '</div>' +
 '<div class="sheet-foot"><button type="button" class="big-btn soft" id="owner-lock">鎖上</button></div>' +
 '</div>', "橘毛子商行");
 overlay.querySelector("#owner-lock").addEventListener("click", closeModal);
+var bindBtn = overlay.querySelector("#owner-bind-face");
+bindBtn.addEventListener("click", function () {
+var msg = overlay.querySelector("#owner-copy-msg");
+bindBtn.disabled = true;
+bindFace().then(function (result) {
+bindBtn.disabled = false;
+if (result === "ok") {
+bindBtn.innerHTML = '已綁定掃臉 <span aria-hidden="true">✓</span>';
+msg.style.color = "var(--pine)";
+msg.textContent = "下次點蝴蝶結先掃臉，掃臉沒過再輸入密碼。";
+} else if (result === "unsupported") {
+msg.style.color = "#dc2626";
+msg.textContent = "這台裝置或這個瀏覽器不支援掃臉，先用密碼。";
+} else {
+msg.style.color = "#dc2626";
+msg.textContent = "綁定沒完成，再按一次，或先用密碼。";
+}
+});
+});
 overlay.querySelectorAll("[data-copy]").forEach(function (btn) {
 btn.addEventListener("click", function () {
 var msg = overlay.querySelector("#owner-copy-msg");
@@ -1425,6 +1501,9 @@ if (k === "del") return '<button type="button" class="pin-key ghost" data-pin="d
 return '<button type="button" class="pin-key" data-pin="' + k + '">' + k + '</button>';
 }).join("") +
 '</div>' +
+'<button type="button" class="pin-face" id="pin-face" aria-label="再掃一次臉" hidden>' +
+'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 10h.01M16 10h.01M12 9v4h-1M9.5 16.5c.8.7 1.6 1 2.5 1s1.7-.3 2.5-1"/></svg>' +
+'</button>' +
 '</div></div>', "輸入密碼");
 var dots = overlay.querySelector("#pin-dots");
 var errEl = overlay.querySelector("#pin-error");
@@ -1456,6 +1535,15 @@ setTimeout(render, 260);
 overlay.querySelectorAll("[data-pin]").forEach(function (btn) {
 btn.addEventListener("click", function () { press(btn.getAttribute("data-pin"));});
 });
+var faceBtn = overlay.querySelector("#pin-face");
+faceAvailable().then(function (ok) { if (ok) faceBtn.hidden = false;});
+faceBtn.addEventListener("click", function () {
+faceBtn.disabled = true;
+tryFace().then(function (ok) {
+faceBtn.disabled = false;
+if (ok) openOwnerPanel();
+});
+});
 function onKey(e) {
 if (!document.body.contains(overlay)) {
 document.removeEventListener("keydown", onKey);
@@ -1466,7 +1554,12 @@ else if (e.key === "Backspace") press("del");
 }
 document.addEventListener("keydown", onKey);
 }
-document.getElementById("owner-btn").addEventListener("click", openOwnerPin);
+document.getElementById("owner-btn").addEventListener("click", function () {
+tryFace().then(function (ok) {
+if (ok) openOwnerPanel();
+else openOwnerPin();
+});
+});
 
 refreshCartCount();
 </script>
