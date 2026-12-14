@@ -188,30 +188,50 @@ color: var(--dim); font-weight: 900; font-size: 15px;
 display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 0;
 }
 .bottom-nav button[aria-selected="true"] { background: var(--pink); color: #5b2333;}
-/* 查訂單：跟一開始的空間同一套設計（查我的訂單、匿名／信箱二選一、
-蝴蝶結說明、橘子閃光貨運車掉落堆疊在底部） */
+/* 查訂單：原本的設計是乾淨的粉色底，沒有首頁插圖、標題、頁尾和
+浮標按鈕；查我的訂單、匿名／信箱／查詢同一排、蝴蝶結說明，
+橘子閃光貨運車掉落堆疊在底部導覽上方 */
 #drop-canvas { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0.9;}
-.track { position: relative; padding: 20px 0;}
+body.track-mode .bg-art,
+body.track-mode header.shop,
+body.track-mode footer.shop,
+body.track-mode .float-actions { display: none;}
+.track {
+position: relative; width: 100vw; margin-left: calc(50% - 50vw);
+padding: clamp(24px, 4vw, 52px) clamp(16px, 4vw, 48px) 40px;
+}
 .track-inner { position: relative; z-index: 10;}
-.track-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 16px;}
-.track-head h2 { margin: 0; font-size: 24px; font-weight: 500; letter-spacing: 0.08em;}
+.track-head h2 {
+margin: 0; font-size: clamp(30px, 4.5vw, 42px); font-weight: 500; letter-spacing: 0.04em;
+}
 .motion-btn {
 border: 0; border-radius: 9999px; background: #fbe3d3; color: var(--orange-ink);
-padding: 6px 14px; font-size: 14px; font-weight: 900; min-height: 36px;
+padding: 6px 14px; font-size: 14px; font-weight: 900; min-height: 36px; margin-top: 16px;
 }
-.track-form { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px;}
-.track-form .input { flex: 1; min-width: 160px; width: auto; border-radius: 12px; padding: 8px 12px;}
+.track-form {
+margin-top: clamp(18px, 3vw, 28px); display: flex; flex-wrap: nowrap;
+align-items: stretch; gap: clamp(8px, 1.5vw, 16px);
+}
+.track-form .input {
+flex: 1 1 0; min-width: 0; width: auto; border-radius: 16px;
+border-color: #cfded4; background: rgba(255,253,248,0.92);
+padding: 10px clamp(10px, 2vw, 18px); min-height: clamp(50px, 7vw, 64px);
+font-size: clamp(14px, 2.4vw, 18px); letter-spacing: 0;
+}
+.track-form .input::placeholder { color: #8a9a91; font-size: min(0.94em, 2.9vw);}
 .track-submit {
-flex-shrink: 0; border: 0; border-radius: 12px; background: var(--pine);
-color: #fff; padding: 0 20px; font-weight: 700; min-height: 44px;
+flex-shrink: 0; border: 0; border-radius: 16px; background: var(--pine-deep);
+color: #fff; padding: 0 clamp(16px, 3vw, 30px);
+font-size: clamp(16px, 2.6vw, 20px); font-weight: 700; letter-spacing: 0.08em;
 }
-.track-error { margin: 8px 0 0; font-size: 14px; font-weight: 700; color: #dc2626;}
+.track-error { margin: 10px 0 0; font-size: 14px; font-weight: 700; color: #dc2626;}
 .track-notes {
-list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px;
-font-size: 14px; font-weight: 700; line-height: 1.25; color: var(--dim);
+list-style: none; margin: clamp(18px, 3vw, 26px) 0 0; padding: 0; display: grid;
+gap: clamp(8px, 1.6vw, 14px);
+font-size: clamp(13px, 2.6vw, 20px); font-weight: 700; line-height: 1.4; color: var(--dim);
 }
-.track-notes li { display: flex; align-items: flex-start; gap: 8px;}
-.bow { width: 28px; height: 32px; flex-shrink: 0; margin-top: 2px;}
+.track-notes li { display: flex; align-items: center; gap: clamp(8px, 1.5vw, 14px);}
+.bow { width: clamp(24px, 4vw, 36px); height: auto; aspect-ratio: 40 / 44; flex-shrink: 0;}
 .big-btn {
 display: flex; align-items: center; justify-content: center; gap: 8px;
 width: 100%; border: 0; border-radius: 9999px; padding: 14px 18px;
@@ -419,7 +439,6 @@ border-radius: 9999px; background: #fbe9f1; color: var(--pink-deep);
 <div class="track-inner">
 <div class="track-head">
 <h2>查我的訂單</h2>
-<button type="button" class="motion-btn" id="motion-btn" hidden>🍊 開啟晃動感應</button>
 </div>
 <form class="track-form" id="track-form">
 <input class="input" id="track-name" aria-label="LINE社群匿名" placeholder="LINE社群匿名（選填）" autocomplete="off" />
@@ -437,6 +456,7 @@ border-radius: 9999px; background: #fbe9f1; color: var(--pink-deep);
 <span>LINE社群匿名或電子郵件填一個就可以查。</span>
 </li>
 </ul>
+<button type="button" class="motion-btn" id="motion-btn" hidden>🍊 開啟晃動感應</button>
 </div>
 </section>
 
@@ -580,6 +600,7 @@ var trackView = document.getElementById("track-view");
 function showTab(which) {
 shopView.hidden = which!== "shop";
 trackView.hidden = which!== "track";
+document.body.classList.toggle("track-mode", which === "track");
 document.getElementById("tab-shop").setAttribute("aria-selected", which === "shop"? "true": "false");
 document.getElementById("tab-track").setAttribute("aria-selected", which === "track"? "true": "false");
 window.scrollTo({ top: 0});
