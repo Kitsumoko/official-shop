@@ -944,12 +944,17 @@ document.getElementById("tab-track").addEventListener("click", function () { sho
 資料還是同一份，不用透過任何人轉傳。 */
 var TRACK_URL = "https://yannnnng2.appsmith.com/app/my-first-application/page-6aba315671c4033791caed67?environment=production";
 
-/* 公開頁資料：讀同一層的 orders.csv（沛沛醬每 5 分鐘上傳更新），
-查訂單跟後台吃同一份。orders.csv 照銷售清單 IRIS總表欄位匯出即可，
-表頭認欄位、黑色分隔條分月份；可另外帶「歸屬月份、銷貨成本、稅前淨利、
-對帳狀態、審核狀態」欄，後台總業績與待處理清單會一起套用。
-還沒讀到 orders.csv 時查訂單照原本開貨況查詢頁，後台顯示等待同步。 */
+/* 公開頁資料：五份一起上傳、一起讀（沛沛醬每 5 分鐘上傳更新），
+缺一不可：orders.csv（IRIS總表）查訂單與後台訂單、performance.csv（業績）
+總業績與淨利、freight.csv（集運收益）待報出貨、closed.csv（已結案）與
+xuan.csv（瑄總表）歷史與瑄的金額（已含在業績的行號拆分裡，不重複加）。
+表頭認欄位、黑色分隔條分月份。還沒讀到資料時查訂單照原本開貨況查詢頁，
+後台顯示等待同步。 */
 var uploadedOrders = [];
+var perfByMonth = {};
+var freightBatches = [];
+var loadedFiles = {};
+var extraCounts = {};
 var uploadedMeta = null;
 var ordersLoadPromise = null;
 var ordersLoaded = false;
@@ -1063,11 +1068,12 @@ function separatorMonth(row, map) {
 var name = map.name != null ? cellText(row[map.name]) : "";
 var product = map.product != null ? cellText(row[map.product]) : "";
 if (product) return "";
-if (name && !/(寄件|各國|賣貨便|面交|集運|接下來|已結單|已結案)/.test(name)) return "";
+if (name && !/(寄件|各國|賣貨便|面交|集運|接下來|已結單|已結案|缺貨)/.test(name) &&
+!/^(20\d{2}[\/\-年])?\s*(1[0-2]|0?[1-9])\s*月/.test(name)) return "";
 var joined = row.map(cellText).filter(Boolean).join(" ");
 if (!joined || joined.length > 60) return "";
-if (!/(寄件|各國|賣貨便|面交|集運|接下來|已結單|已結案|黑底)/.test(joined) &&
-!/^(20\d{2}[\/\-年])?\s*(1[0-2]|0?[1-9])\s*月/.test(joined)) return "";
+if (!/(寄件|各國|賣貨便|面交|集運|接下來|已結單|已結案|黑底|缺貨)/.test(joined) &&
+!/^(20\d{2}[\/\-年])?\s*(1[0-2]|0?[1-9])\s*月/.test(name)) return "";
 return parseMonthText(joined);
 }
 function rowsToOrders(rows) {
@@ -1090,12 +1096,15 @@ var orders = [];
 var fill = { name: "", batch: "", company: "", special: "" };
 var segmentMonth = firstSepMonth ? shiftMonthKey(firstSepMonth, -1) : "";
 var segmentClosed = false;
+var segmentOut = false;
 for (var i = best.row + 1; i < rows.length; i++) {
 var row = rows[i] || [];
 var sep = separatorMonth(row, best.map);
-if (sep) {
-segmentMonth = sep;
-segmentClosed = /已結單|已結案/.test(row.map(cellText).join(" "));
+var sepText = row.map(cellText).join(" ");
+if (sep || (/缺貨/.test(sepText) && !(best.map.product != null && cellText(row[best.map.product])))) {
+if (sep) segmentMonth = sep;
+segmentClosed = /已結單|已結案/.test(sepText);
+segmentOut = /缺貨/.test(sepText);
 fill = { name: "", batch: "", company: "", special: "" };
 continue;
 }
@@ -1132,7 +1141,7 @@ batch: batch, company: company, special: special,
 purchase: get("purchase"), ship: get("ship"), status: get("purchase"),
 pickup: get("pickup"), orderNo: get("orderNo"), lastFive: get("lastFive"),
 originalTotal: getNum("originalTotal"), pickupRate: get("pickupRate"),
-month: month, segmentClosed: segmentClosed,
+month: month, segmentClosed: segmentClosed, segmentOut: segmentOut,
 cost: getHas("cost") ? getNum("cost") : null,
 profit: getHas("profit") ? getNum("profit") : null,
 verify: get("verify"), review: get("review"), tracking: get("tracking")
@@ -1180,16 +1189,154 @@ ordersLoaded = true;
 ordersLoadFailed = false;
 return true;
 }
-/* 讀 orders.csv：公開網址（github.io）讀同一層的 orders.csv，
-空間裡讀 assets/orders.csv，兩邊都是沛沛醬每 5 分鐘上傳的那一份 */
-function loadOrdersCsv(force) {
-if (ordersLoadPromise) return ordersLoadPromise;
-if (!force && ordersLoaded && uploadedMeta &&
-Date.now() - uploadedMeta.at.getTime() < 60000) return Promise.resolve(true);
+/* performance.csv（業績分頁）：主表一列一個月，總業績、稅前淨利、毛利率、
+轉單數、總訂購人數、總訂購商品數、銷貨成本都照業績表，不自己加訂單；
+下面「＋瑄的」拆分表給三個行號的金額與稅率。#REF! 這種讀不到的淨利
+留待確認，不照 0 算。 */
+function parsePerformanceCsv(text) {
+var rows = parseCsvText(text);
+var head = -1, col = {};
+for (var r = 0; r < Math.min(rows.length, 10); r++) {
+var joined = (rows[r] || []).map(cellText).join("|");
+if (joined.indexOf("入帳月份") !== -1) {
+head = r;
+(rows[r] || []).forEach(function (cell, idx) {
+var t = cellText(cell);
+if (t.indexOf("入帳月份") !== -1) col.month = idx;
+else if (t.indexOf("月業績") !== -1) col.total = idx;
+else if (t.indexOf("稅前淨利") !== -1) col.profit = idx;
+else if (t.indexOf("毛利率") !== -1) col.margin = idx;
+else if (t.indexOf("轉單數") !== -1) col.transfers = idx;
+else if (t.indexOf("總訂購人數") !== -1) col.buyers = idx;
+else if (t.indexOf("總訂購商品數") !== -1) col.qty = idx;
+else if (t.indexOf("銷貨成本") !== -1) col.cost = idx;
+});
+break;
+}
+}
+if (head === -1 || col.month == null || col.total == null) return false;
+function numOrNull(row, idx) {
+if (idx == null) return null;
+var v = row[idx];
+return hasNum(v) ? cellNum(v) : null;
+}
+var out = {};
+var entityHead = -1, entityCol = {};
+for (var i = head + 1; i < rows.length; i++) {
+var row = rows[i] || [];
+var first = cellText(row[col.month]);
+if (first.indexOf("瑄") !== -1) {
+entityHead = i;
+row.forEach(function (cell, idx) {
+var t = cellText(cell);
+if (t.indexOf("橘毛子") !== -1) entityCol["橘毛子商行"] = idx;
+else if (t.indexOf("綵扁扁") !== -1) entityCol["綵扁扁工作室"] = idx;
+else if (t.indexOf("澤鋐") !== -1) entityCol["澤鋐實業（開發票）"] = idx;
+});
+break;
+}
+var key = parseMonthText(first);
+if (!key) continue;
+out[key] = {
+key: key,
+total: numOrNull(row, col.total),
+profit: numOrNull(row, col.profit),
+margin: numOrNull(row, col.margin),
+transfers: numOrNull(row, col.transfers),
+buyers: numOrNull(row, col.buyers),
+qty: numOrNull(row, col.qty),
+cost: numOrNull(row, col.cost),
+entities: {}
+};
+}
+/* 拆分表：月份列寫稅率、下一列寫金額，兩列一組 */
+if (entityHead !== -1) {
+for (var j = entityHead + 1; j + 1 < rows.length + 1; j += 2) {
+var rateRow = rows[j] || [], amountRow = rows[j + 1] || [];
+var k2 = parseMonthText(cellText(rateRow[col.month]));
+if (!k2) continue;
+if (!out[k2]) out[k2] = { key: k2, total: null, profit: null, margin: null,
+transfers: null, buyers: null, qty: null, cost: null, entities: {} };
+Object.keys(entityCol).forEach(function (name) {
+var idx = entityCol[name];
+var amount = numOrNull(amountRow, idx);
+var rateText = cellText(rateRow[idx]);
+var rates = rateText.match(/(\d+(?:\.\d+)?)\s*[-~～]\s*(\d+(?:\.\d+)?)\s*%/);
+var single = rateText.match(/(\d+(?:\.\d+)?)\s*%/);
+var rate = null;
+if (rates) rate = (amount != null && amount > 100000) ? Number(rates[2]) : Number(rates[1]);
+else if (single) rate = Number(single[1]);
+out[k2].entities[name] = { amount: amount, rate: rate };
+});
+}
+}
+if (!Object.keys(out).length) return false;
+perfByMonth = out;
+return true;
+}
+/* freight.csv（集運收益分頁）：每個批次模組表頭有「品項」欄，
+出貨情況欄寫配送編號的就是已抵達；x 標記與訂單編號不算配送編號，
+也不算還沒到的。待報出貨＝大多數已抵達、還沒寫配送編號的剩 4 樣以內。 */
+function parseFreightCsv(text) {
+var rows = parseCsvText(text);
+var batches = [];
+for (var i = 0; i < rows.length; i++) {
+var row = rows[i] || [];
+var itemCol = -1, shipCol = -1;
+row.forEach(function (cell, idx) {
+var t = cellText(cell);
+if (t === "品項") itemCol = idx;
+else if (t.indexOf("出貨情況") === 0) shipCol = idx;
+});
+if (itemCol === -1 || shipCol === -1) continue;
+var name = cellText(row[0]);
+if (!name || /模板|官網同步/.test(name)) continue;
+var arrived = 0, missing = 0;
+for (var j = i + 1; j < rows.length; j++) {
+var r2 = rows[j] || [];
+if (cellText(r2[itemCol]) === "品項" ||
+r2.some(function (c) { return /總比重/.test(cellText(c)); })) break;
+if (!cellText(r2[itemCol])) continue;
+var ship = cellText(r2[shipCol]);
+if (/^x$/i.test(ship)) continue;
+var noOrderNo = ship.replace(/ご注文番号は?\s*\S+/g, "").replace(/訂單編號\s*\S+/g, "");
+if (/\d{8,}/.test(noOrderNo) || /\d{4}-\d{4}-\d{4}/.test(noOrderNo)) arrived += 1;
+else missing += 1;
+}
+batches.push({ name: name, arrived: arrived, missing: missing });
+}
+if (!batches.length) return false;
+freightBatches = batches;
+return true;
+}
+/* 五份資料一起讀：公開網址（github.io）讀同一層，空間裡讀 assets/，
+兩邊都是沛沛醬每 5 分鐘一起上傳的那五份，少一份都不行。 */
+/* closed.csv（已結案）與 xuan.csv（瑄總表）：金額已含在業績表的歷史與
+行號拆分裡，不重複加進總業績；這裡核對筆數與最終金額總額，證明兩份
+有一起上傳、一起讀到，缺了會在後台跳警告。 */
+function parseExtraCsv(fileName, text) {
+var rows = parseCsvText(text);
+while (rows.length && !(rows[rows.length - 1] || []).some(function (c) { return cellText(c); })) rows.pop();
+if (rows.length < 2) return false;
+var finalCol = -1;
+(rows[0] || []).forEach(function (cell, idx) {
+if (cellText(cell).indexOf("最終金額") !== -1) finalCol = idx;
+});
+var count = rows.length - 1, total = 0;
+for (var i = 1; i < rows.length; i++) {
+var row = rows[i] || [];
+if (finalCol !== -1 && hasNum(row[finalCol])) total += cellNum(row[finalCol]);
+}
+if (!count) return false;
+extraCounts[fileName] = { rows: count, total: total };
+return true;
+}
+var DATA_FILES = ["orders.csv", "performance.csv", "freight.csv", "closed.csv", "xuan.csv"];
+function fetchDataFile(fileName) {
 var candidates = /\.github\.io$/.test(location.hostname)
-? ["orders.csv", "data:application/octet-stream;base64,54m55q6K5Ye66LKo5pa55byPLOWFrOWPuCzpm4bpgYvmibnmrKEs6KiC5Zau57eo6Jmf6IiH5YKZ6Ki7LDcxMeWvhOWPluaZgumWkyxMaW5l56S+576k5ZCNLOe4veaVuCzos7zosrfmg4Xms4Es5ZWG5ZOB8J+Ulyzlt7LljK/mrL7wn4e58J+HvCzllq7lg7nwn4e58J+HvCzmnIDntYLph5HpoY0s6LK35a625pyq5LuYLeizo+iyqOS+vyzkuozoo5ws5Yyv5qy+5pyr5LqU56K8LOatuOWxrOaciOS7vSzpirfosqjmiJDmnKws56iF5YmN5reo5YipLOmFjemAgee3qOiZnyzlsI3luLPni4DmhYss5a+p5qC454uA5oWLCg=="] : ["data:application/octet-stream;base64,54m55q6K5Ye66LKo5pa55byPLOWFrOWPuCzpm4bpgYvmibnmrKEs6KiC5Zau57eo6Jmf6IiH5YKZ6Ki7LDcxMeWvhOWPluaZgumWkyxMaW5l56S+576k5ZCNLOe4veaVuCzos7zosrfmg4Xms4Es5ZWG5ZOB8J+Ulyzlt7LljK/mrL7wn4e58J+HvCzllq7lg7nwn4e58J+HvCzmnIDntYLph5HpoY0s6LK35a625pyq5LuYLeizo+iyqOS+vyzkuozoo5ws5Yyv5qy+5pyr5LqU56K8LOatuOWxrOaciOS7vSzpirfosqjmiJDmnKws56iF5YmN5reo5YipLOmFjemAgee3qOiZnyzlsI3luLPni4DmhYss5a+p5qC454uA5oWLCg==", "orders.csv"];
+? [fileName, "assets/" + fileName] : ["assets/" + fileName, fileName];
 function attempt(idx) {
-if (idx >= candidates.length) return Promise.resolve(false);
+if (idx >= candidates.length) return Promise.resolve(null);
 var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
 var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 8000) : null;
 var opts = { cache: "no-store" };
@@ -1197,17 +1344,32 @@ if (ctrl) opts.signal = ctrl.signal;
 return fetch(candidates[idx], opts).then(function (res) {
 if (timer) clearTimeout(timer);
 if (!res.ok) return attempt(idx + 1);
-return res.arrayBuffer().then(function (buf) {
-var ok = applyOrdersCsv(decodeCsvBuffer(buf), "orders.csv", new Date());
-return ok ? true : attempt(idx + 1);
-});
+return res.arrayBuffer().then(function (buf) { return decodeCsvBuffer(buf); });
 }).catch(function () {
 if (timer) clearTimeout(timer);
 return attempt(idx + 1);
 });
 }
-ordersLoadPromise = attempt(0).then(function (ok) {
+return attempt(0);
+}
+function loadOrdersCsv(force) {
+if (ordersLoadPromise) return ordersLoadPromise;
+if (!force && ordersLoaded && uploadedMeta &&
+Date.now() - uploadedMeta.at.getTime() < 60000) return Promise.resolve(true);
+ordersLoadPromise = Promise.all(DATA_FILES.map(function (fileName) {
+return fetchDataFile(fileName).then(function (text) {
+if (text == null) { loadedFiles[fileName] = false; return false; }
+var ok = false;
+if (fileName === "orders.csv") ok = applyOrdersCsv(text, fileName, new Date());
+else if (fileName === "performance.csv") ok = parsePerformanceCsv(text);
+else if (fileName === "freight.csv") ok = parseFreightCsv(text);
+else ok = parseExtraCsv(fileName, text);
+loadedFiles[fileName] = ok;
+return ok;
+});
+})).then(function (results) {
 ordersLoadPromise = null;
+var ok = results[0];
 if (!ok) ordersLoadFailed = true;
 if (ownerRerender) ownerRerender();
 return ok;
@@ -1219,7 +1381,7 @@ function orderText(o) {
 return [o.purchase, o.ship, o.pickup, o.batch, o.special, o.product].join(" ");
 }
 function isOutOfStockOrder(o) {
-return OUT_OF_STOCK_RE.test(orderText(o));
+return !!o.segmentOut || OUT_OF_STOCK_RE.test(orderText(o));
 }
 function isShippedOrder(o) {
 if (o.segmentClosed) return true;
@@ -1238,7 +1400,7 @@ function isShippingSoon(o) {
 return /即將/.test(orderText(o));
 }
 function isUnpurchasedOrder(o) {
-return /未購買/.test(o.purchase) && !isOutOfStockOrder(o) && !isShippedOrder(o);
+return /未購買|待購買/.test(o.purchase) && !isOutOfStockOrder(o) && !isShippedOrder(o);
 }
 function isOpenOrder(o) {
 return !isShippedOrder(o) && !isOutOfStockOrder(o);
@@ -2291,8 +2453,13 @@ if (entityName.indexOf("澤鋐") !== -1) return 8;
 if (entityName.indexOf("綵扁扁") !== -1) return 2;
 return total > 100000 ? 2 : 1;
 }
-function taxRate(entityName, total) {
-return state.tax[entityName] != null ? state.tax[entityName] : defaultTaxRate(entityName, total);
+function taxRate(entityName, total, monthKey) {
+if (state.tax[entityName] != null) return state.tax[entityName];
+/* 稅率先照業績表拆分表寫的，沒有才用預設規則 */
+var perf = perfByMonth[monthKey || currentMonthKey()];
+var ent = perf && perf.entities ? perf.entities[entityName] : null;
+if (ent && ent.rate != null) return ent.rate;
+return defaultTaxRate(entityName, total);
 }
 function monthGroups() {
 var groups = {};
@@ -2310,6 +2477,24 @@ g.qty += o.qty;
 if (o.cost != null) g.cost = (g.cost || 0) + o.cost;
 if (o.profit != null) g.profit = (g.profit || 0) + o.profit;
 });
+/* 總業績、淨利、成本、毛利率、轉單數、人數、商品數一律照業績表，
+不自己加訂單；業績表沒有的月份才用訂單加總。 */
+Object.keys(perfByMonth).forEach(function (key) {
+var perf = perfByMonth[key];
+if (!groups[key]) {
+groups[key] = { key: key, orders: [], total: 0, buyers: {}, qty: 0, cost: null, profit: null };
+}
+var g = groups[key];
+if (perf.total != null) g.total = perf.total;
+else if (perf.profit != null && !g.orders.length) g.total = 0;
+g.profit = perf.profit;
+g.cost = perf.cost;
+if (g.total === 0 && g.profit === 0 && g.cost == null) g.cost = 0;
+g.margin = perf.margin;
+g.transfers = perf.transfers;
+g.buyersCount = perf.buyers;
+if (perf.qty != null) g.qty = perf.qty;
+});
 return Object.keys(groups).sort().map(function (k) { return groups[k]; });
 }
 function entityMonthTotal(entityName, monthKey) {
@@ -2321,13 +2506,21 @@ if (entityOf(o) !== entityName) return;
 total += orderFinal(o);
 count += 1;
 });
+/* 行號金額照業績表「＋瑄的」拆分表，不照訂單公司欄自己加：
+公司欄寫澤鋐的單，這個月拆分表沒給澤鋐金額就是 0。 */
+var perf = perfByMonth[monthKey];
+var ent = perf && perf.entities ? perf.entities[entityName] : null;
+if (perf && perf.entities && Object.keys(perf.entities).length) {
+var amount = ent && ent.amount != null ? ent.amount : 0;
+return { total: amount, count: amount > 0 ? count : 0 };
+}
 return { total: total, count: count };
 }
 function monthTaxTotal(monthKey) {
 var sum = 0;
 ENTITIES.forEach(function (e) {
 var t = entityMonthTotal(e.name, monthKey).total;
-sum += t * taxRate(e.name, t) / 100;
+sum += t * taxRate(e.name, t, monthKey) / 100;
 });
 return sum;
 }
@@ -2351,6 +2544,12 @@ total += orderFinal(o);
 return { orders: Object.keys(nos).length, rows: rows.length, total: total, prev: prev };
 }
 function readyBatches() {
+/* 待報出貨照集運收益的批次模組判讀，訂單檔沒有配送編號欄 */
+if (freightBatches.length) {
+return freightBatches.filter(function (b) {
+return b.arrived >= 3 && b.missing <= 4 && b.arrived > b.missing;
+});
+}
 var byBatch = {};
 var hasTracking = uploadedOrders.some(function (o) { return !!o.tracking; });
 if (!hasTracking) return [];
@@ -2365,9 +2564,9 @@ return Object.keys(byBatch).map(function (k) { return byBatch[k]; })
 .filter(function (b) { return b.arrived > 0 && b.missing <= 4 && b.arrived > b.missing; });
 }
 function batchCountry(name) {
-if (/日本|日\s|JP/i.test(name)) return "JP";
-if (/韓國|韓\s|KR/i.test(name)) return "KR";
-if (/美國|美\s|US/i.test(name)) return "US";
+if (/日本|^日|JP/i.test(name)) return "JP";
+if (/韓國|^韓|KR/i.test(name)) return "KR";
+if (/美國|^美|US/i.test(name)) return "US";
 return "";
 }
 function detailModal(label, rows) {
@@ -2386,8 +2585,10 @@ openModal(
 function perfRowHtml(g) {
 var profitKnown = g.profit != null;
 var postTax = profitKnown ? g.profit - monthTaxTotal(g.key) : null;
-var margin = (g.cost != null && g.total > 0)
-? ((g.total - g.cost) / g.total * 100).toFixed(2) + "%" : null;
+var margin = g.margin != null ? g.margin.toFixed(2) + "%"
+: (g.cost != null && g.total > 0)
+? ((g.total - g.cost) / g.total * 100).toFixed(2) + "%"
+: (g.total === 0 && g.profit === 0 ? "0.00%" : null);
 function cell(v, cls) {
 return '<td class="' + (cls || "") + '">' + v + '</td>';
 }
@@ -2397,8 +2598,8 @@ cell(money(Math.round(g.total)), "money-cell") +
 (profitKnown ? cell(money(Math.round(g.profit))) : cell("待確認", "pending-cell")) +
 (postTax != null ? cell(money(Math.round(postTax))) : cell("待確認", "pending-cell")) +
 (margin ? cell(margin) : cell("待確認", "pending-cell")) +
-cell(g.orders.length) +
-cell(Object.keys(g.buyers).length) +
+cell(g.transfers != null ? g.transfers : g.orders.length) +
+cell(g.buyersCount != null ? g.buyersCount : Object.keys(g.buyers).length) +
 cell(g.qty) +
 (g.cost != null ? cell(money(Math.round(g.cost))) : cell("待確認", "pending-cell")) +
 '</tr>';
@@ -2407,11 +2608,14 @@ function perfTableHtml(groups) {
 var head = '<tr><th scope="col">月份</th><th scope="col">總業績</th><th scope="col">稅前淨利</th>' +
 '<th scope="col">稅後淨利</th><th scope="col">毛利率</th><th scope="col">轉單數</th>' +
 '<th scope="col">總訂購人數</th><th scope="col">總訂購商品數</th><th scope="col">銷貨成本</th></tr>';
-var total = 0, qty = 0, transfers = 0, buyers = {};
+var total = 0, qty = 0, transfers = 0, buyers = {}, buyersSum = 0;
 groups.forEach(function (g) {
-total += g.total; qty += g.qty; transfers += g.orders.length;
-Object.keys(g.buyers).forEach(function (b) { buyers[b] = true; });
+total += g.total; qty += g.qty;
+transfers += g.transfers != null ? g.transfers : g.orders.length;
+if (g.buyersCount != null) buyersSum += g.buyersCount;
+else Object.keys(g.buyers).forEach(function (b) { buyers[b] = true; });
 });
+buyersSum += Object.keys(buyers).length;
 var allProfit = groups.length && groups.every(function (g) { return g.profit != null; });
 var profitSum = allProfit ? groups.reduce(function (sum, g) { return sum + g.profit; }, 0) : null;
 var postTaxSum = allProfit
@@ -2429,7 +2633,7 @@ return '<div class="perf-scroll"><table class="perf-table"><thead>' + head + '</
 ? '<td>' + money(Math.round(profitSum)) + '</td><td>' + money(Math.round(postTaxSum)) + '</td>'
 : '<td class="pending-cell">待確認</td><td class="pending-cell">待確認</td>') +
 '<td' + (margin === "待確認" ? ' class="pending-cell"' : "") + '>' + margin + '</td>' +
-'<td>' + transfers + '</td><td>' + Object.keys(buyers).length + '</td><td>' + qty + '</td>' +
+'<td>' + transfers + '</td><td>' + buyersSum + '</td><td>' + qty + '</td>' +
 (costSum != null ? '<td>' + money(Math.round(costSum)) + '</td>'
 : '<td class="pending-cell">待確認</td>') + '</tr>'
 : "") +
@@ -2609,7 +2813,7 @@ function renderData() {
 if (!dataEl.isConnected) return;
 if (!ordersLoaded && !ordersLoadFailed) {
 dataEl.innerHTML =
-'<div class="admin-card waiting-box"><p>資料同步中，正在讀 orders.csv…</p>' +
+'<div class="admin-card waiting-box"><p>資料同步中，正在讀五份資料…</p>' +
 '<button type="button" class="pink-btn" id="reload-data">重新讀取</button></div>';
 dataEl.querySelector("#reload-data").addEventListener("click", function () {
 loadOrdersCsv(true).then(renderData);
@@ -2678,17 +2882,25 @@ var reconcile = curGroup && Math.round(entitySum) === Math.round(curGroup.total)
 ? "兩行號營收加總：已對上"
 : "兩行號營收加總：" + money(Math.round(entitySum)) +
 (curGroup ? "・跟總業績差 " + money(Math.round(Math.abs(curGroup.total - entitySum))) : "");
+var fileList = DATA_FILES.filter(function (f) { return loadedFiles[f]; }).join("＋");
+var missingFiles = DATA_FILES.filter(function (f) { return loadedFiles[f] === false; });
+var extraText = (extraCounts["closed.csv"] ? "・已結案 " + extraCounts["closed.csv"].rows + " 筆" : "") +
+(extraCounts["xuan.csv"] ? "・瑄總表 " + extraCounts["xuan.csv"].rows + " 筆" : "");
 var updatedText = uploadedMeta
-? "官網資料：orders.csv・" + String(uploadedMeta.at.getMonth() + 1) + "/" +
+? "官網資料：" + (fileList || "orders.csv") + "・" + String(uploadedMeta.at.getMonth() + 1) + "/" +
 uploadedMeta.at.getDate() + " " + String(uploadedMeta.at.getHours()).padStart(2, "0") + ":" +
-String(uploadedMeta.at.getMinutes()).padStart(2, "0") + " 更新"
+String(uploadedMeta.at.getMinutes()).padStart(2, "0") + " 更新" + extraText
 : "";
 var emptyNotice = !uploadedOrders.length
 ? '<div class="warn-box">' + (ordersLoadFailed && !ordersLoaded
 ? "資料還沒讀到，下面先顯示 0，按「更新官網資料」重新讀取。"
-: "目前 orders.csv 還沒有訂單資料，下面先顯示 0。") + '</div>'
+: "目前還沒有訂單資料，下面先顯示 0。") + '</div>'
 : "";
 dataEl.innerHTML = emptyNotice +
+(missingFiles.length
+? '<div class="warn-box">資料還沒補齊：缺 ' + esc(missingFiles.join("、")) +
+'，下面數字先不要看，按「更新官網資料」重新讀取。</div>'
+: "") +
 '<div class="admin-card">' +
 '<h3>總業績</h3>' +
 '<div class="sheet-btns">' +
@@ -2738,7 +2950,7 @@ return '<li><button type="button" class="stat-row" data-stat="' + i + '" aria-la
 '<p class="entity-sub">稅金預設商行 1%、工作室 2%、澤鋐 8%</p>' +
 ENTITIES.map(function (e, i) {
 var t = entityTotals[i];
-var rate = taxRate(e.name, t.total);
+var rate = taxRate(e.name, t.total, cur);
 var cross = crossMonthPickup(e.name);
 var pct = e.cap ? Math.min(100, t.total / e.cap * 100) : 0;
 return '<div class="entity">' +
