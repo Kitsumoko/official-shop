@@ -435,12 +435,55 @@ padding: 8px 14px; font-size: 14px; font-weight: 900; min-height: 40px;
 .order-card .order-meta { font-size: 13px; font-weight: 700; color: var(--dim); line-height: 1.9; overflow-wrap: anywhere;}
 /* 查訂單像 Excel（Yang 昨天定的）：一筆訂單一行，同一出貨批次放一起，
 商品名稱整欄一起右滑看全名，單價、數量、已匯款、狀況、最終金額固定 */
-.track-results { position: relative; z-index: 10; margin-top: 22px; display: grid; gap: 14px; max-width: 720px;}
+.track-results { position: relative; z-index: 10; margin-top: 22px; max-width: 720px;}
 .track-group {
-min-width: 0; max-width: 100%;
+min-width: 0; max-width: 100%; scroll-margin-top: 190px;
 border: 1px solid var(--border); border-radius: 16px;
 background: rgba(255,253,248,0.76); padding: 14px 12px;
 backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+}
+.track-group + .track-group { margin-top: 14px;}
+@keyframes track-group-flash {
+0% { box-shadow: 0 0 0 3px rgba(217,111,159,0.75);}
+100% { box-shadow: 0 0 0 3px rgba(217,111,159,0);}
+}
+.track-group.flash { animation: track-group-flash 1.1s ease-out;}
+/* 批次轉盤（照 Yang 給的圖）：不同批次標題沿左邊弧線排，由早到晚，
+目前批次在弧線中間放大；上下滑動轉盤快速滑到那一批，
+其他批次不消失、照常往下排。轉盤黏在上面，滑訂單時也跟著換目前批次 */
+.track-dial {
+position: sticky; top: 10px; z-index: 20; height: 168px; margin-bottom: 14px;
+border: 1px solid var(--border); border-radius: 20px; overflow: hidden;
+background: rgba(255,253,248,0.9);
+backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
+}
+.track-dial.dragging { cursor: grabbing;}
+.track-dial-arc { position: absolute; left: 0; top: 0; height: 100%; pointer-events: none;}
+.track-dial-item {
+position: absolute; left: 104px; top: 50%; margin-top: -26px; height: 52px;
+display: flex; align-items: center; gap: 10px; max-width: calc(100% - 118px);
+border: 0; background: transparent; padding: 0 6px 0 0; text-align: left;
+transform-origin: -14px 50%; will-change: transform, opacity; color: var(--dim);
+}
+.track-dial-item .dial-num {
+font-size: 30px; font-weight: 900; line-height: 1; letter-spacing: 0.02em;
+font-variant-numeric: tabular-nums; flex-shrink: 0;
+}
+.track-dial-item .dial-label {
+font-size: 15px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere;
+}
+.track-dial-item .dial-label small {
+display: block; font-size: 12px; font-weight: 700; color: var(--dim);
+}
+.track-dial-item.is-current { color: var(--pine-deep);}
+.track-dial-item.is-current .dial-label { font-size: 17px; font-weight: 900;}
+.track-dial-hint {
+position: absolute; right: 14px; bottom: 10px; margin: 0;
+font-size: 12px; font-weight: 700; color: var(--dim); pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+.track-group.flash { animation: none;}
 }
 .track-group-head {
 display: flex; flex-wrap: wrap; align-items: baseline;
@@ -1672,7 +1715,8 @@ group.unpaid += orderFinal(o) - o.unit * o.qty;
 }
 });
 groups.sort(function (a, b) { return a.sortKey - b.sortKey;});
-return groups.map(function (g) {
+lastTrackGroups = groups;
+var groupsHtml = groups.map(function (g, gi) {
 var ready = g.name === "即將出貨";
 var showStatus = !ready || g.items.some(function (o) {
 return trackStatus(o).cls === "missed";
@@ -1701,7 +1745,7 @@ Math.round(o.paid).toLocaleString("en-US") + "</span>" +
 : "") +
 "</div>";
 }).join("");
-return '<section class="track-group" aria-label="' + esc(g.name) + ' 的訂單">' +
+return '<section class="track-group" id="track-group-' + gi + '" aria-label="' + esc(g.name) + ' 的訂單">' +
 '<div class="track-group-head"><h3>' + esc(g.name) +
 '<span class="track-group-count">' + g.items.length + " 筆</span></h3>" +
 (ready
@@ -1719,6 +1763,192 @@ return '<section class="track-group" aria-label="' + esc(g.name) + ' 的訂單">
 rows +
 "</div></div></section>";
 }).join("");
+if (groups.length < 2) return groupsHtml;
+var dialItems = groups.map(function (g, gi) {
+var num = (gi + 1 < 10 ? "0" : "") + (gi + 1);
+return '<button type="button" class="track-dial-item" data-dial-index="' + gi + '"' +
+' aria-label="滑到 ' + esc(g.name) + '">' +
+'<span class="dial-num">' + num + "</span>" +
+'<span class="dial-label">' + esc(g.name) +
+"<small>" + g.items.length + " 筆</small></span></button>";
+}).join("");
+var dialHtml = '<div class="track-dial" id="track-dial" role="group" aria-label="選擇出貨批次，上下滑動轉盤">' +
+'<svg class="track-dial-arc" viewBox="0 0 120 168" aria-hidden="true">' +
+'<path d="M 34 -28 A 190 190 0 0 1 34 196" fill="none" stroke="#c9d8ce" stroke-width="1.5"/>' +
+'<circle cx="90" cy="84" r="4" fill="#d96f9e"/></svg>' +
+dialItems +
+'<p class="track-dial-hint">上下滑動選擇批次</p></div>';
+return dialHtml + groupsHtml;
+}
+var lastTrackGroups = [];
+var trackDialCleanup = null;
+/* 轉盤轉動的喀噠聲：每轉一格一聲，手指滑動當下就播 */
+var dialAudioCtx = null;
+var dialTickAt = 0;
+function dialTick() {
+var now = Date.now();
+if (now - dialTickAt < 45) return;
+dialTickAt = now;
+try {
+if (!dialAudioCtx) {
+var AC = window.AudioContext || window.webkitAudioContext;
+if (!AC) return;
+dialAudioCtx = new AC();
+}
+var ac = dialAudioCtx;
+if (ac.state === "suspended" && ac.resume) ac.resume();
+var t = ac.currentTime;
+var osc = ac.createOscillator();
+var gain = ac.createGain();
+osc.type = "triangle";
+osc.frequency.setValueAtTime(1560, t);
+osc.frequency.exponentialRampToValueAtTime(840, t + 0.035);
+gain.gain.setValueAtTime(0.13, t);
+gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+osc.connect(gain);
+gain.connect(ac.destination);
+osc.start(t);
+osc.stop(t + 0.055);
+} catch (err) { /* 播不出來不擋轉動 */ }
+}
+function initTrackDial() {
+if (trackDialCleanup) { trackDialCleanup(); trackDialCleanup = null; }
+var dial = document.getElementById("track-dial");
+if (!dial || lastTrackGroups.length < 2) return;
+var items = Array.prototype.slice.call(dial.querySelectorAll(".track-dial-item"));
+var count = items.length;
+var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+var pos = 0;
+var current = 0;
+var dragging = null;
+var moved = false;
+var animId = 0;
+var programmaticUntil = 0;
+function render(p) {
+pos = p;
+items.forEach(function (item, i) {
+var d = i - p;
+var angle = d * 0.24;
+var dx = (Math.cos(angle) - 1) * 190;
+var dy = Math.sin(angle) * 190;
+var ad = Math.abs(d);
+var scale = 1 - Math.min(ad, 2) * 0.17;
+item.style.transform = "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) +
+"px) rotate(" + (angle * 57.3).toFixed(1) + "deg) scale(" + scale.toFixed(3) + ")";
+item.style.opacity = String(Math.max(0, 1 - ad * 0.34));
+item.style.visibility = ad > 2.7 ? "hidden" : "visible";
+item.style.pointerEvents = ad > 2.7 ? "none" : "";
+item.classList.toggle("is-current", i === current);
+if (i === current) item.setAttribute("aria-current", "true");
+else item.removeAttribute("aria-current");
+});
+}
+function animateTo(target) {
+cancelAnimationFrame(animId);
+if (reduceMotion) { render(target); return; }
+var from = pos;
+var start = performance.now();
+function step(now) {
+var k = Math.min(1, (now - start) / 260);
+var eased = 1 - Math.pow(1 - k, 3);
+render(from + (target - from) * eased);
+if (k < 1) animId = requestAnimationFrame(step);
+}
+animId = requestAnimationFrame(step);
+}
+function scrollToGroup(i) {
+var group = document.getElementById("track-group-" + i);
+if (!group) return;
+programmaticUntil = Date.now() + 800;
+var top = group.getBoundingClientRect().top + window.scrollY - 190;
+window.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? "auto" : "smooth" });
+group.classList.remove("flash");
+void group.offsetWidth;
+group.classList.add("flash");
+}
+function select(i, opts) {
+i = Math.max(0, Math.min(count - 1, i));
+var changed = i !== current;
+current = i;
+if (opts && opts.tick && changed) dialTick();
+if (!opts || !opts.keepPos) animateTo(i);
+else render(pos);
+if (!opts || opts.scroll !== false) scrollToGroup(i);
+}
+dial.addEventListener("pointerdown", function (e) {
+cancelAnimationFrame(animId);
+dragging = { id: e.pointerId, startY: e.clientY, startPos: pos };
+moved = false;
+dial.classList.add("dragging");
+try { dial.setPointerCapture(e.pointerId); } catch (err) { /* 不支援就照常拖 */ }
+});
+dial.addEventListener("pointermove", function (e) {
+if (!dragging || e.pointerId !== dragging.id) return;
+var dy = e.clientY - dragging.startY;
+if (Math.abs(dy) > 8) moved = true;
+var p = Math.max(-0.35, Math.min(count - 0.65, dragging.startPos - dy / 52));
+var i = Math.max(0, Math.min(count - 1, Math.round(p)));
+if (i !== current) {
+current = i;
+dialTick();
+scrollToGroup(i);
+}
+render(p);
+});
+function endDrag(e) {
+if (!dragging || e.pointerId !== dragging.id) return;
+dragging = null;
+dial.classList.remove("dragging");
+animateTo(current);
+}
+dial.addEventListener("pointerup", endDrag);
+dial.addEventListener("pointercancel", endDrag);
+items.forEach(function (item, i) {
+item.addEventListener("click", function () {
+if (moved) { moved = false; return; }
+select(i, { tick: false });
+});
+});
+var wheelAcc = 0;
+dial.addEventListener("wheel", function (e) {
+e.preventDefault();
+wheelAcc += e.deltaY;
+if (Math.abs(wheelAcc) < 42) return;
+var step = wheelAcc > 0 ? 1 : -1;
+wheelAcc = 0;
+select(current + step, { tick: true });
+}, { passive: false });
+dial.addEventListener("keydown", function (e) {
+if (e.key === "ArrowDown" || e.key === "ArrowRight") {
+e.preventDefault(); select(current + 1, { tick: true });
+} else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
+e.preventDefault(); select(current - 1, { tick: true });
+}
+});
+/* 自己往下滑訂單時，轉盤跟著換到正在看的那一批（不出聲） */
+var spyTicking = false;
+function onScroll() {
+if (spyTicking || dragging || Date.now() < programmaticUntil) return;
+spyTicking = true;
+requestAnimationFrame(function () {
+spyTicking = false;
+if (dragging || Date.now() < programmaticUntil) return;
+var idx = 0;
+for (var i = 0; i < count; i++) {
+var group = document.getElementById("track-group-" + i);
+if (group && group.getBoundingClientRect().top <= 208) idx = i;
+}
+if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4)
+idx = count - 1;
+if (idx !== current) { current = idx; animateTo(idx); }
+});
+}
+window.addEventListener("scroll", onScroll, { passive: true });
+trackDialCleanup = function () {
+window.removeEventListener("scroll", onScroll);
+cancelAnimationFrame(animId);
+};
+render(0);
 }
 document.getElementById("track-form").addEventListener("submit", function (e) {
 e.preventDefault();
@@ -1748,6 +1978,7 @@ var emailHit = email && normKey(o.email) === normKey(email);
 return nameHit || emailHit;
 });
 if (!hits.length) {
+if (trackDialCleanup) { trackDialCleanup(); trackDialCleanup = null; }
 resultsEl.hidden = true;
 resultsEl.innerHTML = "";
 errEl.textContent = "查不到這個匿名或信箱的訂單，確認名字跟 LINE 社群裡一樣，或私訊 LINE @367gitns";
@@ -1756,6 +1987,7 @@ return;
 }
 resultsEl.innerHTML = trackResultsHtml(hits);
 resultsEl.hidden = false;
+initTrackDial();
 resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
