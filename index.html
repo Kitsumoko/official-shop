@@ -205,6 +205,7 @@ body.track-mode .float-actions { display: none;}
 .track {
 position: relative; width: 100vw; margin-left: calc(50% - 50vw);
 padding: clamp(24px, 4vw, 52px) clamp(16px, 4vw, 48px) 40px;
+touch-action: pan-y;
 }
 .track-inner { position: relative; z-index: 10;}
 .track-head h2 {
@@ -1160,23 +1161,32 @@ resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
 只在查訂單頁運作，離開就全停。不擋輸入。 */
 var motionOn = !(window.DeviceOrientationEvent &&
 typeof window.DeviceOrientationEvent.requestPermission === "function");
+var sensorSeen = false;
 var motionBtn = document.getElementById("motion-btn");
-motionBtn.hidden = motionOn;
+/* 按鈕留到真的收到感應資料才藏：有些手機瀏覽器沒有
+requestPermission 卻也不送感應事件，以前會誤判已開啟、
+把按鈕藏起來，橘子就只能直直往下掉、傾斜手機也不動 */
+motionBtn.hidden = !(window.matchMedia &&
+window.matchMedia("(pointer: coarse)").matches);
 motionBtn.addEventListener("click", function () {
 var reqs = [];
-if (window.DeviceOrientationEvent && window.DeviceOrientationEvent.requestPermission)
-reqs.push(window.DeviceOrientationEvent.requestPermission());
-if (window.DeviceMotionEvent && window.DeviceMotionEvent.requestPermission)
-reqs.push(window.DeviceMotionEvent.requestPermission());
+function ask(ctor) {
+if (!ctor || typeof ctor.requestPermission !== "function") return;
+try {
+reqs.push(Promise.resolve(ctor.requestPermission()).catch(function () { return "denied";}));
+} catch (err) { reqs.push(Promise.resolve("denied"));}
+}
+ask(window.DeviceOrientationEvent);
+ask(window.DeviceMotionEvent);
 Promise.all(reqs).then(function (rs) {
-if (rs.indexOf("granted") !== -1) {
-motionOn = true; motionBtn.hidden = true;
+if (rs.length === 0 || rs.indexOf("granted") !== -1) {
+motionOn = true;
 /* 開啟晃動後掉落要馬上回來，不要因為輸入框還在焦點就一直藏著 */
 startDrops();
 var c = document.getElementById("drop-canvas");
 if (c) c.style.opacity = "";
 }
-}).catch(function () {});
+});
 });
 var dropState = null;
 function startDrops() {
@@ -1203,21 +1213,55 @@ window.addEventListener("resize", resize);
 var total = W < 520 ? 16 : 20;
 var bodies = [], spawned = 0, lastSpawn = 0, lastRecycle = 0;
 var gx = 0, gy = 1500, shakeX = 0, shakeY = 0, hasOrientation = false;
+var manualGravity = null;
+function wakeBodies() {
+bodies.forEach(function (b) { b.stillFor = 0; b.quiet = false;});
+}
 function onOrientation(e) {
-if (!motionOn || e.gamma === null || e.beta === null) return;
+if (e.gamma === null || e.beta === null) return;
+/* 事件有進來就代表權限沒問題，不要再被 motionOn 擋住 */
+motionOn = true; sensorSeen = true; motionBtn.hidden = true;
+manualGravity = null;
+var gamma = Math.max(-90, Math.min(90, e.gamma)) * Math.PI / 180;
+var beta = Math.max(-180, Math.min(180, e.beta)) * Math.PI / 180;
+var nextGx = 1650 * Math.sin(gamma);
+var nextGy = 1650 * Math.sin(beta) * Math.cos(gamma);
+if (hasOrientation && Math.hypot(nextGx - gx, nextGy - gy) > 420) wakeBodies();
 hasOrientation = true;
-var gamma = Math.max(-70, Math.min(70, e.gamma)) * Math.PI / 180;
-var beta = Math.max(-20, Math.min(120, e.beta)) * Math.PI / 180;
-gx = 1650 * Math.sin(gamma);
-gy = Math.max(650, 1650 * Math.sin(beta) * Math.cos(gamma));
+gx = nextGx; gy = nextGy;
 }
 function onMotion(e) {
-if (!motionOn || !e.acceleration || e.acceleration.x === null) return;
+if (!e.acceleration || e.acceleration.x === null) return;
+motionOn = true; sensorSeen = true; motionBtn.hidden = true;
 shakeX = Math.max(-5200, Math.min(5200, shakeX - e.acceleration.x * 260));
 shakeY = Math.max(-5200, Math.min(5200, shakeY + e.acceleration.y * 260));
 }
 window.addEventListener("deviceorientation", onOrientation);
 window.addEventListener("devicemotion", onMotion);
+/* 感應沒進來的手機（例如 App 內建瀏覽器擋住）用拖曳備援：
+在查訂單頁空白處往左或往右拖，橘子就往那邊掉；
+感應一有資料就自動接回去。直向拖曳留給捲動頁面 */
+var dragStart = null;
+function onDragDown(e) {
+if (e.target.closest && e.target.closest("input,button,a,select,textarea,label")) return;
+dragStart = { id: e.pointerId, x: e.clientX, y: e.clientY};
+}
+function onDragMove(e) {
+if (!dragStart || e.pointerId !== dragStart.id) return;
+var dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
+var dist = Math.hypot(dx, dy);
+if (dist < 24 || Math.abs(dx) < Math.abs(dy)) return;
+var mag = 0.45 + 0.55 * Math.min(1, dist / 130);
+manualGravity = { x: dx / dist * 1650 * mag, y: dy / dist * 1650 * mag};
+wakeBodies();
+}
+function onDragEnd(e) {
+if (dragStart && e.pointerId === dragStart.id) dragStart = null;
+}
+trackView.addEventListener("pointerdown", onDragDown);
+trackView.addEventListener("pointermove", onDragMove);
+trackView.addEventListener("pointerup", onDragEnd);
+trackView.addEventListener("pointercancel", onDragEnd);
 /* 撞擊震動：Android 用 vibrate，iPhone 用隱藏 switch 開關觸感 */
 var hapticLabel = document.createElement("label");
 hapticLabel.setAttribute("aria-hidden", "true");
@@ -1279,10 +1323,12 @@ var r = glyph === "✨" ? 13 + Math.random() * 4
 bodies.push({ x: r + 8 + Math.random() * Math.max(40, W - r * 2 - 16), y: -r - 6,
 vx: (Math.random() - 0.5) * 80, vy: 40, r: r,
 angle: (Math.random() - 0.5) * 0.5, va: (Math.random() - 0.5) * 1.6,
-glyph: glyph, landed: false, squashUntil: 0, stillFor: 0, quiet: false});
+glyph: glyph, landed: false, entered: false, squashUntil: 0, stillFor: 0, quiet: false});
 spawned += 1;
 }
-if (spawned >= total && bodies.length > 0 && now - lastRecycle > 1050) {
+/* 傾斜中不回收：橘子要留在傾斜方向堆著，不要被傳送回上面 */
+if (spawned >= total && bodies.length > 0 && now - lastRecycle > 1050 &&
+(hasOrientation ? gy > 700 && Math.abs(gx) < 700 : !manualGravity)) {
 var candidate = null;
 bodies.forEach(function (b) {
 if (b.landed && b.stillFor >= 1.6 && (!candidate || b.stillFor > candidate.stillFor)) candidate = b;
@@ -1293,33 +1339,68 @@ candidate.x = candidate.r + 8 + Math.random() * Math.max(40, W - candidate.r * 2
 candidate.y = -candidate.r - 6;
 candidate.vx = (Math.random() - 0.5) * 80;
 candidate.vy = 40;
-candidate.landed = false; candidate.stillFor = 0; candidate.quiet = true;
+candidate.landed = false; candidate.entered = false; candidate.stillFor = 0; candidate.quiet = true;
 }
 }
 shakeX *= Math.pow(0.02, dt);
 shakeY *= Math.pow(0.02, dt);
-var ax = (hasOrientation ? gx : 0) + shakeX;
-var ay = gy + shakeY;
-var shaking = Math.abs(shakeX) + Math.abs(shakeY) > 850 || Math.abs(ax) > 780;
+var ax = (hasOrientation ? gx : manualGravity ? manualGravity.x : 0) + shakeX;
+var ay = (hasOrientation ? gy : manualGravity ? manualGravity.y : 1500) + shakeY;
+var shaking = Math.abs(shakeX) + Math.abs(shakeY) > 850 || Math.abs(ax) > 780 || ay < 200;
 var impacts = [];
 bodies.forEach(function (b) {
 if (shaking) b.quiet = false;
 b.vx += ax * dt; b.vy += ay * dt;
 b.vx *= Math.pow(0.55, dt); b.vy *= Math.pow(0.82, dt);
 b.x += b.vx * dt; b.y += b.vy * dt;
+if (b.y > b.r + 4) b.entered = true;
 b.angle += b.va * dt;
 b.va *= Math.pow(b.landed ? 0.004 : 0.25, dt);
 if (Math.abs(b.va) < 0.04) b.va = 0;
-if (b.x < b.r) { b.x = b.r; if (b.vx < 0) { if (!b.quiet) impacts.push(-b.vx); b.squashUntil = now + 90; b.vx = -b.vx * 0.45; b.va *= 0.4;}}
-else if (b.x > W - b.r) { b.x = W - b.r; if (b.vx > 0) { if (!b.quiet) impacts.push(b.vx); b.squashUntil = now + 90; b.vx = -b.vx * 0.45; b.va *= 0.4;}}
+/* 撞牆：慢速靠牆就停穩，不要每幀反彈抖動；
+靠牆時沿牆滑動只給滾動摩擦，傾斜才滑得下去 */
+if (b.x < b.r) {
+b.x = b.r;
+if (b.vx < 0) {
+if (!b.quiet) impacts.push(-b.vx);
+b.squashUntil = now + 90;
+b.vx = b.vx < -70 ? -b.vx * 0.45 : 0;
+b.va *= 0.4;
+}
+b.vy *= Math.pow(0.30, dt);
+} else if (b.x > W - b.r) {
+b.x = W - b.r;
+if (b.vx > 0) {
+if (!b.quiet) impacts.push(b.vx);
+b.squashUntil = now + 90;
+b.vx = b.vx > 70 ? -b.vx * 0.45 : 0;
+b.va *= 0.4;
+}
+b.vy *= Math.pow(0.30, dt);
+}
+if (b.entered && b.y < b.r) {
+b.y = b.r;
+if (b.vy < 0) {
+if (!b.quiet) impacts.push(-b.vy);
+b.squashUntil = now + 90;
+var ceilVy = b.vy;
+b.vy = ceilVy < -70 ? -ceilVy * 0.34 : 0;
+b.vx *= ceilVy < -180 ? 0.82 : Math.pow(0.30, dt);
+b.va *= 0.25;
+}
+}
 if (b.y > floor - b.r) {
 b.y = floor - b.r;
 if (b.vy > 0) {
 if (!b.quiet) impacts.push(b.landed ? b.vy : Math.max(b.vy, 240));
 b.squashUntil = now + 100;
-b.vy = -b.vy * 0.34;
+var floorVy = b.vy;
+b.vy = -floorVy * 0.34;
 if (Math.abs(b.vy) < 60) b.vy = 0;
-b.vx *= 0.78; b.va *= 0.25; b.landed = true;
+/* 只有真的撞擊才煞車；貼著地板時是滾動摩擦（依時間算），
+以前每幀乘 0.78，傾斜手機橘子也滑不動 */
+b.vx *= floorVy > 180 ? 0.78 : Math.pow(0.30, dt);
+b.va *= 0.25; b.landed = true;
 }
 }
 var speed = Math.hypot(b.vx, b.vy);
@@ -1355,6 +1436,7 @@ if (-rel > 170) { a.squashUntil = now + 90; b.squashUntil = now + 90;}
 bodies.forEach(function (b) {
 b.x = Math.max(b.r, Math.min(W - b.r, b.x));
 if (b.y > floor - b.r) b.y = floor - b.r;
+if (b.entered && b.y < b.r) b.y = b.r;
 });
 }
 registerImpacts(impacts, now);
@@ -1382,6 +1464,10 @@ cancelAnimationFrame(raf);
 window.removeEventListener("resize", resize);
 window.removeEventListener("deviceorientation", onOrientation);
 window.removeEventListener("devicemotion", onMotion);
+trackView.removeEventListener("pointerdown", onDragDown);
+trackView.removeEventListener("pointermove", onDragMove);
+trackView.removeEventListener("pointerup", onDragEnd);
+trackView.removeEventListener("pointercancel", onDragEnd);
 if (canVibrate) { try { navigator.vibrate(0);} catch (err) {}}
 hapticLabel.remove();
 canvas.hidden = true;
