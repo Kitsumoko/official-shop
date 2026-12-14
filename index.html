@@ -406,17 +406,6 @@ padding: 8px 14px; font-size: 14px; font-weight: 900; min-height: 40px;
 .owner-lock { margin-top: 28px;}
 /* 密碼整頁：只有蝴蝶結、密碼欄和確認，不寫後台字樣 */
 .owner-gate { max-width: 420px; margin: 6vh auto 0; text-align: center;}
-.signature-pad {
-display: block; width: 100%; height: 190px; margin-top: 22px;
-background: #fff; border: 2px dashed var(--pink); border-radius: 20px;
-touch-action: none; overscroll-behavior: none; cursor: crosshair;
--webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
-}
-body.signing-mode { overflow: hidden; overscroll-behavior: none; position: fixed; inset: 0; width: 100%;}
-.signature-hint { font-size: 14px; font-weight: 900; color: var(--dim); margin: 10px 0 0;}
-.signature-actions { display: flex; gap: 10px; margin-top: 12px;}
-.signature-actions .big-btn { flex: 1;}
-.gate-or { font-size: 13px; font-weight: 900; color: var(--dim); margin: 20px 0 0;}
 .owner-gate .gate-bow { width: 76px; height: auto;}
 .owner-gate form { margin-top: 26px; display: grid; gap: 12px;}
 .owner-gate .input {
@@ -625,7 +614,7 @@ border: 1px solid var(--border); border-radius: 18px; padding: 14px 16px; color:
 <section id="owner-view" class="owner-page" hidden aria-label="橘毛子商行"></section>
 
 <footer class="shop">
-橘毛子商行・日韓美海外代購<br />
+橘毛子商行・統編61657799<br />
 LINE 官方帳號 <a href="https://lin.ee/wtnLMEJ" target="_blank" rel="noreferrer">@367gitns</a>
 </footer>
 </div>
@@ -1923,7 +1912,7 @@ area.select(); document.execCommand("copy"); done();
 });
 }
 
-/* 店主入口：點粉色蝴蝶結手寫簽名或輸入密碼，過了才進後台整頁。
+/* 店主入口：點粉色蝴蝶結輸入密碼，過了才進後台整頁。
 這是公開靜態頁，密碼只比對雜湊值、把後台藏起來，不是伺服器端驗證。 */
 var PUBLIC_URL = "https://kitsumoko.github.io/jumaozi-shop/";
 /* 蝴蝶結裡面是整頁：後台頁換掉整個畫面，不跳小卡 */
@@ -1941,7 +1930,6 @@ window.scrollTo({ top: 0});
 return ownerView;
 }
 function leaveOwnerPage() {
-document.body.classList.remove("signing-mode");
 showTab(lastTab);
 }
 document.addEventListener("keydown", function (e) {
@@ -1965,20 +1953,12 @@ var page = enterOwnerPage(
 '<div class="owner-head"><span style="flex:1"></span>' +
 '<button type="button" class="close-btn" id="gate-close" aria-label="關閉">✕</button></div>' +
 '<div class="owner-gate">' + BOW_SVG +
-'<canvas class="signature-pad" id="gate-signature" aria-label="手寫簽名"></canvas>' +
-'<p class="signature-hint">手寫簽名進後台</p>' +
-'<div class="signature-actions">' +
-'<button type="button" class="big-btn soft" id="gate-clear">重寫</button>' +
-'<button type="button" class="big-btn" id="gate-sign-confirm">簽名確認</button>' +
-'</div>' +
-'<p class="gate-or">或輸入密碼</p>' +
 '<form id="gate-form">' +
 '<input class="input" id="gate-password" type="password" autocomplete="current-password" aria-label="密碼" placeholder="密碼" />' +
 '<button type="submit" class="big-btn">確認</button>' +
 '</form>' +
 '<p class="error gate-error" id="gate-error" role="alert" hidden></p>' +
 '</div></div>', "橘毛子商行");
-document.body.classList.add("signing-mode");
 window.scrollTo({ top: 0});
 var input = page.querySelector("#gate-password");
 var errorEl = page.querySelector("#gate-error");
@@ -1994,72 +1974,8 @@ input.value = "";
 input.focus();
 }
 });
-/* 手寫簽名：手指或滑鼠在簽名板上寫，寫完按簽名確認進後台 */
-var pad = page.querySelector("#gate-signature");
-var ctx = pad.getContext("2d");
-var drawing = false, lastX = 0, lastY = 0, strokeLength = 0, pointCount = 0;
-function sizePad() {
-var rect = pad.getBoundingClientRect();
-var dpr = Math.min(2, window.devicePixelRatio || 1);
-pad.width = Math.round(rect.width * dpr);
-pad.height = Math.round(rect.height * dpr);
-ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-ctx.lineWidth = 3;
-ctx.lineCap = "round";
-ctx.lineJoin = "round";
-ctx.strokeStyle = "#1e4d38";
-}
-sizePad();
-function padPos(e) {
-var rect = pad.getBoundingClientRect();
-return { x: e.clientX - rect.left, y: e.clientY - rect.top };
-}
-pad.addEventListener("pointerdown", function (e) {
-e.preventDefault();
-try { pad.setPointerCapture(e.pointerId); } catch (err) {}
-var pos = padPos(e);
-drawing = true;
-lastX = pos.x; lastY = pos.y;
-pointCount += 1;
-ctx.beginPath();
-ctx.moveTo(lastX, lastY);
-ctx.lineTo(lastX + 0.1, lastY + 0.1);
-ctx.stroke();
-});
-pad.addEventListener("pointermove", function (e) {
-if (!drawing) return;
-e.preventDefault();
-var pos = padPos(e);
-strokeLength += Math.hypot(pos.x - lastX, pos.y - lastY);
-pointCount += 1;
-ctx.beginPath();
-ctx.moveTo(lastX, lastY);
-ctx.lineTo(pos.x, pos.y);
-ctx.stroke();
-lastX = pos.x; lastY = pos.y;
-});
-function endStroke() { drawing = false; }
-pad.addEventListener("touchstart", function (e) { e.preventDefault(); }, { passive: false });
-pad.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
-pad.addEventListener("pointerup", endStroke);
-pad.addEventListener("pointercancel", endStroke);
-page.querySelector("#gate-clear").addEventListener("click", function () {
-ctx.clearRect(0, 0, pad.width, pad.height);
-strokeLength = 0;
-pointCount = 0;
-errorEl.hidden = true;
-});
-page.querySelector("#gate-sign-confirm").addEventListener("click", function () {
-if (strokeLength > 120 && pointCount > 12) {
-openOwnerPanel();
-} else {
-errorEl.textContent = "先在簽名板上簽名，再按簽名確認";
-errorEl.hidden = false;
-}
-});
 }
 function openOwnerPanel() {
-document.body.classList.remove("signing-mode");
 var overlay = enterOwnerPage(
 '<div class="owner-inner">' +
 '<div class="owner-head"><span style="flex:1"></span>' +
