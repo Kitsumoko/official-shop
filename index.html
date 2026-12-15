@@ -2155,6 +2155,7 @@ var COLUMN_ALIASES = {
 special: ["特殊出貨方式"],
 company: ["公司", "主體", "行號"],
 batch: ["集運批次", "該集運批次", "批次"],
+outbound: ["對外寄出時間"],
 orderNo: ["訂單編號與備註", "訂單編號與其他備註", "訂單編號", "批次/訂單編號"],
 pickup: ["711寄取時間", "寄取時間"],
 name: ["line社群名", "line社群匿名", "社群名", "匿名", "買家", "姓名", "訂購人"],
@@ -2249,9 +2250,9 @@ if (!/(寄件|各國|賣貨便|面交|集運|接下來|已結單|已結案|黑�
 !/^(20\d{2}[\/\-年])?\s*(1[0-2]|0?[1-9])\s*月/.test(name)) return "";
 return parseMonthText(joined);
 }
-/* 分隔條就是集運批次的名稱（Yang 2026-12-15：已出貨歷史照集運批次
-分群，不是業績月份）：韓國集運6月初寄回台、日本 9月賣貨便、韓9月 賣貨便
-這種。條上的打勾 v、商品總數、售價備註、括號說明清掉，只留批次名；
+/* 分隔條名稱只在對外寄出時間空白時當歷史的退回標籤：
+韓國集運6月初寄回台、日本 9月賣貨便、韓9月 賣貨便這種。
+條上的打勾 v、商品總數、售價備註、括號說明清掉，只留名稱；
 （各國）先留著，判斷是不是裝很多批次的月份容器要用 */
 function cleanSegmentLabel(text) {
 return String(text || "")
@@ -2265,20 +2266,56 @@ return String(text || "")
 .replace(/\s+/g, " ")
 .trim();
 }
-/* 訂單查詢結果的群組名照「集運批次」欄（Yang 2026-12-15）：
-IRIS總表、已結案、瑄總表三個表表頭寫集運批次的那一欄全部都要，
+/* 訂單查詢結果的群組照「對外寄出時間」欄對齊（Yang 2026-12-16）：
+IRIS總表、已結案、瑄總表三個表表頭寫對外寄出時間的那一欄全部都要，
 無論是不是購買歷史，主結果跟已出貨歷史都直接用該欄的值分群，
-不拿分隔條名或出貨月份蓋掉。批次欄空的、寫即將賣貨便出貨或
-賣貨便編號的才退回：主結果退回幾月出貨／即將出貨，
+同一個對外寄出時間在三個表合併成同一組，不再照集運批次對齊，
+也不拿分隔條名或出貨月份蓋掉。對外寄出時間空的、或寫賣貨便編號
+（那不是寄出時間）的才退回：主結果退回幾月出貨／即將出貨，
 歷史退回分隔條名／月份 */
-function trackBatchLabel(o, historyMode) {
-var batch = (o.batch || "").trim();
-var realBatch = batch && !/^CM\d/i.test(batch) && batch.indexOf("即將") === -1;
-if (realBatch) return batch;
+function trackGroupLabel(o, historyMode) {
+var outbound = (o.outbound || "").trim();
+if (outbound && !/^CM\d/i.test(outbound)) return outbound;
 if (!historyMode) return trackShipLabel(o);
 var segName = (o.segment || "").replace(/（各國）/g, "").trim();
 if (segName) return segName;
 return o.month ? monthFullLabel(o.month) + "已出貨" : "已出貨歷史";
+}
+/* 群組排序照對外寄出時間本身：2026/12/20、12/24出貨、12月底、
+1月初這種都認，月底／月中／月初換成大概日期排先後。
+只寫月份沒寫年份的，年份照該筆歸屬月份前後半年判斷，
+12 月的單寫 1月初是明年 1 月、5月的歷史寫 5/19 還是今年 5 月。
+對外寄出時間看不出月份（即將賣貨便出貨這種）才退回歸屬月份 */
+function trackGroupSortValue(label, o) {
+var text = String(label || "");
+var year = 0, month = 0, day = 0;
+var ym = text.match(/(20\d{2})\s*[\/\-年]\s*(1[0-2]|0?[1-9])(?:\s*[\/\-月]\s*([0-3]?\d))?/);
+if (ym) { year = Number(ym[1]); month = Number(ym[2]); day = ym[3] ? Number(ym[3]) : 0; }
+else {
+var mm = text.match(/(1[0-2]|0?[1-9])\s*月(?:\s*([0-3]?\d)\s*[日號])?/) ||
+text.match(/(?:^|[^\d])(1[0-2]|0?[1-9])\s*\/\s*([0-3]?\d)(?![\d:])/);
+if (mm) { month = Number(mm[1]); day = mm[2] ? Number(mm[2]) : 0; }
+}
+if (month && !day) {
+if (/月底|月末/.test(text)) day = 28;
+else if (/月中底|中下旬/.test(text)) day = 20;
+else if (/月中|中旬/.test(text)) day = 15;
+else if (/月初|上旬/.test(text)) day = 5;
+}
+if (month && !year) {
+if (o.month) {
+year = Number(o.month.slice(0, 4));
+var om = Number(o.month.slice(5, 7));
+if (month - om > 6) year -= 1;
+else if (om - month > 6) year += 1;
+} else {
+var pk = parseMonthText(month + "月");
+if (pk) year = Number(pk.slice(0, 4));
+}
+}
+if (year && month) return (year * 12 + month) * 32 + (day || 1);
+if (o.month) return (Number(o.month.slice(0, 4)) * 12 + Number(o.month.slice(5, 7))) * 32 + 1;
+return 0;
 }
 function rowsToOrders(rows, source) {
 var best = null;
@@ -2297,7 +2334,7 @@ firstSepMonth = separatorMonth(rows[s] || [], best.map);
 if (firstSepMonth) break;
 }
 var orders = [];
-var fill = { name: "", batch: "", company: "", special: "" };
+var fill = { name: "", batch: "", outbound: "", company: "", special: "" };
 var segmentMonth = firstSepMonth ? shiftMonthKey(firstSepMonth, -1) : "";
 var segmentLabel = "";
 var segmentClosed = false;
@@ -2311,7 +2348,7 @@ if (sep) segmentMonth = sep;
 segmentLabel = sep ? cleanSegmentLabel(sepText) : "";
 segmentClosed = /已結單|已結案/.test(sepText);
 segmentOut = /缺貨/.test(sepText);
-fill = { name: "", batch: "", company: "", special: "" };
+fill = { name: "", batch: "", outbound: "", company: "", special: "" };
 continue;
 }
 function get(field) {
@@ -2332,6 +2369,9 @@ if (!product && !name) continue;
 if (name) fill.name = name; else name = fill.name;
 var batch = get("batch");
 if (batch) fill.batch = batch; else batch = fill.batch;
+var outboundRaw = get("outbound");
+var outbound = outboundRaw;
+if (outbound) fill.outbound = outbound; else outbound = fill.outbound;
 var company = get("company");
 if (company) fill.company = company; else company = fill.company;
 var special = get("special");
@@ -2352,9 +2392,10 @@ _i: orders.length,
 name: name, email: get("email"), product: product,
 qty: getNum("qty"), unit: getNum("unit"), paid: getNum("paid"),
 final: getNum("final"), unpaid: getNum("unpaid"), second: getNum("second"),
-batch: batch, company: company, special: special,
+batch: batch, outbound: outbound, company: company, special: special,
 purchase: get("purchase"), ship: get("ship"), status: get("purchase"),
-pickup: get("pickup"), orderNo: get("orderNo"), lastFive: get("lastFive"),
+pickup: best.map.pickup != null ? get("pickup") : outboundRaw,
+orderNo: get("orderNo"), lastFive: get("lastFive"),
 originalTotal: getNum("originalTotal"), pickupRate: get("pickupRate"),
 month: month, segment: segmentLabel,
 segmentClosed: segmentClosed, segmentOut: segmentOut,
@@ -2532,7 +2573,7 @@ return true;
 /* closed.csv（已結案）與 xuan.csv（瑄總表）：金額已含在業績表的歷史與
 行號拆分裡，不重複加進總業績；這裡核對筆數與最終金額總額，證明兩份
 有一起上傳、一起讀到，缺了會在後台跳警告。同一份也照表頭讀成訂單，
-給查訂單用：三個表照表頭「集運批次」欄全部收進查詢結果，
+給查訂單用：三個表照表頭「對外寄出時間」欄全部收進查詢結果，
 無論是不是購買歷史，不認「成為購買歷史」有沒有打勾。
 檔案只有筆數欄位、沒有匿名／商品欄時，
 讀不到品項就留空，不自己編。 */
@@ -2682,20 +2723,19 @@ return '<div class="order-card owner-order">' +
 '<input type="checkbox" data-select-order="' + o._i + '" aria-label="勾選 ' + esc(o.name || "") + ' ' + esc(o.product) + '" />' +
 '<div class="order-main">' + inner + '</div></div>';
 }
-/* 查訂單像 Excel 一筆一行，照三個表「集運批次」欄分組
-（Yang 2026-12-15）。這支只判即將出貨跟批次欄空白時的退回標籤：
+/* 查訂單像 Excel 一筆一行，照三個表「對外寄出時間」欄分組對齊
+（Yang 2026-12-16）。這支只判即將出貨跟對外寄出時間空白時的退回標籤：
 711寄取時間寫幾月就「幾月出貨」；即將出貨只認 Excel 有標
 （即將賣貨便出貨或已填賣貨便編號），沒標的不能自己歸 */
 function trackShipLabel(o) {
 var pickupText = o.pickup && !/CM\d{10,}/i.test(o.pickup) ? o.pickup.trim() : "";
-if (pickupText.indexOf("即將") !== -1 || o.batch.indexOf("即將") !== -1 ||
+if (pickupText.indexOf("即將") !== -1 || (o.outbound || "").indexOf("即將") !== -1 ||
+o.batch.indexOf("即將") !== -1 ||
 o.ship.indexOf("即將") !== -1 || /CM\d{10,}/i.test(o.pickup) ||
 /CM\d{10,}/i.test(o.orderNo)) return "即將出貨";
 if (pickupText.indexOf("月") !== -1)
 return /出貨$/.test(pickupText) ? pickupText : pickupText + "出貨";
 if (pickupText) return pickupText;
-var batchMonth = o.batch.match(/(\d{1,2})\s*月/) || o.batch.match(/20\d{2}\/(\d{1,2})/);
-if (batchMonth) return Number(batchMonth[1]) + "月出貨";
 if (o.month) return Number(o.month.slice(5, 7)) + "月出貨";
 return "舊單";
 }
@@ -2708,28 +2748,29 @@ return { text: "未購買", cls: "pending" };
 /* 查訂單結果跟已出貨歷史共用同一個結果頁面（Yang 2026-12-15：
 已出貨歷史要跟查詢訂單結果一模一樣）：同一套分組卡、商品右滑看全名、
 單價／數量／已匯款／最終金額固定欄。主結果跟歷史都照三個表
-「集運批次」欄的值分群、標題寫批次名，無論是不是購買歷史；
-主結果批次舊到新排、歷史新到舊排。批次裡有即將出貨的品項，
-該批顯示最終金額，即將出貨總額跟未付只加即將出貨那幾筆；
+「對外寄出時間」欄的值分群對齊、標題寫對外寄出時間，
+無論是不是購買歷史；主結果寄出時間舊到新排、歷史新到舊排。
+同一組裡有即將出貨的品項，該組顯示最終金額，
+即將出貨總額跟未付只加即將出貨那幾筆；
 歷史總額寫已出貨總額，不寫未付。Excel 單價欄本身已是乘過
 數量後的金額（Yang 2026-12-15），顯示跟未付計算都直接用單價、
 不要再乘數量 */
 function trackResultsHtml(hits, historyMode) {
 var groups = [];
 hits.forEach(function (o) {
-var label = trackBatchLabel(o, historyMode);
+var label = trackGroupLabel(o, historyMode);
 var group = null;
 groups.forEach(function (g) { if (g.name === label) group = g;});
+var sortValue = trackGroupSortValue(label, o);
 if (!group) {
-var sortMonth = o.month || parseMonthText(label);
-var monthNum = sortMonth
-? Number(sortMonth.slice(0, 4)) * 12 + Number(sortMonth.slice(5, 7)) : 0;
 group = {
 name: label,
-sortKey: monthNum ? (historyMode ? -monthNum : monthNum) : 999999,
+sortKey: sortValue ? (historyMode ? -sortValue : sortValue) : 999999,
 items: [], total: 0, unpaid: 0, soonCount: 0
 };
 groups.push(group);
+} else if (group.sortKey === 999999 && sortValue) {
+group.sortKey = historyMode ? -sortValue : sortValue;
 }
 group.items.push(o);
 var soon = !historyMode && trackShipLabel(o) === "即將出貨";
@@ -2823,8 +2864,8 @@ osc.start(t);
 osc.stop(t + 0.055);
 } catch (err) { /* 播不出來不擋轉動 */ }
 }
-/* 滑輪的批次清單包括已出貨歷史（Yang 2026-12-15）：查訂單的批次在前、
-歷史的集運批次接在後面，跟畫面上卡片上下順序一樣。
+/* 滑輪的寄出時間清單包括已出貨歷史（Yang 2026-12-15）：查訂單的
+對外寄出時間在前、歷史的接在後面，跟畫面上卡片上下順序一樣。
 歷史展開才加入、收起來就拿掉；focus 指定重組後停在哪一格，
 沒指定就停在原本看的那一批 */
 function initTrackDial(focus) {
@@ -2856,7 +2897,7 @@ var dial = document.createElement("div");
 dial.className = "track-dial";
 dial.id = "track-dial";
 dial.setAttribute("role", "group");
-dial.setAttribute("aria-label", "選擇出貨批次，上下滑動轉盤");
+dial.setAttribute("aria-label", "選擇對外寄出時間，上下滑動轉盤");
 dial.innerHTML =
 '<svg class="track-dial-arc" viewBox="0 0 140 260" aria-hidden="true">' +
 '<path d="M 4 8 A 64 122 0 0 1 4 252" fill="none" stroke="#8a4a72" stroke-width="2" stroke-linecap="round"/>' +
@@ -2874,7 +2915,7 @@ dialItems +
 '<span class="dial-handle-num" id="dial-handle-num">01</span>' +
 '<svg class="dial-handle-chev is-down" width="11" height="7" viewBox="0 0 14 9" fill="none" stroke="#8a4a72" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5 7 7l5.5-5.5"/></svg>' +
 "</span>" +
-'<p class="track-dial-hint">上下滑動選擇批次</p>';
+'<p class="track-dial-hint">上下滑動選擇寄出時間</p>';
 document.body.appendChild(dial);
 var items = Array.prototype.slice.call(dial.querySelectorAll(".track-dial-item"));
 var count = items.length;
@@ -3131,7 +3172,7 @@ else window.open(TRACK_URL, "_blank", "noreferrer");
 return;
 }
 /* 三個表全部查（Yang 2026-12-15）：IRIS總表、已結案、瑄總表
-照表頭「集運批次」欄分群，無論是不是購買歷史都要；
+照表頭「對外寄出時間」欄分群對齊，無論是不是購買歷史都要；
 還沒出貨的放主結果，已出貨／已結案的放已出貨歷史 */
 var poolHits = trackPoolHits(name, email);
 var hits = poolHits.filter(function (o) { return !isHistoryOrder(o);});
@@ -3167,8 +3208,8 @@ resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
 
 /* 已出貨歷史（Yang 2026-12-15）：不放底欄，查訂單下面一顆按鈕，
 點了在按鈕下方接著出現已出貨的項目，結果頁面跟查訂單一模一樣。
-三個表（IRIS總表、已結案、瑄總表）全部查、照表頭「集運批次」欄
-分群，無論是不是購買歷史都要，不認「成為購買歷史」有沒有打勾：
+三個表（IRIS總表、已結案、瑄總表）全部查、照表頭「對外寄出時間」欄
+分群對齊，無論是不是購買歷史都要，不認「成為購買歷史」有沒有打勾：
 已結案整表算歷史，IRIS總表跟瑄總表認出貨情況寫已出貨、
 711寄取時間寫寄件日期時間、同單寫一格的下一列，跟舊月份分段的
 品項算歷史，其餘還沒出貨的放主結果。缺貨、沒買到、等補貨的
@@ -3181,7 +3222,7 @@ if (!shippedHistoryPanel) return;
 shippedHistoryPanel.hidden = true;
 shippedHistoryPanel.innerHTML = "";
 shippedHistoryBtn.setAttribute("aria-expanded", "false");
-/* 歷史收起來，滑輪裡的歷史批次也跟著拿掉 */
+/* 歷史收起來，滑輪裡的歷史寄出時間也跟著拿掉 */
 if (lastHistoryGroups.length) {
 lastHistoryGroups = [];
 initTrackDial();
@@ -3240,7 +3281,7 @@ shippedHistoryPanel.innerHTML =
 return;
 }
 shippedHistoryPanel.innerHTML = trackResultsHtml(hits, true);
-/* 歷史展開，滑輪接上歷史的集運批次，停在第一個歷史批次 */
+/* 歷史展開，滑輪接上歷史的對外寄出時間，停在第一個歷史寄出時間 */
 initTrackDial(lastTrackGroups.length);
 }
 shippedHistoryBtn.addEventListener("click", function () {
