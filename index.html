@@ -4549,10 +4549,12 @@ return { total: amount, count: amount > 0 ? count : 0 };
 return { total: total, count: count };
 }
 function monthTaxTotal(monthKey) {
+/* 稅後淨利只扣本月營收與稅金區塊三家公司顯示的預估稅金：
+每家先照畫面四捨五入，再加總。 */
 var sum = 0;
 ENTITIES.forEach(function (e) {
 var t = entityMonthTotal(e.name, monthKey).total;
-sum += t * taxRate(e.name, t, monthKey) / 100;
+sum += Math.round(t * taxRate(e.name, t, monthKey) / 100);
 });
 return sum;
 }
