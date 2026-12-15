@@ -2405,7 +2405,7 @@ prevOrder.company === company && prevOrder.batch === batch &&
 orders.push({
 _i: orders.length,
 name: name, email: get("email"), product: product,
-qty: getNum("qty"), unit: getNum("unit"), paid: getNum("paid"),
+qty: getNum("qty"), unit: getNum("unit"), paid: getNum("paid"), paidRaw: get("paid"),
 final: getNum("final"), unpaid: getNum("unpaid"), second: getNum("second"),
 batch: batch, outbound: outbound, company: company, special: special,
 purchase: get("purchase"), ship: get("ship"), status: get("purchase"),
@@ -4929,11 +4929,17 @@ return ready.filter(function (b) { return batchCountry(b.name) === c; }).length;
 var shippedUnpicked = uploadedOrders.filter(function (o) {
 return isNotPastMonthOrder(o) && /已出未領/.test([o.ship, o.pickup, o.special].join(" "));
 });
-/* 定金：只算 IRIS總表「成為購買歷史」空白列的「已匯款🇹🇼」總額，照表頭判斷（Yang 2026-12-16） */
+/* 定金：只算 IRIS總表「成為購買歷史」空白列的「已匯款🇹🇼」總額，照表頭判斷（Yang 2026-12-16）。
+已匯款只認純數字金額（可帶 NT$ 與千分位逗號）：「12/1-2」「下週一1000」
+這種文字不是金額，不能用 parseFloat 把開頭的 12 算進定金（Yang 2026-12-16） */
+function depositPaid(o) {
+var s = String(o.paidRaw == null ? "" : o.paidRaw).trim().replace(/^NT\$/, "").replace(/[,，\s]/g, "");
+return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : 0;
+}
 var depositOrders = uploadedOrders.filter(function (o) {
-return !String(o.historyMark || "").trim() && o.paid > 0;
+return !String(o.historyMark || "").trim() && depositPaid(o) > 0;
 });
-var depositTotal = depositOrders.reduce(function (s, o) { return s + o.paid; }, 0);
+var depositTotal = depositOrders.reduce(function (s, o) { return s + depositPaid(o); }, 0);
 var assetTotal = open.reduce(function (s, o) { return s + orderFinal(o); }, 0) +
 shippedUnpicked.reduce(function (s, o) { return s + orderFinal(o); }, 0) - depositTotal;
 var stats = [
