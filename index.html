@@ -2173,6 +2173,7 @@ pickupRate: ["取貨率"],
 lastFive: ["匯款末五碼", "末五碼"],
 ship: ["出貨情況", "出貨狀態", "出貨"],
 historyMark: ["成為購買歷史", "購買歷史"],
+paidText: ["定金文字格式"],
 month: ["歸屬月份", "業績月份", "寄件月份", "出貨月份", "月份"],
 cost: ["銷貨成本", "成本"],
 profit: ["稅前淨利", "淨利"],
@@ -2405,7 +2406,7 @@ prevOrder.company === company && prevOrder.batch === batch &&
 orders.push({
 _i: orders.length,
 name: name, email: get("email"), product: product,
-qty: getNum("qty"), unit: getNum("unit"), paid: getNum("paid"), paidRaw: get("paid"),
+qty: getNum("qty"), unit: getNum("unit"), paid: getNum("paid"), paidRaw: get("paid"), paidText: get("paidText"),
 final: getNum("final"), unpaid: getNum("unpaid"), second: getNum("second"),
 batch: batch, outbound: outbound, company: company, special: special,
 purchase: get("purchase"), ship: get("ship"), status: get("purchase"),
@@ -2484,6 +2485,9 @@ else if (t.indexOf("轉單數") !== -1) col.transfers = idx;
 else if (t.indexOf("總訂購人數") !== -1) col.buyers = idx;
 else if (t.indexOf("總訂購商品數") !== -1) col.qty = idx;
 else if (t.indexOf("銷貨成本") !== -1) col.cost = idx;
+else if (t === "橘毛子") col.entityOrange = idx;
+else if (t === "綵扁扁") col.entityCai = idx;
+else if (t === "澤鋐") col.entityZe = idx;
 });
 break;
 }
@@ -2520,7 +2524,11 @@ transfers: numOrNull(row, col.transfers),
 buyers: numOrNull(row, col.buyers),
 qty: numOrNull(row, col.qty),
 cost: numOrNull(row, col.cost),
-entities: {}
+entities: {
+"橘毛子商行": { amount: numOrNull(row, col.entityOrange), rate: null },
+"綵扁扁工作室": { amount: numOrNull(row, col.entityCai), rate: null },
+"澤鋐實業（開發票）": { amount: numOrNull(row, col.entityZe), rate: null }
+}
 };
 }
 /* 拆分表：月份列寫稅率、下一列寫金額，兩列一組 */
@@ -4488,10 +4496,7 @@ return total > 100000 ? 2 : 1;
 }
 function taxRate(entityName, total, monthKey) {
 if (state.tax[entityName] != null) return state.tax[entityName];
-/* 稅率先照業績表拆分表寫的，沒有才用預設規則 */
-var perf = perfByMonth[monthKey || currentMonthKey()];
-var ent = perf && perf.entities ? perf.entities[entityName] : null;
-if (ent && ent.rate != null) return ent.rate;
+/* 稅金不照業績工作表，Yang 自己改（2026-12-16） */
 return defaultTaxRate(entityName, total);
 }
 function monthGroups() {
@@ -4531,8 +4536,8 @@ if (perf.qty != null) g.qty = perf.qty;
 return Object.keys(groups).sort().map(function (k) { return groups[k]; });
 }
 function entityMonthTotal(entityName, monthKey) {
-/* 本月營收與稅金只算 IRIS總表跟已結案，不算瑄總表，
-也不用業績表拆分金額覆蓋（Yang 2026-12-16）。 */
+/* 本月營收三家照業績工作表橘毛子、綵扁扁、澤鋐欄數字填（Yang 2026-12-16）；
+業績表沒有該月才用 IRIS總表跟已結案加總，不算瑄總表。 */
 var total = 0, count = 0;
 uploadedOrders.concat(closedOrders).forEach(function (o) {
 if (isOutOfStockOrder(o)) return;
@@ -4541,6 +4546,9 @@ if (entityOf(o) !== entityName) return;
 total += orderFinal(o);
 count += 1;
 });
+var perf = perfByMonth[monthKey];
+var ent = perf && perf.entities ? perf.entities[entityName] : null;
+if (ent && ent.amount != null) total = ent.amount;
 return { total: total, count: count };
 }
 function monthTaxTotal(monthKey) {
@@ -4930,9 +4938,12 @@ var shippedUnpicked = uploadedOrders.filter(function (o) {
 return isNotPastMonthOrder(o) && /已出未領/.test([o.ship, o.pickup, o.special].join(" "));
 });
 /* 定金：只算 IRIS總表「成為購買歷史」空白列的「已匯款🇹🇼」總額，照表頭判斷（Yang 2026-12-16）。
+文字格式的已匯款不算（三筆文字 700 不算，正確定金 NT$348,746，Yang 2026-12-16）；
+orders.csv 以「定金文字格式」=1 標記試算表裡文字格式的已匯款格，跟試算表加總不算文字一樣。
 已匯款只認純數字金額（可帶 NT$ 與千分位逗號）：「12/1-2」「下週一1000」
 這種文字不是金額，不能用 parseFloat 把開頭的 12 算進定金（Yang 2026-12-16） */
 function depositPaid(o) {
+if (String(o.paidText || "").trim() === "1") return 0;
 var s = String(o.paidRaw == null ? "" : o.paidRaw).trim().replace(/^NT\$/, "").replace(/[,，\s]/g, "");
 return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : 0;
 }
