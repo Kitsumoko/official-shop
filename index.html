@@ -377,7 +377,6 @@ background: var(--ink); color: var(--cream); font-size: 17px; font-weight: 900;
 text-decoration: none; min-height: 52px;
 }
 .big-btn.soft { background: #CCD6EB; color: var(--ink);}
-.big-btn.line-green { background: #06c755;}
 /* 彈窗 */
 .overlay {
 position: fixed; inset: 0; z-index: 50; background: rgba(124,45,71,0.45);
@@ -547,7 +546,6 @@ background: var(--peach-card); color: var(--ink); font-size: 36px; font-weight: 
 display: flex; align-items: center; justify-content: center;
 }
 .success-body h2 { margin: 0; font-size: 24px; font-weight: 900;}
-.success-note { margin: 12px 0 0; font-size: 14px; font-weight: 700; line-height: 1.8; color: var(--dim);}
 .success-actions { display: grid; gap: 10px; margin-top: 20px;}
 [hidden] { display: none!important;}
 /* 店主入口圖示 */
@@ -3793,7 +3791,7 @@ return openModal(
 }
 
 /* 放入購物車：顯示成功加入購物車，可以繼續選購，
-也可以直接去購物車下單，訂單資料在下單完成時送出 */
+也可以直接去購物車下單 */
 function showCartSuccess() {
 var overlay = showSuccess("成功加入購物車",
 '<div class="success-actions">' +
@@ -3804,80 +3802,12 @@ overlay.querySelector("#success-continue").addEventListener("click", closeModal)
 overlay.querySelector("#success-checkout").addEventListener("click", openCart);
 }
 
-function copyOrderText(text, done, failed) {
-function fallback() {
-var area = document.createElement("textarea");
-area.value = text;
-area.setAttribute("readonly", "");
-area.style.position = "fixed";
-area.style.opacity = "0";
-document.body.appendChild(area);
-area.select();
-var ok = false;
-try { ok = document.execCommand("copy");} catch (err) { ok = false;}
-document.body.removeChild(area);
-if (ok) done();
-else if (failed) failed();
-}
-if (navigator.clipboard && navigator.clipboard.writeText) {
-navigator.clipboard.writeText(text).then(done, fallback);
-} else fallback();
-}
-
-/* 直接下單完成時要送給店主的訂單資料：
-客人姓名、電子郵件、商品、數量、金額、定金、匯款末五碼、賣貨便訂單編號 */
-function buildOrderMessage() {
-var t = cartTotals();
-var lines = [];
-if (customer.name.trim()) lines.push("LINE社群名：" + customer.name.trim());
-if (customer.email.trim()) lines.push("電子郵件：" + customer.email.trim());
-lines.push("商品：");
-cart.forEach(function (item) {
-lines.push("・" + item.title + (item.variant ? "（" + item.variant + "）" : "") +
-" x " + item.qty + "｜" + money(item.price * item.qty));
-var same = cart.filter(function (x) { return x.group === item.group && x.title === item.title;});
-var cap = Math.max.apply(null, same.map(function (x) { return x.maxQty;}).concat([0]));
-if (cap > 0 && same[0].key === item.key) lines.push("上限總額：" + cap + "（全部款式合計）");
-if (item.note) lines.push("備註：" + item.note);
-});
-lines.push("總金額：" + money(t.total));
-var depositDue = t.depositDue + (t.needsPickup && customer.pickupCheck === "never" ? t.pickupDepositDue : 0);
-if (depositDue > 0 && customer.remitMode === "paid") lines.push("定金應匯：" + money(depositDue));
-if (customer.remitMode === "discuss") lines.push("匯款：待討論（延後/金額調整）");
-else if (customer.lastFive.trim()) lines.push("匯款末五碼：" + customer.lastFive.trim());
-if (t.needsPickup && customer.pickupCheck === "myship" && customer.pickupOrderNo.trim())
-lines.push("賣貨便訂單編號：" + customer.pickupOrderNo.trim());
-else if (t.needsPickup && customer.pickupCheck === "never") lines.push("賣貨便：沒使用過賣貨便");
-return lines.join("\n");
-}
-
-/* 下單完成：顯示成功下單，訂單訊息自動複製好，
-客人開 LINE 私訊貼上送出，店主就收到完整訂單資料 */
+/* 下單完成：只顯示成功下單，不複製訂單訊息、不開 LINE 私訊貼上
+（Yang 2026-12-15：任何商品都不需要此動作） */
 function showOrderSuccess() {
-var message = buildOrderMessage();
-var overlay = showSuccess("成功下單",
-'<p class="success-note" id="success-note">點「複製訂單訊息」，到 LINE 官方帳號 @367gitns 貼上送出，就完成下單。</p>' +
-'<div class="success-actions">' +
-'<button type="button" class="big-btn soft" id="success-copy">複製訂單訊息</button>' +
-'<a class="big-btn line-green" id="success-line" href="' + LINE_URL + '" target="_blank" rel="noreferrer" data-sound="message-pop">開 LINE 私訊貼上送出</a>' +
-'</div>');
-var noteEl = overlay.querySelector("#success-note");
-var copyBtn = overlay.querySelector("#success-copy");
-function markCopied() {
-noteEl.textContent = "訂單訊息已複製，到 LINE 官方帳號 @367gitns 貼上送出，就完成下單。";
-copyBtn.textContent = "已複製";
-setTimeout(function () { copyBtn.textContent = "複製訂單訊息";}, 1600);
-}
-function markCopyFailed() {
-noteEl.textContent = "訂單訊息還沒複製好，請再點「複製訂單訊息」，複製後到 LINE 官方帳號 @367gitns 貼上送出。";
-copyBtn.textContent = "複製訂單訊息";
-}
-copyOrderText(message, markCopied, markCopyFailed);
-copyBtn.addEventListener("click", function () { copyOrderText(message, markCopied, markCopyFailed);});
-overlay.querySelector("#success-line").addEventListener("click", function () {
 cart = [];
 refreshCartCount();
-});
+showSuccess("成功下單");
 }
 
 /* THEBLACKLABEL 商品頁 */
@@ -4317,7 +4247,7 @@ openTerms();
 }
 document.getElementById("open-cart").addEventListener("click", openCart);
 
-/* 交易說明 → 成功下單（訂單訊息複製好，客人貼到 LINE 私訊送出）。
+/* 交易說明 → 成功下單。
 顯示跟交易說明頁同一套設計、標題一樣是交易說明（Yang 2026-12-15）；
 內容照原本下單時跳出的說明，改交易說明頁時這邊也要一起改 */
 function openTerms() {
@@ -4343,7 +4273,7 @@ var overlay = openModal(
 '<div class="ref-section" id="terms-modal-rates">' +
 '<ul class="terms-rates">' +
 '<li><span class="country">美國</span><span class="rate">386/kg</span></li>' +
-'<li><span class="country">日本</span><span class="rate">200/kg<small>積材費100-200/個包裝</small></span></li>' +
+'<li><span class="country">日本</span><span class="rate">200/kg<small>（積材費另計）</small></span></li>' +
 '<li><span class="country">韓國</span><span class="rate">225/kg</span></li>' +
 '</ul>' +
 '<div class="ref-row"><span class="ref-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2"/></svg></span><p><strong>其它費用：</strong>刷卡手續費、脆弱商品會詢問是否需要加購包材，好比：海報、玻璃、抱枕…</p></div>' +
