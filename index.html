@@ -2265,20 +2265,19 @@ return String(text || "")
 .replace(/\s+/g, " ")
 .trim();
 }
-/* 已出貨歷史的群組名照集運批次（Yang 2026-12-15）：分隔條是單一批次
-就用分隔條名；分隔條是裝很多批次的月份容器（12月寄件（各國）、
-1月賣貨便（各國）、2月各國、3月）就用集運批次欄的值分開。
-批次欄空的、寫即將賣貨便出貨或賣貨便編號的，退回分隔條名 */
-function historyBatchLabel(o) {
+/* 訂單查詢結果的群組名照「集運批次」欄（Yang 2026-12-15）：
+IRIS總表、已結案、瑄總表三個表表頭寫集運批次的那一欄全部都要，
+無論是不是購買歷史，主結果跟已出貨歷史都直接用該欄的值分群，
+不拿分隔條名或出貨月份蓋掉。批次欄空的、寫即將賣貨便出貨或
+賣貨便編號的才退回：主結果退回幾月出貨／即將出貨，
+歷史退回分隔條名／月份 */
+function trackBatchLabel(o, historyMode) {
 var batch = (o.batch || "").trim();
 var realBatch = batch && !/^CM\d/i.test(batch) && batch.indexOf("即將") === -1;
-var seg = (o.segment || "").trim();
-var segName = seg.replace(/（各國）/g, "").trim();
-var genericSeg = !seg || /各國/.test(seg) && !/^各國\d{1,2}月$/.test(segName) ||
-/^\d{1,2}月$/.test(segName) || /寄件/.test(segName);
-if (realBatch && genericSeg) return batch;
-if (segName) return segName;
 if (realBatch) return batch;
+if (!historyMode) return trackShipLabel(o);
+var segName = (o.segment || "").replace(/（各國）/g, "").trim();
+if (segName) return segName;
 return o.month ? monthFullLabel(o.month) + "已出貨" : "已出貨歷史";
 }
 function rowsToOrders(rows, source) {
@@ -2533,8 +2532,9 @@ return true;
 /* closed.csv（已結案）與 xuan.csv（瑄總表）：金額已含在業績表的歷史與
 行號拆分裡，不重複加進總業績；這裡核對筆數與最終金額總額，證明兩份
 有一起上傳、一起讀到，缺了會在後台跳警告。同一份也照表頭讀成訂單，
-給查訂單下面的已出貨歷史用：已結案認「成為購買歷史」欄打勾的品項，
-瑄總表認月份分段與出貨欄。檔案只有筆數欄位、沒有匿名／商品欄時，
+給查訂單用：三個表照表頭「集運批次」欄全部收進查詢結果，
+無論是不是購買歷史，不認「成為購買歷史」有沒有打勾。
+檔案只有筆數欄位、沒有匿名／商品欄時，
 讀不到品項就留空，不自己編。 */
 function parseExtraCsv(fileName, text) {
 var rows = parseCsvText(text);
@@ -2682,12 +2682,10 @@ return '<div class="order-card owner-order">' +
 '<input type="checkbox" data-select-order="' + o._i + '" aria-label="勾選 ' + esc(o.name || "") + ' ' + esc(o.product) + '" />' +
 '<div class="order-main">' + inner + '</div></div>';
 }
-/* 查訂單顯示照昨天定的（Yang 2026-12-13、12-15）：像 Excel 一筆一行，
-照出貨批次分組。客人只看幾月出貨、不看批次名：711寄取時間寫幾月就
-「幾月出貨」、寫12月底-1月初就「12月底-1月初出貨」；即將出貨只認
-Excel 有標（即將賣貨便出貨或已填賣貨便編號），沒標的不能自己歸。
-已出貨的不寫：Excel 選成灰色的就是已出貨，資料裡照當月以前、
-出貨情況寫已出貨、寄取時間寫寄件日期時間、同單寫一格的下一列判 */
+/* 查訂單像 Excel 一筆一行，照三個表「集運批次」欄分組
+（Yang 2026-12-15）。這支只判即將出貨跟批次欄空白時的退回標籤：
+711寄取時間寫幾月就「幾月出貨」；即將出貨只認 Excel 有標
+（即將賣貨便出貨或已填賣貨便編號），沒標的不能自己歸 */
 function trackShipLabel(o) {
 var pickupText = o.pickup && !/CM\d{10,}/i.test(o.pickup) ? o.pickup.trim() : "";
 if (pickupText.indexOf("即將") !== -1 || o.batch.indexOf("即將") !== -1 ||
@@ -2709,34 +2707,34 @@ return { text: "未購買", cls: "pending" };
 }
 /* 查訂單結果跟已出貨歷史共用同一個結果頁面（Yang 2026-12-15：
 已出貨歷史要跟查詢訂單結果一模一樣）：同一套分組卡、商品右滑看全名、
-單價／數量／已匯款／最終金額固定欄。歷史照集運批次分群
-（不是業績月份）、批次新到舊排，標題寫批次名，
-總額寫已出貨總額，不寫未付。Excel 單價欄本身已是乘過數量後的
-金額（Yang 2026-12-15），顯示跟未付計算都直接用單價、不要再乘數量 */
+單價／數量／已匯款／最終金額固定欄。主結果跟歷史都照三個表
+「集運批次」欄的值分群、標題寫批次名，無論是不是購買歷史；
+主結果批次舊到新排、歷史新到舊排。批次裡有即將出貨的品項，
+該批顯示最終金額，即將出貨總額跟未付只加即將出貨那幾筆；
+歷史總額寫已出貨總額，不寫未付。Excel 單價欄本身已是乘過
+數量後的金額（Yang 2026-12-15），顯示跟未付計算都直接用單價、
+不要再乘數量 */
 function trackResultsHtml(hits, historyMode) {
 var groups = [];
 hits.forEach(function (o) {
-var label = historyMode ? historyBatchLabel(o) : trackShipLabel(o);
-/* 舊單的都是12月跟未來時間以外的舊單，不放進查訂單 */
-if (!historyMode && label === "舊單") return;
+var label = trackBatchLabel(o, historyMode);
 var group = null;
 groups.forEach(function (g) { if (g.name === label) group = g;});
 if (!group) {
-var months = label.match(/(\d{1,2})\s*月/g) || [];
-var lastMonth = months.length ? Number(months[months.length - 1].replace(/\D/g, "")) : 0;
-var monthNum = o.month
-? Number(o.month.slice(0, 4)) * 12 + Number(o.month.slice(5, 7)) : 0;
+var sortMonth = o.month || parseMonthText(label);
+var monthNum = sortMonth
+? Number(sortMonth.slice(0, 4)) * 12 + Number(sortMonth.slice(5, 7)) : 0;
 group = {
 name: label,
-sortKey: historyMode ? (monthNum ? -monthNum : 999999)
-: label === "即將出貨" ? -1
-: lastMonth ? (lastMonth + 6) % 12 - (label.indexOf("月底") !== -1 ? 0.5 : 0) : 99,
-items: [], total: 0, unpaid: 0
+sortKey: monthNum ? (historyMode ? -monthNum : monthNum) : 999999,
+items: [], total: 0, unpaid: 0, soonCount: 0
 };
 groups.push(group);
 }
 group.items.push(o);
-if (historyMode || label === "即將出貨") {
+var soon = !historyMode && trackShipLabel(o) === "即將出貨";
+if (soon) group.soonCount += 1;
+if (historyMode || soon) {
 group.total += orderFinal(o);
 group.unpaid += orderFinal(o) - o.unit;
 }
@@ -2745,9 +2743,9 @@ groups.sort(function (a, b) { return a.sortKey - b.sortKey;});
 if (historyMode) lastHistoryGroups = groups;
 else lastTrackGroups = groups;
 var groupsHtml = groups.map(function (g, gi) {
-var ready = g.name === "即將出貨";
+var ready = !historyMode && g.soonCount > 0;
 var showFinal = ready || historyMode;
-var showStatus = (historyMode ? false : !ready) || g.items.some(function (o) {
+var showStatus = !historyMode || g.items.some(function (o) {
 return trackStatus(o).cls === "missed";
 });
 var cols = showFinal && showStatus ? "46px 24px 46px 48px 50px" : "50px 26px 50px 52px";
@@ -2767,7 +2765,7 @@ return '<div class="track-fixed-row" style="grid-template-columns:' + cols + '">
 '<span class="track-num" aria-label="已匯款 ' + Math.round(o.paid) + '">' +
 Math.round(o.paid).toLocaleString("en-US") + "</span>" +
 (showStatus
-? '<span class="track-status ' + st.cls + '">' + (showFinal && st.cls !== "missed" ? "" : st.text) + "</span>"
+? '<span class="track-status ' + st.cls + '">' + st.text + "</span>"
 : "") +
 (showFinal
 ? '<span class="track-final">' + Math.round(orderFinal(o)).toLocaleString("en-US") + "</span>"
@@ -3123,24 +3121,22 @@ errEl.hidden = false;
 return;
 }
 errEl.hidden = true;
-if (!uploadedOrders.length) {
+if (!uploadedOrders.length && !closedOrders.length && !xuanOrders.length) {
 if (ordersLoaded) { window.open(TRACK_URL, "_blank", "noreferrer"); return; }
-loadOrdersCsv(false).then(function (ok) {
-if (ok && uploadedOrders.length) document.getElementById("track-form").requestSubmit();
+loadOrdersCsv(false).then(function () {
+if (uploadedOrders.length || closedOrders.length || xuanOrders.length)
+document.getElementById("track-form").requestSubmit();
 else window.open(TRACK_URL, "_blank", "noreferrer");
 });
 return;
 }
-var hits = uploadedOrders.filter(function (o) {
-/* 已出貨不寫：當月以前（灰色那批）、已出貨標記、同單下一列都移除；
-舊單的都是12月跟未來時間以外的舊單，也不需要放 */
-if (!isNotPastMonthOrder(o) || isShippedOrder(o) || o.sameOrderShipped) return false;
-if (trackShipLabel(o) === "舊單") return false;
-var nameHit = name && normKey(o.name) === normKey(name);
-var emailHit = email && normKey(o.email) === normKey(email);
-return nameHit || emailHit;
-});
-if (!hits.length) {
+/* 三個表全部查（Yang 2026-12-15）：IRIS總表、已結案、瑄總表
+照表頭「集運批次」欄分群，無論是不是購買歷史都要；
+還沒出貨的放主結果，已出貨／已結案的放已出貨歷史 */
+var poolHits = trackPoolHits(name, email);
+var hits = poolHits.filter(function (o) { return !isHistoryOrder(o);});
+var historyHits = poolHits.filter(isHistoryOrder);
+if (!hits.length && !historyHits.length) {
 if (trackDialCleanup) { trackDialCleanup(); trackDialCleanup = null; }
 lastTrackGroups = [];
 lastHistoryGroups = [];
@@ -3148,6 +3144,18 @@ resultsEl.hidden = true;
 resultsEl.innerHTML = "";
 errEl.textContent = "查不到這個匿名或信箱的訂單，確認名字跟 LINE 社群裡一樣，或私訊 LINE @367gitns";
 errEl.hidden = false;
+return;
+}
+if (!hits.length) {
+/* 只剩已出貨歷史的客人，主結果空著也要給歷史按鈕 */
+if (trackDialCleanup) { trackDialCleanup(); trackDialCleanup = null; }
+lastTrackGroups = [];
+lastHistoryGroups = [];
+resultsEl.hidden = true;
+resultsEl.innerHTML = "";
+errEl.textContent = "目前沒有未出貨訂單，之前的訂單點下方已出貨歷史看";
+errEl.hidden = false;
+document.getElementById("shipped-history-btn").hidden = false;
 return;
 }
 resultsEl.innerHTML = trackResultsHtml(hits);
@@ -3158,13 +3166,13 @@ resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
 /* 已出貨歷史（Yang 2026-12-15）：不放底欄，查訂單下面一顆按鈕，
-點了在按鈕下方接著出現已經成為購買歷史的項目，結果頁面跟查訂單
-一模一樣。品項照三份資料的表頭判斷：
-已結案（closed.csv）認「成為購買歷史」欄有打勾（v）的品項，沒打勾
-還不算；IRIS總表（orders.csv）跟瑄總表（xuan.csv）有「成為購買
-歷史」欄打勾的算，沒有這一欄時認出貨情況寫已出貨、711寄取時間寫
-寄件日期時間、同單寫一格的下一列，跟舊月份分段的品項。
-缺貨、沒買到、等補貨的不算購買，不寫。用查訂單同一格匿名／信箱查，
+點了在按鈕下方接著出現已出貨的項目，結果頁面跟查訂單一模一樣。
+三個表（IRIS總表、已結案、瑄總表）全部查、照表頭「集運批次」欄
+分群，無論是不是購買歷史都要，不認「成為購買歷史」有沒有打勾：
+已結案整表算歷史，IRIS總表跟瑄總表認出貨情況寫已出貨、
+711寄取時間寫寄件日期時間、同單寫一格的下一列，跟舊月份分段的
+品項算歷史，其餘還沒出貨的放主結果。缺貨、沒買到、等補貨的
+放主結果寫等待補貨。用查訂單同一格匿名／信箱查，
 換人查就先收起來，不留上一位的歷史在畫面上 */
 var shippedHistoryBtn = document.getElementById("shipped-history-btn");
 var shippedHistoryPanel = document.getElementById("shipped-history-panel");
@@ -3181,26 +3189,28 @@ initTrackDial();
 }
 function isHistoryOrder(o) {
 if (isOutOfStockOrder(o)) return false;
-if (o.historyMark) return true;
-if (o.source === "closed") return false;
+if (o.source === "closed") return true;
 return isShippedOrder(o) || o.sameOrderShipped || !isNotPastMonthOrder(o);
 }
-function shippedHistoryHits(name, email) {
+/* 三個表一起查、同一個人全部品項先去重再分主結果／歷史，
+同一筆同時出現在兩個表只寫一次；同一份資料裡真的買兩次
+一樣的，不合併 */
+function trackPoolHits(name, email) {
 var pool = uploadedOrders.concat(closedOrders, xuanOrders);
 var seen = {};
 return pool.filter(function (o) {
-if (!isHistoryOrder(o)) return false;
 var nameHit = name && normKey(o.name) === normKey(name);
 var emailHit = email && normKey(o.email) === normKey(email);
 if (!nameHit && !emailHit) return false;
-/* 同一筆同時出現在已結案跟總表時只寫一次；同一份資料裡
-真的買兩次一樣的，不合併 */
 var key = [normKey(o.name), normKey(o.product), o.qty, o.unit, o.paid,
 orderFinal(o), o.month].join("|");
 if (seen[key] && seen[key] !== o.source) return false;
 seen[key] = o.source;
 return true;
 });
+}
+function shippedHistoryHits(name, email) {
+return trackPoolHits(name, email).filter(isHistoryOrder);
 }
 function renderShippedHistory() {
 var name = document.getElementById("track-name").value.trim();
