@@ -3223,7 +3223,7 @@ pickupHtml = '<div class="pickup-box">' +
 '<a class="pickup-link" href="' + MYSHIP_URL + '" target="_blank" rel="noreferrer" aria-label="賣貨便連結，前往賣貨便隨意選一個商品下單">賣貨便連結</a>' +
 '</div>' +
 '<p>在這邊隨意選一個商品下單，我確認%後會刪單！如未使用過賣貨便或取貨率90%以下需付定金' +
-(t.pickupDepositDue > 0? '，扭蛋 NT$50／個，共 ' + money(t.pickupDepositDue) + '！': '。定金金額可討論！') + '</p>' +
+(t.pickupDepositDue > 0? '！': '。定金金額可討論！') + '</p>' +
 '<div class="choice-row">' +
 '<button type="button" class="choice" data-pickup="myship" aria-pressed="' + (customer.pickupCheck === "myship") + '" aria-label="填賣貨便訂單編號">填賣貨便訂單編號</button>' +
 '<button type="button" class="choice" data-pickup="never" aria-pressed="' + (customer.pickupCheck === "never") + '" aria-label="沒使用過賣貨便">沒使用過賣貨便</button>' +
@@ -3232,7 +3232,7 @@ pickupHtml = '<div class="pickup-box">' +
 ? '<div class="field" style="margin-top:4px"><label for="cart-pickup-no">賣貨便訂單編號<span class="req" aria-hidden="true">＊</span></label>' +
 '<input class="input" id="cart-pickup-no" aria-label="賣貨便訂單編號" placeholder="填寫賣貨便訂單編號" autocomplete="off" value="' + esc(customer.pickupOrderNo) + '" /></div>'
 : '<p style="margin:0;color:#e65100">沒使用過賣貨便需付定金，' +
-(t.pickupDepositDue > 0? '扭蛋 NT$50／個，共 ' + money(t.pickupDepositDue) + '，': '定金金額可討論，') +
+(t.pickupDepositDue > 0? '扭蛋定金 NT$50／個，共 ' + money(t.pickupDepositDue) + '，': '定金金額可討論，') +
 '匯款末五碼填下面那格，或在下面選待討論（延後/金額調整）。</p>') +
 '</div>';
 }
