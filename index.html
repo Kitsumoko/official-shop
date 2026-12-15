@@ -178,6 +178,7 @@ background: #dad5c9; color: #563f33;
 .pill.orange { background: #c76020; color: #fff;}
 .pill.pink { background: #e7a6c1; color: #563f33;}
 .pill.gold { background: #cc9347; color: #563f33;}
+.pill.deadline { background: #d5df86; color: #563f33;}
 .pill.brown { background: #563f33; color: #dad5c9;}
 .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;}
 footer.shop {
@@ -1010,7 +1011,7 @@ border: 1px solid var(--border); border-radius: 18px; padding: 14px 16px; color:
 </span>
 <span class="card-title">THEBLACKLABEL X EDITION</span>
 <span class="card-price">NT$1,295 起</span>
-<span class="card-deadline pill gold" data-deadline="2026-12-20T22:59"></span>
+<span class="card-deadline pill deadline" data-deadline="2026-12-20T22:59"></span>
 </button>
 
 <button type="button" class="sticker-card" data-entry="gacha" style="--tilt:1.1deg;--tape:#bcd6ea" aria-label="查看 LE SSERAFIM Fim's club 吊飾扭蛋">
@@ -1021,7 +1022,7 @@ border: 1px solid var(--border); border-radius: 18px; padding: 14px 16px; color:
 </span>
 <span class="card-title">LE SSERAFIM Fim's club 吊飾扭蛋</span>
 <span class="card-price">NT$185</span>
-<span class="card-deadline pill gold" data-deadline="2027-01-31T22:59"></span>
+<span class="card-deadline pill deadline" data-deadline="2027-01-31T22:59"></span>
 </button>
 </div>
 </main>
@@ -1167,7 +1168,7 @@ var d = new Date(iso);
 var days = Math.ceil((d.getTime() - Date.now()) / 86400000);
 var when = (d.getMonth() + 1) + "/" + d.getDate() + " " +
 String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + " 截止";
-return { closed: days < 0, text: days >= 0? "接單中・" + when + "（剩 " + days + " 天）": when + "（已截止）"};
+return { closed: days < 0, text: days >= 0? when + "（剩 " + days + " 天）": when + "（已截止）"};
 }
 function contactError() {
 if (!customer.name.trim() &&!customer.email.trim()) return "LINE社群匿名或電子郵件至少填一個，填一個就可以";
@@ -1451,7 +1452,7 @@ apply(window.scrollY || 0);
 document.querySelectorAll("[data-deadline]").forEach(function (el) {
 var info = deadlineInfo(el.getAttribute("data-deadline"));
 el.textContent = info.text;
-if (info.closed) { el.classList.remove("gold");}
+if (info.closed) { el.classList.remove("deadline");}
 });
 
 /* 分類標籤 */
@@ -2903,7 +2904,7 @@ var overlay = openModal(
 '<span class="pill pink">韓國</span>' +
 '<span class="pill orange">不含稅運</span>' +
 '<span class="pill brown">定金 NT$700／件</span>' +
-'<span class="pill ' + (info.closed? "": "gold") + '">' + esc(info.text) + '</span>' +
+'<span class="pill ' + (info.closed? "": "deadline") + '">' + esc(info.text) + '</span>' +
 '<span class="pill">賣貨便預計 2027/3月初出貨</span>' +
 '</p></div>' +
 '<button type="button" class="close-btn" data-close aria-label="關閉商品">✕</button>' +
@@ -2998,7 +2999,7 @@ var overlay = openModal(
 '<p class="pill-row">' +
 '<span class="pill pink">日本</span>' +
 '<span class="pill orange">含稅運</span>' +
-'<span class="pill ' + (info.closed? "": "gold") + '">' + esc(info.text) + '</span>' +
+'<span class="pill ' + (info.closed? "": "deadline") + '">' + esc(info.text) + '</span>' +
 '<span class="pill">賣貨便預計 2027/1月出貨</span>' +
 '</p></div>' +
 '<button type="button" class="close-btn" data-close aria-label="關閉商品">✕</button>' +
