@@ -4961,10 +4961,9 @@ var entitySum = entityTotals.reduce(function (s, t) { return s + t.total; }, 0);
 var reconcile = "兩行號營收加總：" + money(Math.round(entitySum)) +
 (revenueGroup && Math.round(entitySum) !== Math.round(revenueGroup.total)
 ? "・跟總業績差 " + money(Math.round(Math.abs(revenueGroup.total - entitySum))) : "");
-var fileList = DATA_FILES.filter(function (f) { return loadedFiles[f]; }).join("＋");
+var fileList = DATA_FILES.filter(function (f) { return loadedFiles[f] && f !== "xuan.csv"; }).join("＋");
 var missingFiles = DATA_FILES.filter(function (f) { return loadedFiles[f] === false; });
-var extraText = (extraCounts["closed.csv"] ? "・已結案 " + extraCounts["closed.csv"].rows + " 筆" : "") +
-(extraCounts["xuan.csv"] ? "・瑄總表 " + extraCounts["xuan.csv"].rows + " 筆" : "");
+var extraText = (extraCounts["closed.csv"] ? "・已結案 " + extraCounts["closed.csv"].rows + " 筆" : "");
 var updatedText = uploadedMeta
 ? "官網資料：" + (fileList || "orders.csv") + "・" + String(uploadedMeta.at.getMonth() + 1) + "/" +
 uploadedMeta.at.getDate() + " " + String(uploadedMeta.at.getHours()).padStart(2, "0") + ":" +
