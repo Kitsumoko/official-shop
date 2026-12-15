@@ -2831,7 +2831,7 @@ function contactFieldsHtml(prefix) {
 return '' +
 '<div class="field">' +
 '<label for="' + prefix + '-name">您的LINE社群匿名（入群）/LINE帳號名稱（未入群）<span class="req" aria-hidden="true">＊</span></label>' +
-'<textarea class="input sync-name" id="' + prefix + '-name" aria-label="LINE社群匿名" rows="2" placeholder="請先私訊您的LINE社群匿名。如無，則傳送您的LINE帳號名，未來貨況追蹤會使用該名稱。" autocomplete="off">' + esc(customer.name) + '</textarea>' +
+'<textarea class="input sync-name" id="' + prefix + '-name" aria-label="LINE社群匿名" rows="2" placeholder="未來貨況追蹤會使用此名稱。先私訊此名稱。在社群請用社群匿名，不在社群請用LINE帳號名。" autocomplete="off">' + esc(customer.name) + '</textarea>' +
 '</div>' +
 '<div class="field">' +
 '<label for="' + prefix + '-email">電子郵件（等於密碼）<span class="req" aria-hidden="true">＊</span></label>' +
