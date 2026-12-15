@@ -2622,7 +2622,7 @@ var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null
 var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 8000) : null;
 var opts = { cache: "no-store" };
 if (ctrl) opts.signal = ctrl.signal;
-return fetch(candidates[idx], opts).then(function (res) {
+return fetch(candidates[idx] + "?t=" + Date.now(), opts).then(function (res) {
 if (timer) clearTimeout(timer);
 if (!res.ok) return attempt(idx + 1);
 return res.arrayBuffer().then(function (buf) { return decodeCsvBuffer(buf); });
@@ -4982,7 +4982,6 @@ dataEl.innerHTML = emptyNotice +
 '<h3>總業績</h3>' +
 '<div class="sheet-btns">' +
 '<a class="sheet-btn pink" href="https://docs.google.com/spreadsheets/d/1hakuK7VUCD-930tgMG6MYIzMIL3_naUO2sCQ0ooM_JU/edit?usp=drivesdk" target="_blank" rel="noreferrer" aria-label="最新google sheet">最新google sheet</a>' +
-'<button type="button" class="sheet-btn outline" id="make-latest" aria-label="製作最新版">製作最新版</button>' +
 '<button type="button" class="sheet-btn outline" id="refresh-data" aria-label="更新官網資料">更新官網資料</button>' +
 '</div>' +
 (state.sheetMsg ? '<p class="sheet-status" role="status">' + esc(state.sheetMsg) + '</p>' : "") +
@@ -5082,10 +5081,6 @@ loadOrdersCsv(true).then(function () {
 state.sheetMsg = "";
 renderData();
 });
-});
-dataEl.querySelector("#make-latest").addEventListener("click", function () {
-state.sheetMsg = "製作最新版跟沛沛醬說一聲，我馬上製作，好了上面紫色按鈕就指到最新版。";
-renderData();
 });
 var historyBtn = dataEl.querySelector("#history-btn");
 if (historyBtn) historyBtn.addEventListener("click", function () {
