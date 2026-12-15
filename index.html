@@ -4530,22 +4530,16 @@ if (perf.qty != null) g.qty = perf.qty;
 return Object.keys(groups).sort().map(function (k) { return groups[k]; });
 }
 function entityMonthTotal(entityName, monthKey) {
+/* 本月營收與稅金只算 IRIS總表跟已結案，不算瑄總表，
+也不用業績表拆分金額覆蓋（Yang 2026-12-16）。 */
 var total = 0, count = 0;
-uploadedOrders.forEach(function (o) {
+uploadedOrders.concat(closedOrders).forEach(function (o) {
 if (isOutOfStockOrder(o)) return;
 if ((o.month || currentMonthKey()) !== monthKey) return;
 if (entityOf(o) !== entityName) return;
 total += orderFinal(o);
 count += 1;
 });
-/* 行號金額照業績表「＋瑄的」拆分表，不照訂單公司欄自己加：
-公司欄寫澤鋐的單，這個月拆分表沒給澤鋐金額就是 0。 */
-var perf = perfByMonth[monthKey];
-var ent = perf && perf.entities ? perf.entities[entityName] : null;
-if (perf && perf.entities && Object.keys(perf.entities).length) {
-var amount = ent && ent.amount != null ? ent.amount : 0;
-return { total: amount, count: amount > 0 ? count : 0 };
-}
 return { total: total, count: count };
 }
 function monthTaxTotal(monthKey) {
@@ -4562,7 +4556,7 @@ function crossMonthPickup(entityName, monthKey) {
 var cur = monthKey || currentMonthKey();
 var prev = shiftMonthKey(cur, -1);
 var curMonthNum = Number(cur.split("-")[1]);
-var rows = uploadedOrders.filter(function (o) {
+var rows = uploadedOrders.concat(closedOrders).filter(function (o) {
 if (entityOf(o) !== entityName) return false;
 if ((o.month || "") !== prev) return false;
 var m = o.pickup.match(/(\d{1,2})\/(\d{1,2})/);
