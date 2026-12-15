@@ -177,6 +177,7 @@ background: #dad5c9; color: #563f33;
 }
 .pill.orange { background: #c76020; color: #fff;}
 .pill.pink { background: #e7a6c1; color: #563f33;}
+.pill.pink-white { background: var(--pink-deep); color: #fff;}
 .pill.gold { background: #cc9347; color: #563f33;}
 .pill.deadline { background: #d5df86; color: #563f33;}
 .pill.brown { background: #563f33; color: #dad5c9;}
@@ -2812,8 +2813,8 @@ if (e.key === "Escape" && modalRoot.innerHTML) closeModal();
 function contactFieldsHtml(prefix) {
 return '' +
 '<div class="field">' +
-'<label for="' + prefix + '-name">LINE社群匿名<span class="req" aria-hidden="true">＊</span></label>' +
-'<p class="hint">請先私訊LINE官方帳號您的LINE社群匿名。如未加LINE社群，則填寫您的LINE帳號名，未來貨況追蹤會使用該名稱。LINE社群匿名和電子郵件填一個就可以。</p>' +
+'<label for="' + prefix + '-name">您的LINE社群匿名（入群）/LINE帳號名稱（未入群）<span class="req" aria-hidden="true">＊</span></label>' +
+'<p class="hint">請先私訊您的LINE社群匿名。如無，則傳送您的LINE帳號名，未來貨況追蹤會使用該名稱。</p>' +
 '<input class="input sync-name" id="' + prefix + '-name" aria-label="LINE社群匿名" placeholder="跟LINE社群裡一樣的名字" autocomplete="off" value="' + esc(customer.name) + '" />' +
 '</div>' +
 '<div class="field">' +
@@ -2985,7 +2986,7 @@ stepperHtml(r.variant, r.qty, 'data-row="' + esc(r.variant) + '"') +
 '<span class="item-price">' + money(185 * r.qty) + '</span>' +
 '</div></div>';
 }).join("") +
-'<p style="margin:10px 0 0;font-weight:900"><span class="pill gold">總訂購數 ' + total + '</span> ' +
+'<p style="margin:10px 0 0;font-weight:900"><span class="pill pink-white">總訂購數 ' + total + '</span> ' +
 '<span class="item-price">' + money(185 * total) + '</span></p></div>';
 }
 var capOptions = '<option value="">不設上限</option>';
