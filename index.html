@@ -167,8 +167,8 @@ display: flex; align-items: center; justify-content: center;
 background: rgba(255,255,255,0.92); border-radius: 9999px; font-size: 14px;
 box-shadow: 0 1px 4px rgba(36,53,44,0.25);
 }
-.card-title { margin-top: 10px; font-size: 15px; font-weight: 900; line-height: 1.4; overflow-wrap: anywhere;}
-.card-price { margin-top: 2px; font-size: 17px; font-weight: 900; color: var(--orange-ink);}
+.card-title { margin-top: 10px; font-size: 14px; font-weight: 900; line-height: 1.4; overflow-wrap: anywhere;}
+.card-price { margin-top: 2px; font-size: 15px; font-weight: 400; color: var(--orange-ink);}
 .pill.card-deadline { margin-top: 6px; display: block; max-width: 100%; white-space: normal; text-align: center; line-height: 1.55; border-radius: 16px; overflow-wrap: anywhere;}
 .pill {
 display: inline-flex; align-items: center; white-space: nowrap;
@@ -396,6 +396,9 @@ font-size: 14px; font-weight: 700; background: var(--surface2); color: var(--dim
 .choice[aria-pressed="true"] { background: var(--pine); color: #fff;}
 .pickup-box { background: var(--surface2); border-radius: 16px; padding: 14px; margin-top: 14px;}
 .pickup-box p { margin: 0 0 10px; font-size: 14px; font-weight: 700; line-height: 1.7;}
+.pickup-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px;}
+.pickup-title { font-size: 14px; font-weight: 700; color: var(--dim); white-space: nowrap;}
+.pickup-link { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; text-align: center; background: #f2a9c6; color: #6d1f3c; border-radius: 9999px; padding: 9px 10px; font-size: 14px; font-weight: 900; line-height: 1.4; text-decoration: none; min-height: 40px;}
 .total-row { display: flex; align-items: baseline; justify-content: space-between; font-weight: 700;}
 .total-row.amount { font-size: 24px; font-weight: 900;}
 .total-row.small { font-size: 14px; color: var(--dim); margin-top: 2px;}
@@ -407,13 +410,59 @@ box-shadow: 0 18px 40px rgba(120,72,30,0.22);
 width: 100%; max-width: 448px; max-height: 100%; overflow-y: auto; padding: 24px;
 }
 .flow-list { list-style: none; margin: 14px 0 0; padding: 0;}
-.flow-list li { display: flex; align-items: center; gap: 12px; font-weight: 700; padding: 6px 0;}
-.flow-num {
-width: 44px; height: 44px; flex-shrink: 0; border-radius: 9999px;
+.flow-list li { display: flex; align-items: center; gap: 14px; font-weight: 700; padding: 8px 0;}
+.flow-anim {
+position: relative; width: 46px; height: 38px; flex-shrink: 0;
 display: flex; align-items: center; justify-content: center;
-color: #fff; font-size: 18px; font-weight: 900;
+}
+.flow-anim svg { width: 44px; height: 33px; overflow: visible; display: block;}
+.flow-badge {
+position: absolute; top: -7px; left: -9px; width: 18px; height: 18px; border-radius: 9999px;
+display: flex; align-items: center; justify-content: center;
+color: #fff; font-size: 11px; font-weight: 900; border: 2px solid #fffaf0;
 }
 .flow-note { display: block; font-size: 14px; font-weight: 500; color: var(--dim);}
+/* 購買流程動畫：1 卡插入機器、2 手機藍色訊息 pop、3 信件，依序錯開循環 */
+.flow-card, .flow-check, .flow-mail-pop, .flow-letter, .flow-spark {
+transform-box: fill-box; transform-origin: center;
+}
+.flow-card { animation: flowCardSwipe 2.8s ease-in-out infinite;}
+.flow-check { animation: flowCheckPop 2.8s ease-in-out infinite;}
+.flow-mail-pop { animation: flowMailPop 2.8s ease-in-out infinite;}
+.flow-letter { animation: flowLetterRise 2.8s ease-in-out infinite;}
+.flow-spark { animation: flowSparkPop 2.8s ease-in-out infinite;}
+.flow-anim.step2 .flow-mail-pop { animation-delay: -2.45s;}
+.flow-anim.step3 .flow-letter, .flow-anim.step3 .flow-spark { animation-delay: -2.1s;}
+@keyframes flowCardSwipe {
+0%, 16% { transform: translateY(0);}
+44%, 76% { transform: translateY(22px);}
+100% { transform: translateY(0);}
+}
+@keyframes flowCheckPop {
+0%, 42% { transform: scale(0); opacity: 0;}
+58% { transform: scale(1.18); opacity: 1;}
+68%, 86% { transform: scale(1); opacity: 1;}
+100% { transform: scale(0); opacity: 0;}
+}
+@keyframes flowMailPop {
+0%, 30% { transform: scale(0); opacity: 0;}
+48% { transform: scale(1.22) rotate(-4deg); opacity: 1;}
+60%, 86% { transform: scale(1) rotate(0deg); opacity: 1;}
+100% { transform: scale(0); opacity: 0;}
+}
+@keyframes flowLetterRise {
+0%, 18% { transform: translateY(16px);}
+42%, 78% { transform: translateY(0);}
+96%, 100% { transform: translateY(16px);}
+}
+@keyframes flowSparkPop {
+0%, 38% { transform: scale(0.5); opacity: 0;}
+52% { transform: scale(1); opacity: 1;}
+72%, 100% { transform: scale(0.5); opacity: 0;}
+}
+@media (prefers-reduced-motion: reduce) {
+.flow-card, .flow-check, .flow-mail-pop, .flow-letter, .flow-spark { animation: none;}
+}
 .terms-text { white-space: pre-wrap; font-size: 14px; line-height: 1.9; margin: 0;}
 .order-text {
 width: 100%; min-height: 220px; border: 1px solid var(--border); border-radius: 16px;
@@ -486,7 +535,7 @@ backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
 /* 批次滑輪（Yang 定的）：半圓形滑軌就貼在最左邊邊、靠左，
 平常縮小小一顆半圓貼邊，只露目前批次編號，粉色點沿半圓弧走，
 不出現直線滑軌；按住上下滑動時半圓弧放大貼著邊展開，
-後面整片背景變霧面，但不出現卡片，批次標題沿弧線排在弧的右邊，
+後面整片背景變霧面，但不出現卡片，批次標題沿弧線排，
 由早到晚，目前批次在弧線中間放大；放開就縮回去邊小小的。
 滑到那一批，訂單跟著滑過去，其他批次不消失、照常往下排。
 自己滑訂單時，貼邊編號也跟著換到正在看的那一批 */
@@ -555,7 +604,9 @@ font-variant-numeric: tabular-nums;
 .dial-handle-chev { position: absolute; left: 8px;}
 .dial-handle-chev.is-up { top: 7px;}
 .dial-handle-chev.is-down { bottom: 7px;}
-/* 展開的半圓弧：弧頂貼著最左邊邊，上下兩端往內彎回來 */
+/* 展開的半圓弧：上下兩端貼著最左邊邊，弧頂往右凸出來，
+方向跟之前相反（Yang 12/15 畫黃線定的）；編號排在弧的右邊，
+離中間越遠越往左靠回邊邊，貼著弧走 */
 .track-dial-arc {
 position: absolute; left: 0; top: 50%; width: 140px; height: 260px;
 transform: translateY(-50%); pointer-events: none;
@@ -563,9 +614,9 @@ opacity: 0; transition: opacity 0.2s ease;
 }
 .track-dial.is-open .track-dial-arc { opacity: 1;}
 .track-dial-item {
-position: absolute; left: 8px; top: 50%; margin-top: -26px; height: 52px;
+position: absolute; left: 76px; top: 50%; margin-top: -26px; height: 52px;
 display: flex; flex-direction: row; align-items: center; gap: 10px;
-max-width: calc(100% - 16px);
+max-width: calc(100% - 84px);
 border: 0; background: transparent; padding: 0; text-align: left;
 transform-origin: -18px 50%; will-change: transform, opacity;
 color: var(--dim);
@@ -2006,12 +2057,12 @@ return '<button type="button" class="track-dial-item" data-dial-index="' + gi + 
 var dialHtml = '<div class="track-dial-backdrop" id="track-dial-backdrop" aria-hidden="true"></div>' +
 '<div class="track-dial" id="track-dial" role="group" aria-label="選擇出貨批次，上下滑動轉盤">' +
 '<svg class="track-dial-arc" viewBox="0 0 140 260" aria-hidden="true">' +
-'<path d="M 68 8 A 64 122 0 0 0 68 252" fill="none" stroke="#a9c3b2" stroke-width="2" stroke-linecap="round"/>' +
-'<circle cx="24" cy="42" r="2.5" fill="#c9d8ce"/>' +
-'<circle cx="8" cy="85" r="2.5" fill="#c9d8ce"/>' +
-'<circle cx="8" cy="175" r="2.5" fill="#c9d8ce"/>' +
-'<circle cx="24" cy="218" r="2.5" fill="#c9d8ce"/>' +
-'<circle cx="4" cy="130" r="4.5" fill="#d96f9e" stroke="#fff" stroke-width="1.5"/></svg>' +
+'<path d="M 4 8 A 64 122 0 0 1 4 252" fill="none" stroke="#a9c3b2" stroke-width="2" stroke-linecap="round"/>' +
+'<circle cx="48" cy="42" r="2.5" fill="#c9d8ce"/>' +
+'<circle cx="64" cy="85" r="2.5" fill="#c9d8ce"/>' +
+'<circle cx="64" cy="175" r="2.5" fill="#c9d8ce"/>' +
+'<circle cx="48" cy="218" r="2.5" fill="#c9d8ce"/>' +
+'<circle cx="68" cy="130" r="4.5" fill="#d96f9e" stroke="#fff" stroke-width="1.5"/></svg>' +
 dialItems +
 '<span class="dial-handle" aria-hidden="true">' +
 '<svg class="dial-handle-arc" width="28" height="92" viewBox="0 0 28 92" fill="none">' +
@@ -2097,7 +2148,7 @@ pos = p;
 items.forEach(function (item, i) {
 var d = i - p;
 var angle = d * 0.24;
-var dx = (1 - Math.cos(angle)) * 190;
+var dx = -(1 - Math.cos(angle)) * 190;
 var dy = Math.sin(angle) * 190;
 var ad = Math.abs(d);
 var scale = 1 - Math.min(ad, 2) * 0.17;
@@ -2718,16 +2769,39 @@ return '' +
 '<input class="input sync-name" id="' + prefix + '-name" aria-label="LINE社群匿名" placeholder="跟LINE社群裡一樣的名字" autocomplete="off" value="' + esc(customer.name) + '" />' +
 '</div>' +
 '<div class="field">' +
-'<label for="' + prefix + '-email">電子郵件<span class="req" aria-hidden="true">＊</span></label>' +
-'<input class="input sync-email" id="' + prefix + '-email" aria-label="電子郵件" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" value="' + esc(customer.email) + '" />' +
+'<label for="' + prefix + '-email">電子郵件（等於密碼）<span class="req" aria-hidden="true">＊</span></label>' +
+'<input class="input sync-email" id="' + prefix + '-email" aria-label="電子郵件（等於密碼）" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" value="' + esc(customer.email) + '" />' +
 '</div>';
+}
+function syncContactFields(root) {
+var nameInput = root.querySelector(".sync-name");
+var emailInput = root.querySelector(".sync-email");
+if (nameInput) customer.name = nameInput.value;
+if (emailInput) customer.email = emailInput.value;
+}
+function contactBlocked(root, errEl) {
+syncContactFields(root);
+var cErr = contactError();
+if (!cErr) return false;
+if (cErr.indexOf("至少填一個") >= 0) {
+errEl.hidden = true;
+errEl.textContent = "";
+var nameInput = root.querySelector(".sync-name");
+if (nameInput) { nameInput.focus(); nameInput.scrollIntoView({ block: "center" });}
+return true;
+}
+errEl.textContent = cErr;
+errEl.hidden = false;
+return true;
 }
 function bindContactFields(root) {
 root.querySelectorAll(".sync-name").forEach(function (input) {
 input.addEventListener("input", function () { customer.name = input.value;});
+input.addEventListener("change", function () { customer.name = input.value;});
 });
 root.querySelectorAll(".sync-email").forEach(function (input) {
 input.addEventListener("input", function () { customer.email = input.value;});
+input.addEventListener("change", function () { customer.email = input.value;});
 });
 }
 function stepperHtml(label, qty, dataAttr) {
@@ -2835,8 +2909,7 @@ items.push({ key: p.id + "-" + variant, group: "tbl", title: p.full, variant: va
 price: p.price, deposit: 700, qty: q, maxQty: 0, note: "", img: p.img});
 }
 if (items.length === 0) return fail("先把想要的商品數量加起來");
-var cErr = contactError();
-if (cErr) return fail(cErr);
+if (contactBlocked(overlay, errEl)) return;
 errEl.hidden = true;
 tblDraft = { artist: "", qtys: {}, sizes: {}};
 addToCart(items, mode);
@@ -2952,8 +3025,7 @@ var total = chosen.reduce(function (s, r) { return s + r.qty;}, 0);
 var cap = Number(gachaDraft.maxQty) || 0;
 if (cap > 0 && cap < total)
 return fail("上限總額 " + cap + " 不能小於總訂購數 " + total + "，請把上限總額改成 " + total + " 以上，或減少數量");
-var cErr = contactError();
-if (cErr) return fail(cErr);
+if (contactBlocked(overlay, errEl)) return;
 errEl.hidden = true;
 var items = chosen.map(function (r) {
 var member = GACHA_MEMBERS.filter(function (m) { return m.name === r.variant;})[0];
@@ -2984,9 +3056,47 @@ openModal(
 '<button type="button" class="close-btn" data-close aria-label="關閉購買流程">✕</button>' +
 '</div>' +
 '<ol class="flow-list">' +
-'<li><span class="flow-num" style="background:#c76020">1</span><span>網站下單<span class="flow-note">部分商品可能需先付定金</span></span></li>' +
-'<li><span class="flow-num" style="background:#cc9347">2</span><span>獲取成功購買通知</span></li>' +
-'<li><span class="flow-num" style="background:#2e6b4f">3</span><span>抵台後收到賣貨便連結再下單</span></li>' +
+'<li><span class="flow-anim step1" aria-hidden="true"><span class="flow-badge" style="background:#c76020">1</span>' +
+'<svg viewBox="0 0 96 72" fill="none">' +
+'<path d="M12 66h72" stroke="#17203a" stroke-width="3" stroke-linecap="round"/>' +
+'<g class="flow-card">' +
+'<path d="M18 2l15 11" stroke="#17203a" stroke-width="3.5" stroke-linecap="round"/>' +
+'<rect x="41" y="2" width="24" height="38" rx="4" fill="#ffc400"/>' +
+'<rect x="41" y="27" width="24" height="7" fill="#17203a"/>' +
+'<rect x="46" y="18" width="9" height="3" rx="1.5" fill="#17203a"/>' +
+'<path d="M26 11q14-8 19-2q4 6-6 8l-12 1z" fill="#fff" stroke="#17203a" stroke-width="3" stroke-linejoin="round"/>' +
+'</g>' +
+'<rect x="28" y="40" width="44" height="24" rx="5" fill="#fff" stroke="#17203a" stroke-width="3"/>' +
+'<rect x="37" y="37" width="26" height="5" rx="2.5" fill="#17203a"/>' +
+'<rect x="35" y="47" width="15" height="10" rx="2" fill="#d7e8dd"/>' +
+'<circle cx="58" cy="50" r="2" fill="#17203a"/><circle cx="65" cy="50" r="2" fill="#17203a"/>' +
+'<circle cx="58" cy="57" r="2" fill="#17203a"/><circle cx="65" cy="57" r="2" fill="#17203a"/>' +
+'<g class="flow-check"><circle cx="83" cy="15" r="10" fill="#ffc400" stroke="#fff" stroke-width="2"/>' +
+'<path d="M78.5 15.5l3 3 6-6.5" stroke="#17203a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g>' +
+'</svg></span><span>網站下單<span class="flow-note">部分商品可能需先付定金</span></span></li>' +
+'<li><span class="flow-anim step2" aria-hidden="true"><span class="flow-badge" style="background:#cc9347">2</span>' +
+'<svg viewBox="0 0 96 72" fill="none">' +
+'<g><g transform="rotate(10 55 36)">' +
+'<path d="M30 66l13-12" stroke="#17203a" stroke-width="3.5" stroke-linecap="round"/>' +
+'<rect x="40" y="7" width="33" height="56" rx="7" fill="#fff" stroke="#17203a" stroke-width="3"/>' +
+'<path d="M51 13h11" stroke="#17203a" stroke-width="3" stroke-linecap="round"/>' +
+'<g class="flow-mail-pop"><rect x="47" y="25" width="19" height="14" rx="2" fill="#1f8fe0"/>' +
+'<path d="M47 27l9.5 7 9.5-7" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>' +
+'<path d="M41 32c-9-8-17-4-16 4c1 7 9 11 16 12z" fill="#fff" stroke="#17203a" stroke-width="3" stroke-linejoin="round"/>' +
+'<path d="M71 28q11-4 12 2q1 7-11 7z" fill="#fff" stroke="#17203a" stroke-width="3" stroke-linejoin="round"/>' +
+'<path d="M71 40q11-4 12 2q1 7-11 7z" fill="#fff" stroke="#17203a" stroke-width="3" stroke-linejoin="round"/>' +
+'<path d="M71 52q10-3 11 2q1 6-10 6z" fill="#fff" stroke="#17203a" stroke-width="3" stroke-linejoin="round"/>' +
+'</g></g>' +
+'</svg></span><span>獲取成功購買通知</span></li>' +
+'<li><span class="flow-anim step3" aria-hidden="true"><span class="flow-badge" style="background:#2e6b4f">3</span>' +
+'<svg viewBox="0 0 96 72" fill="none">' +
+'<g class="flow-spark" stroke="#17203a" stroke-width="3" stroke-linecap="round"><path d="M14 22v10M9 27h10"/></g>' +
+'<g class="flow-spark" stroke="#17203a" stroke-width="3" stroke-linecap="round"><path d="M82 18v10M77 23h10"/></g>' +
+'<g class="flow-letter"><rect x="37" y="10" width="22" height="32" fill="#ffc400"/>' +
+'<path d="M43 24l4 4 7-8" stroke="#17203a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>' +
+'<rect x="22" y="30" width="52" height="34" rx="5" fill="#fff" stroke="#17203a" stroke-width="3"/>' +
+'<path d="M24 33l24 17 24-17M24 62l17-15M72 62L55 47" stroke="#17203a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+'</svg></span><span>等待賣貨便下單連結（抵台後）</span></li>' +
 '</ol>' +
 '</div>', "購買流程");
 });
@@ -3042,9 +3152,10 @@ stepperHtml(item.title, item.qty, 'data-cart-qty="' + idx + '"') +
 var pickupHtml = "";
 if (cart.length > 0 && t.needsPickup) {
 pickupHtml = '<div class="pickup-box">' +
-'<span style="display:block;font-size:14px;font-weight:700;color:var(--dim);margin-bottom:4px">賣貨便取貨率確認<span class="req" aria-hidden="true">＊</span></span>' +
+'<div class="pickup-head"><span class="pickup-title">賣貨便取貨率確認<span class="req" aria-hidden="true">＊</span></span>' +
+'<a class="pickup-link" href="' + MYSHIP_URL + '" target="_blank" rel="noreferrer" aria-label="賣貨便連結，前往賣貨便隨意選一個商品下單">賣貨便連結</a>' +
+'</div>' +
 '<p>在這邊隨意選一個商品下單，我確認%後會刪單！如未使用過賣貨便或取貨率90%以下需付定金。定金金額可討論！</p>' +
-'<a class="big-btn" style="margin-bottom:12px" href="' + MYSHIP_URL + '" target="_blank" rel="noreferrer" aria-label="前往賣貨便隨意選一個商品下單">前往賣貨便隨意選一個商品下單</a>' +
 '<div class="choice-row">' +
 '<button type="button" class="choice" data-pickup="myship" aria-pressed="' + (customer.pickupCheck === "myship") + '" aria-label="填賣貨便訂單編號">填賣貨便訂單編號</button>' +
 '<button type="button" class="choice" data-pickup="never" aria-pressed="' + (customer.pickupCheck === "never") + '" aria-label="沒使用過賣貨便">沒使用過賣貨便</button>' +
@@ -3052,7 +3163,7 @@ pickupHtml = '<div class="pickup-box">' +
 (customer.pickupCheck === "myship"
 ? '<div class="field" style="margin-top:4px"><label for="cart-pickup-no">賣貨便訂單編號<span class="req" aria-hidden="true">＊</span></label>' +
 '<input class="input" id="cart-pickup-no" aria-label="賣貨便訂單編號" placeholder="填寫賣貨便訂單編號" autocomplete="off" value="' + esc(customer.pickupOrderNo) + '" /></div>'
-: '<p style="margin:0">沒使用過賣貨便需付定金，定金金額可討論，匯款末五碼填上面那格，或在上面選待討論（延後/金額調整）。</p>') +
+: '<p style="margin:0">沒使用過賣貨便需付定金，定金金額可討論，匯款末五碼填下面那格，或在下面選待討論（延後/金額調整）。</p>') +
 '</div>';
 }
 var overlay = openModal(
@@ -3064,8 +3175,8 @@ var overlay = openModal(
 '<div class="sheet-body">' + itemsHtml +
 (cart.length > 0
 ? contactFieldsHtml("cart") +
-(remitRequired? remitFieldHtml(): "") +
-pickupHtml
+pickupHtml +
+(remitRequired? remitFieldHtml(): "")
 : "") +
 '</div>' +
 (cart.length > 0
@@ -3110,12 +3221,14 @@ openCart();
 });
 overlay.querySelectorAll("[data-remit]").forEach(function (btn) {
 btn.addEventListener("click", function () {
+syncContactFields(overlay);
 customer.remitMode = btn.getAttribute("data-remit");
 openCart();
 });
 });
 overlay.querySelectorAll("[data-pickup]").forEach(function (btn) {
 btn.addEventListener("click", function () {
+syncContactFields(overlay);
 customer.pickupCheck = btn.getAttribute("data-pickup");
 openCart();
 });
@@ -3128,8 +3241,7 @@ var orderBtn = overlay.querySelector("#cart-order");
 if (orderBtn) orderBtn.addEventListener("click", function () {
 var errEl = overlay.querySelector("#cart-error");
 function fail(msg) { errEl.textContent = msg; errEl.hidden = false;}
-var cErr = contactError();
-if (cErr) return fail(cErr);
+if (contactBlocked(overlay, errEl)) return;
 var now = cartTotals();
 var remitReq = now.depositDue > 0 || (now.needsPickup && customer.pickupCheck === "never");
 if (remitReq && customer.remitMode === "paid" &&!customer.lastFive.trim())
