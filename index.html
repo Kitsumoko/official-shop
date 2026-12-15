@@ -2622,7 +2622,8 @@ var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null
 var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 8000) : null;
 var opts = { cache: "no-store" };
 if (ctrl) opts.signal = ctrl.signal;
-return fetch(candidates[idx] + "?t=" + Date.now(), opts).then(function (res) {
+var cacheBust = Date.now() + "-" + Math.random().toString(36).slice(2);
+return fetch(candidates[idx] + "?t=" + cacheBust, opts).then(function (res) {
 if (timer) clearTimeout(timer);
 if (!res.ok) return attempt(idx + 1);
 return res.arrayBuffer().then(function (buf) { return decodeCsvBuffer(buf); });
