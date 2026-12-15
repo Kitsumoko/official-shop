@@ -221,24 +221,56 @@ font-size: 11px; font-weight: 900;
 position: absolute; top: -6px; right: -6px; margin-left: 0;
 box-shadow: 0 1px 4px rgba(36,53,44,0.3);
 }
-/* 底部選單浮雕粉色（照 Yang 給的浮雕圖）：整條選單是浮起來的
-圓膠囊，沒選的是凹下去的軌道，選到的那顆是粉色凸起按鍵，
-按下去凹回去 */
+/* 底部選單（照 Yang 給的影片）：整條是浮起來的圓膠囊，
+選到的分頁有一顆粉色玻璃泡泡，點別的分頁泡泡會滑過去，
+手指按住拖著走泡泡跟著滑、變大，放到最近的分頁自動吸過去 */
 .bottom-nav {
 position: fixed; z-index: 40; left: 16px; right: 16px;
 bottom: calc(8px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
 max-width: 560px; margin: 0 auto;
-background: linear-gradient(145deg, rgba(255,253,247,0.97), rgba(250,231,226,0.95));
+background: linear-gradient(145deg, rgba(255,253,247,0.92), rgba(250,231,226,0.88));
 border: 1px solid rgba(255,255,255,0.9); border-radius: 9999px;
 box-shadow:
 9px 11px 26px rgba(160,110,90,0.3),
 -7px -7px 20px rgba(255,255,255,0.85),
 inset 0 1px 0 #ffffff,
 inset 0 -1px 0 rgba(217,160,170,0.45);
+backdrop-filter: blur(10px) saturate(1.35);
+-webkit-backdrop-filter: blur(10px) saturate(1.35);
 padding: 6px;
 display: flex; gap: 6px;
+touch-action: pan-y;
+user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.nav-bubble {
+position: absolute; z-index: 0; left: 0; top: 50%;
+width: 0; height: calc(100% - 8px);
+border-radius: 9999px; pointer-events: none; opacity: 0;
+background: linear-gradient(145deg, rgba(255,255,255,0.7), rgba(242,185,209,0.55) 55%, rgba(231,166,193,0.7));
+border: 1px solid rgba(255,255,255,0.9);
+box-shadow:
+5px 6px 14px rgba(190,110,140,0.4),
+-4px -4px 10px rgba(255,255,255,0.85),
+inset 0 1px 0 rgba(255,255,255,0.95),
+inset 0 -8px 14px rgba(217,111,158,0.28),
+inset 8px 0 14px rgba(255,255,255,0.4);
+backdrop-filter: blur(5px) saturate(1.5);
+-webkit-backdrop-filter: blur(5px) saturate(1.5);
+transform: translate3d(0, -50%, 0);
+transition: transform 0.45s cubic-bezier(0.34, 1.35, 0.4, 1), width 0.45s cubic-bezier(0.34, 1.35, 0.4, 1), height 0.25s ease, opacity 0.2s ease;
+will-change: transform, width;
+}
+.bottom-nav.dragging .nav-bubble {
+height: calc(100% + 16px);
+transition: height 0.2s ease, opacity 0.2s ease;
+box-shadow:
+8px 12px 24px rgba(190,110,140,0.45),
+inset 0 1px 0 rgba(255,255,255,0.95),
+inset 0 -10px 18px rgba(217,111,158,0.3),
+inset 10px 0 18px rgba(255,255,255,0.45);
 }
 .bottom-nav button, .bottom-nav a {
+position: relative; z-index: 1;
 flex: 1; border: 0; border-radius: 9999px; background: transparent; text-decoration: none;
 color: var(--dim); font-weight: 900; font-size: 13px; line-height: 1.25;
 display: flex; flex-direction: column; align-items: center; gap: 0; padding: 5px 0 4px;
@@ -246,23 +278,27 @@ min-height: 0;
 box-shadow:
 inset 3px 3px 7px rgba(190,150,120,0.28),
 inset -3px -3px 7px rgba(255,255,255,0.9);
-transition: box-shadow 0.15s, transform 0.15s, background 0.15s;
+transition: box-shadow 0.15s, transform 0.15s, color 0.2s;
+-webkit-user-drag: none;
 }
-.bottom-nav button svg, .bottom-nav a svg { width: 17px; height: 17px;}
-.bottom-nav button[aria-selected="true"], .bottom-nav a[aria-selected="true"] {
-background: linear-gradient(145deg, #f2b9d1, var(--pink));
+.bottom-nav button svg, .bottom-nav a svg { width: 17px; height: 17px; transition: transform 0.25s ease;}
+.bottom-nav button[aria-selected="true"], .bottom-nav a[aria-selected="true"],
+.bottom-nav button.nav-preview, .bottom-nav a.nav-preview {
 color: #5b2333;
-box-shadow:
-5px 6px 14px rgba(190,110,140,0.42),
--4px -4px 10px rgba(255,255,255,0.9),
-inset 0 1px 0 rgba(255,255,255,0.8),
-inset 0 -3px 5px rgba(190,90,130,0.32);
+}
+.bottom-nav button[aria-selected="true"] svg, .bottom-nav a[aria-selected="true"] svg,
+.bottom-nav button.nav-preview svg, .bottom-nav a.nav-preview svg {
+transform: scale(1.18);
 }
 .bottom-nav button:active, .bottom-nav a:active {
 opacity: 1; transform: translateY(1px);
 box-shadow:
 inset 4px 4px 9px rgba(190,90,130,0.4),
 inset -4px -4px 9px rgba(255,255,255,0.65);
+}
+.bottom-nav.dragging button:active, .bottom-nav.dragging a:active { transform: none;}
+@media (prefers-reduced-motion: reduce) {
+.nav-bubble, .bottom-nav button svg, .bottom-nav a svg { transition: none;}
 }
 /* 查訂單：原本的設計是乾淨的粉色底，沒有首頁插圖、標題、頁尾和
 浮標按鈕；查我的訂單、匿名／信箱／查詢同一排、蝴蝶結說明，
@@ -403,6 +439,11 @@ font-size: 14px; font-weight: 700; background: var(--surface2); color: var(--dim
 .pickup-link { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; text-align: center; background: #f2a9c6; color: #6d1f3c; border-radius: 9999px; padding: 9px 18px; font-size: 14px; font-weight: 900; line-height: 1.4; text-decoration: none; min-height: 40px; white-space: nowrap;}
 .input.sync-name { resize: none; line-height: 1.5;}
 .input.sync-name::placeholder { color: var(--dim); font-size: 14px;}
+.copy-name-row { display: flex; justify-content: flex-end; margin-top: 8px;}
+.copy-name-btn {
+border: 0; border-radius: 9999px; background: #d5df86; color: #563f33;
+padding: 8px 18px; font-size: 14px; font-weight: 900; min-height: 40px;
+}
 .total-row { display: flex; align-items: baseline; justify-content: space-between; font-weight: 700;}
 .total-row.amount { font-size: 24px; font-weight: 900;}
 .total-row.small { font-size: 14px; color: var(--dim); margin-top: 2px;}
@@ -476,13 +517,16 @@ transform-box: fill-box; transform-origin: center;
 .flow-card, .flow-check, .flow-mail-pop, .flow-letter, .flow-spark { animation: none;}
 }
 .terms-text { white-space: pre-wrap; font-size: 14px; line-height: 1.9; margin: 0;}
-.order-text {
-width: 100%; min-height: 220px; border: 1px solid var(--border); border-radius: 16px;
-background: var(--surface2); color: var(--text); padding: 14px;
-font-size: 15px; line-height: 1.8; resize: vertical;
+.success-body { position: relative; text-align: center; padding: 38px 20px 42px;}
+.success-close { position: absolute; top: 14px; right: 14px;}
+.success-check {
+width: 72px; height: 72px; margin: 0 auto 16px; border-radius: 9999px;
+background: #d5df86; color: #563f33; font-size: 36px; font-weight: 900;
+display: flex; align-items: center; justify-content: center;
 }
-.done-title { font-size: 19px; font-weight: 900; color: var(--pine-deep); margin: 0 0 6px;}
-.done-note { line-height: 1.8; color: var(--dim); font-weight: 500; margin: 0 0 14px;}
+.success-body h2 { margin: 0; font-size: 24px; font-weight: 900;}
+.success-note { margin: 12px 0 0; font-size: 14px; font-weight: 700; line-height: 1.8; color: var(--dim);}
+.success-actions { display: grid; gap: 10px; margin-top: 20px;}
 [hidden] { display: none!important;}
 /* 店主入口圖示 */
 .owner-btn {
@@ -1080,6 +1124,7 @@ LINE 官方帳號 <a href="https://lin.ee/wtnLMEJ" target="_blank" rel="noreferr
 </div>
 
 <nav class="bottom-nav" aria-label="主要分頁">
+<span class="nav-bubble" aria-hidden="true"></span>
 <a href="#shop" id="tab-shop" aria-selected="true">
 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></svg>
 預購下單
@@ -1497,6 +1542,7 @@ document.body.classList.toggle("track-mode", which === "track");
 document.getElementById("tab-shop").setAttribute("aria-selected", which === "shop"? "true": "false");
 document.getElementById("tab-track").setAttribute("aria-selected", which === "track"? "true": "false");
 document.getElementById("tab-owner").setAttribute("aria-selected", "false");
+if (typeof syncNavBubble === "function") syncNavBubble();
 window.scrollTo({ top: 0});
 if (which === "track") startDrops();
 else stopDrops();
@@ -1518,6 +1564,103 @@ window.addEventListener("hashchange", function () {
 var which = tabFromHash();
 if (which) showTab(which);
 });
+
+/* 底欄玻璃泡泡滑行（照 Yang 給的影片）：點分頁泡泡滑過去，
+按住拖著走泡泡跟著手指滑、變大，放開吸到最近的分頁並切換 */
+var bottomNav = document.querySelector(".bottom-nav");
+var navBubble = bottomNav.querySelector(".nav-bubble");
+var navTabEls = [document.getElementById("tab-shop"), document.getElementById("tab-track"),
+document.getElementById("tab-owner")];
+var navDragging = false;
+function visibleNavTabs() {
+return navTabEls.filter(function (t) { return !t.hidden;});
+}
+function placeNavBubble(tab, instant) {
+if (instant) navBubble.style.transition = "none";
+navBubble.style.width = tab.offsetWidth + "px";
+navBubble.style.transform = "translate3d(" + tab.offsetLeft + "px, -50%, 0)";
+if (instant) {
+void navBubble.offsetWidth;
+navBubble.style.transition = "";
+}
+}
+function syncNavBubble(instant) {
+if (!navBubble || navDragging) return;
+var sel = null;
+visibleNavTabs().forEach(function (t) {
+if (t.getAttribute("aria-selected") === "true") sel = t;
+});
+if (!sel) { navBubble.style.opacity = "0"; return;}
+navBubble.style.opacity = "1";
+placeNavBubble(sel, instant);
+}
+function nearestNavTab(centerX) {
+var best = null;
+var bestDist = Infinity;
+visibleNavTabs().forEach(function (t) {
+var d = Math.abs(t.offsetLeft + t.offsetWidth / 2 - centerX);
+if (d < bestDist) { bestDist = d; best = t;}
+});
+return best;
+}
+var navDrag = null;
+var navSuppressClick = false;
+bottomNav.addEventListener("dragstart", function (e) { e.preventDefault();});
+bottomNav.addEventListener("click", function (e) {
+if (navSuppressClick && e.detail > 0) {
+e.preventDefault();
+e.stopPropagation();
+}
+}, true);
+bottomNav.addEventListener("pointerdown", function (e) {
+if (e.button !== undefined && e.button > 0) return;
+navDrag = { id: e.pointerId, startX: e.clientX, moved: false };
+try { bottomNav.setPointerCapture(e.pointerId);} catch (err) { /* 抓不到就照一般點按 */ }
+});
+bottomNav.addEventListener("pointermove", function (e) {
+if (!navDrag || e.pointerId !== navDrag.id) return;
+if (!navDrag.moved && Math.abs(e.clientX - navDrag.startX) < 8) return;
+navDrag.moved = true;
+navDragging = true;
+bottomNav.classList.add("dragging");
+var rect = bottomNav.getBoundingClientRect();
+var tabs = visibleNavTabs();
+var firstCenter = tabs[0].offsetLeft + tabs[0].offsetWidth / 2;
+var lastTab = tabs[tabs.length - 1];
+var lastCenter = lastTab.offsetLeft + lastTab.offsetWidth / 2;
+var centerX = Math.max(firstCenter, Math.min(lastCenter, e.clientX - rect.left));
+var near = nearestNavTab(centerX);
+navBubble.style.opacity = "1";
+navBubble.style.width = near.offsetWidth + "px";
+navBubble.style.transform = "translate3d(" + (centerX - near.offsetWidth / 2) + "px, -50%, 0) scaleX(1.05)";
+navTabEls.forEach(function (t) { t.classList.toggle("nav-preview", t === near);});
+});
+function endNavDrag(e, activate) {
+if (!navDrag || e.pointerId !== navDrag.id) return;
+var moved = navDrag.moved;
+navDrag = null;
+if (!moved) return;
+navDragging = false;
+bottomNav.classList.remove("dragging");
+navTabEls.forEach(function (t) { t.classList.remove("nav-preview");});
+void navBubble.offsetWidth;
+if (!activate) { syncNavBubble(); return;}
+var rect = bottomNav.getBoundingClientRect();
+var near = nearestNavTab(e.clientX - rect.left);
+navSuppressClick = true;
+setTimeout(function () { navSuppressClick = false;}, 400);
+if (near && near.getAttribute("aria-selected") !== "true") near.click();
+else syncNavBubble();
+}
+bottomNav.addEventListener("pointerup", function (e) { endNavDrag(e, true);});
+bottomNav.addEventListener("pointercancel", function (e) { endNavDrag(e, false);});
+window.addEventListener("resize", function () { syncNavBubble(true);});
+window.addEventListener("orientationchange", function () {
+setTimeout(function () { syncNavBubble(true);}, 60);
+});
+syncNavBubble(true);
+requestAnimationFrame(function () { syncNavBubble(true);});
+window.addEventListener("load", function () { syncNavBubble(true);});
 
 /* 查訂單查詢：跟一開始的空間一樣，匿名或信箱填一個就可以。
 這支公開網頁沒有自己的後台，查詢結果開原本的貨況查詢頁看，
@@ -2832,6 +2975,7 @@ return '' +
 '<div class="field">' +
 '<label for="' + prefix + '-name">您的LINE社群匿名（入群）/LINE帳號名稱（未入群）<span class="req" aria-hidden="true">＊</span></label>' +
 '<textarea class="input sync-name" id="' + prefix + '-name" aria-label="LINE社群匿名" rows="2" placeholder="未來貨況追蹤會使用此名稱。先私訊此名稱。在社群請用社群匿名，不在社群請用LINE帳號名。" autocomplete="off">' + esc(customer.name) + '</textarea>' +
+'<div class="copy-name-row"><button type="button" class="copy-name-btn">複製名稱</button></div>' +
 '</div>' +
 '<div class="field">' +
 '<label for="' + prefix + '-email">電子郵件（等於密碼）<span class="req" aria-hidden="true">＊</span></label>' +
@@ -2873,6 +3017,28 @@ root.querySelectorAll(".sync-email").forEach(function (input) {
 input.addEventListener("input", function () { customer.email = input.value;});
 input.addEventListener("change", function () { customer.email = input.value;});
 });
+root.querySelectorAll(".copy-name-btn").forEach(function (btn) {
+btn.addEventListener("click", function () {
+var input = root.querySelector(".sync-name");
+if (!input) return;
+customer.name = input.value;
+var name = input.value.trim();
+if (!name) { input.focus(); return;}
+function done() {
+btn.textContent = "已複製";
+setTimeout(function () { btn.textContent = "複製名稱";}, 1600);
+}
+function fallback() {
+input.select();
+try { document.execCommand("copy");} catch (err) { /* 複製失敗不擋操作 */ }
+input.setSelectionRange(input.value.length, input.value.length);
+done();
+}
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(name).then(done, fallback);
+} else fallback();
+});
+});
 }
 function stepperHtml(label, qty, dataAttr) {
 return '<span class="stepper">' +
@@ -2891,7 +3057,105 @@ else cart.push(item);
 });
 refreshCartCount();
 if (mode === "order") openCart();
-else closeModal();
+else showCartSuccess();
+}
+
+function showSuccess(text, extraHtml) {
+return openModal(
+'<div class="sheet"><div class="success-body">' +
+'<button type="button" class="close-btn success-close" data-close aria-label="關閉">✕</button>' +
+'<div class="success-check" aria-hidden="true">✓</div>' +
+'<h2>' + esc(text) + '</h2>' +
+(extraHtml || "") +
+'</div></div>', text);
+}
+
+/* 放入購物車：顯示成功加入購物車，可以繼續選購，
+也可以直接去購物車下單，訂單資料在下單完成時送出 */
+function showCartSuccess() {
+var overlay = showSuccess("成功加入購物車",
+'<div class="success-actions">' +
+'<button type="button" class="big-btn soft" id="success-continue">繼續選購</button>' +
+'<button type="button" class="big-btn" id="success-checkout" data-sound="message-pop">去購物車下單</button>' +
+'</div>');
+overlay.querySelector("#success-continue").addEventListener("click", closeModal);
+overlay.querySelector("#success-checkout").addEventListener("click", openCart);
+}
+
+function copyOrderText(text, done, failed) {
+function fallback() {
+var area = document.createElement("textarea");
+area.value = text;
+area.setAttribute("readonly", "");
+area.style.position = "fixed";
+area.style.opacity = "0";
+document.body.appendChild(area);
+area.select();
+var ok = false;
+try { ok = document.execCommand("copy");} catch (err) { ok = false;}
+document.body.removeChild(area);
+if (ok) done();
+else if (failed) failed();
+}
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(text).then(done, fallback);
+} else fallback();
+}
+
+/* 直接下單完成時要送給店主的訂單資料：
+客人姓名、電子郵件、商品、數量、金額、定金、匯款末五碼、賣貨便訂單編號 */
+function buildOrderMessage() {
+var t = cartTotals();
+var lines = [];
+if (customer.name.trim()) lines.push("LINE社群名：" + customer.name.trim());
+if (customer.email.trim()) lines.push("電子郵件：" + customer.email.trim());
+lines.push("商品：");
+cart.forEach(function (item) {
+lines.push("・" + item.title + (item.variant ? "（" + item.variant + "）" : "") +
+" x " + item.qty + "｜" + money(item.price * item.qty));
+var same = cart.filter(function (x) { return x.group === item.group && x.title === item.title;});
+var cap = Math.max.apply(null, same.map(function (x) { return x.maxQty;}).concat([0]));
+if (cap > 0 && same[0].key === item.key) lines.push("上限總額：" + cap + "（全部款式合計）");
+if (item.note) lines.push("備註：" + item.note);
+});
+lines.push("總金額：" + money(t.total));
+var depositDue = t.depositDue + (t.needsPickup && customer.pickupCheck === "never" ? t.pickupDepositDue : 0);
+if (depositDue > 0 && customer.remitMode === "paid") lines.push("定金應匯：" + money(depositDue));
+if (customer.remitMode === "discuss") lines.push("匯款：待討論（延後/金額調整）");
+else if (customer.lastFive.trim()) lines.push("匯款末五碼：" + customer.lastFive.trim());
+if (t.needsPickup && customer.pickupCheck === "myship" && customer.pickupOrderNo.trim())
+lines.push("賣貨便訂單編號：" + customer.pickupOrderNo.trim());
+else if (t.needsPickup && customer.pickupCheck === "never") lines.push("賣貨便：沒使用過賣貨便");
+return lines.join("\n");
+}
+
+/* 下單完成：顯示成功下單，訂單訊息自動複製好，
+客人開 LINE 私訊貼上送出，店主就收到完整訂單資料 */
+function showOrderSuccess() {
+var message = buildOrderMessage();
+var overlay = showSuccess("成功下單",
+'<p class="success-note" id="success-note">點「複製訂單訊息」，到 LINE 官方帳號 @367gitns 貼上送出，就完成下單。</p>' +
+'<div class="success-actions">' +
+'<button type="button" class="big-btn soft" id="success-copy">複製訂單訊息</button>' +
+'<a class="big-btn line-green" id="success-line" href="' + LINE_URL + '" target="_blank" rel="noreferrer" data-sound="message-pop">開 LINE 私訊貼上送出</a>' +
+'</div>');
+var noteEl = overlay.querySelector("#success-note");
+var copyBtn = overlay.querySelector("#success-copy");
+function markCopied() {
+noteEl.textContent = "訂單訊息已複製，到 LINE 官方帳號 @367gitns 貼上送出，就完成下單。";
+copyBtn.textContent = "已複製";
+setTimeout(function () { copyBtn.textContent = "複製訂單訊息";}, 1600);
+}
+function markCopyFailed() {
+noteEl.textContent = "訂單訊息還沒複製好，請再點「複製訂單訊息」，複製後到 LINE 官方帳號 @367gitns 貼上送出。";
+copyBtn.textContent = "複製訂單訊息";
+}
+copyOrderText(message, markCopied, markCopyFailed);
+copyBtn.addEventListener("click", function () { copyOrderText(message, markCopied, markCopyFailed);});
+overlay.querySelector("#success-line").addEventListener("click", function () {
+cart = [];
+refreshCartCount();
+});
 }
 
 /* THEBLACKLABEL 商品頁 */
@@ -3327,7 +3591,7 @@ openTerms();
 }
 document.getElementById("open-cart").addEventListener("click", openCart);
 
-/* 賣場說明 → 生成訂單訊息 */
+/* 賣場說明 → 成功下單（訂單訊息複製好，客人貼到 LINE 私訊送出） */
 function openTerms() {
 var overlay = openModal(
 '<div class="sheet">' +
@@ -3338,70 +3602,10 @@ var overlay = openModal(
 '</div>' +
 '</div>', "賣場說明");
 overlay.querySelector("#terms-back").addEventListener("click", openCart);
-overlay.querySelector("#terms-agree").addEventListener("click", openOrderMessage);
-}
-function buildOrderText() {
-var t = cartTotals();
-var lines = [""];
-if (customer.name.trim()) lines.push("LINE社群匿名：" + customer.name.trim());
-if (customer.email.trim()) lines.push("電子郵件：" + customer.email.trim());
-lines.push("商品：");
-cart.forEach(function (item) {
-lines.push("・" + item.title + (item.variant? "（" + item.variant + "）": "") +
-" x " + item.qty + "｜" + money(item.price * item.qty));
-});
-var caps = [];
-cart.forEach(function (item) {
-if (item.maxQty > 0 && caps.indexOf(item.title) === -1) {
-caps.push(item.title);
-lines.push(item.title + " 上限總額：" + item.maxQty);
-}
-});
-var notes = [];
-cart.forEach(function (item) { if (item.note && notes.indexOf(item.note) === -1) notes.push(item.note);});
-if (notes.length) lines.push("備註：" + notes.join("；"));
-lines.push("商品總價：" + money(t.total));
-if (t.depositDue > 0) lines.push("定金應匯：" + money(t.depositDue) + "（每件 NT$700）");
-if (t.needsPickup && customer.pickupCheck === "never" && t.pickupDepositDue > 0)
-lines.push("定金應匯：" + money(t.pickupDepositDue) + "（扭蛋 NT$50／個）");
-if (customer.remitMode === "discuss") lines.push("匯款：待討論（延後/金額調整）");
-if (customer.lastFive.trim()) lines.push("匯款末五碼：" + customer.lastFive.trim());
-if (t.needsPickup) {
-if (customer.pickupCheck === "myship") lines.push("賣貨便訂單編號：" + customer.pickupOrderNo.trim());
-else lines.push("沒使用過賣貨便");
-}
-return lines.join("\n");
-}
-function openOrderMessage() {
-var text = buildOrderText();
-var overlay = openModal(
-'<div class="sheet">' +
-'<div class="sheet-head"><h2>訂單訊息好了</h2>' +
-'<button type="button" class="close-btn" data-close aria-label="關閉">✕</button></div>' +
-'<div class="sheet-body">' +
-'<p class="done-note">複製下面這段，到 LINE 官方帳號 @367gitns 貼上送出，就完成下單。我們確認後會回覆成功購買通知與定金對帳結果，之後查訂單用 LINE 社群匿名就可以。</p>' +
-'<textarea class="order-text" id="order-text" aria-label="訂單訊息" readonly>' + esc(text) + '</textarea>' +
-'<p class="error" id="copy-msg" role="status" hidden style="color:var(--pine)"></p>' +
-'</div>' +
-'<div class="sheet-foot">' +
-'<button type="button" class="big-btn soft" id="copy-order">複製訂單訊息</button>' +
-'<a class="big-btn line-green" style="margin-top:8px" href="' + LINE_URL + '" target="_blank" rel="noreferrer">開 LINE 私訊貼上送出</a>' +
-'</div>' +
-'</div>', "訂單訊息");
-overlay.querySelector("#copy-order").addEventListener("click", function () {
-var area = overlay.querySelector("#order-text");
-var msg = overlay.querySelector("#copy-msg");
-function done() { msg.textContent = "已複製，去 LINE 貼上送出就可以。"; msg.hidden = false;}
-if (navigator.clipboard && navigator.clipboard.writeText) {
-navigator.clipboard.writeText(area.value).then(done, function () {
-area.select(); document.execCommand("copy"); done();
-});
-} else {
-area.select(); document.execCommand("copy"); done();
-}
+overlay.querySelector("#terms-agree").addEventListener("click", function () {
+showOrderSuccess();
 });
 }
-
 /* 店主入口：點粉色蝴蝶結輸入密碼，過了才進後台整頁。
 這是公開靜態頁，密碼只比對雜湊值、把後台藏起來，不是伺服器端驗證。 */
 var PUBLIC_URL = "https://kitsumoko.github.io/jumaozi-shop/";
@@ -3417,6 +3621,7 @@ document.getElementById("tab-track").setAttribute("aria-selected", "false");
 var ownerTab = document.getElementById("tab-owner");
 ownerTab.hidden = !ownerUnlocked;
 ownerTab.setAttribute("aria-selected", ownerUnlocked ? "true" : "false");
+if (typeof syncNavBubble === "function") syncNavBubble();
 document.body.classList.remove("track-mode");
 document.body.classList.remove("gate-mode");
 document.body.classList.add("owner-mode");
