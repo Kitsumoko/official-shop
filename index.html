@@ -239,7 +239,9 @@ box-shadow: 0 1px 4px rgba(124,45,71,0.3);
 選到的分頁圖示浮進一顆深玫瑰圓泡泡、凸出底欄上方。
 泡泡像液體一樣流過去：移動時朝方向拉長變形、微微浮起，
 到定位軟軟回彈成圓形；手指拖著走時帶一點黏滯感跟著滑，
-放開流到最近的分頁（Yang 2026-12-15：跳動太卡，要像液體） */
+放開流到最近的分頁（Yang 2026-12-15：跳動太卡，要像液體）。
+泡泡不加外框：底欄本身在泡泡落點往下凹成一個弧口，
+泡泡坐在凹口裡，凹口跟著泡泡一起流（Yang 2026-12-15 圖2） */
 .bottom-nav {
 position: fixed; z-index: 40; left: 16px; right: 16px;
 bottom: calc(8px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
@@ -252,12 +254,21 @@ display: flex; gap: 4px;
 touch-action: pan-y;
 user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
+/* 底欄底色改由 SVG 畫：上緣在泡泡位置往下凹，JS 逐幀重畫路徑，
+凹口跟著泡泡流。JS 還沒跑時先用上面的底色跟邊框，跑起來才換掉；
+整條的投影留在 .bottom-nav 上，凹口裡不會被投影填滿 */
+.bottom-nav.nav-notch { background: transparent; border-color: transparent;}
+.nav-bg {
+position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%;
+overflow: visible; pointer-events: none;
+}
+.nav-bg-path { fill: var(--cream); stroke: #CCD6EB; stroke-width: 1;}
 .nav-bubble {
-position: absolute; z-index: 0; left: 0; top: -16px;
+position: absolute; z-index: 0; left: 0; top: -22px;
 width: 52px; height: 52px;
 border-radius: 9999px; pointer-events: none; opacity: 0;
 background: var(--ink);
-box-shadow: 0 0 0 7px var(--cream), 0 12px 22px rgba(124,45,71,0.35);
+box-shadow: 0 12px 22px rgba(124,45,71,0.35);
 transform: translate3d(0, 0, 0);
 transform-origin: 50% 82%;
 /* 位移由 JS 彈簧逐幀算，CSS 不再加 transition 疊一層，
@@ -268,7 +279,7 @@ backface-visibility: hidden;
 }
 .bottom-nav.dragging .nav-bubble {
 transition: opacity 0.2s ease;
-box-shadow: 0 0 0 7px var(--cream), 0 16px 28px rgba(124,45,71,0.42);
+box-shadow: 0 16px 28px rgba(124,45,71,0.42);
 }
 /* 球跳過去的途中浮在圖示跟文字前面，落地才回到凹口裡 */
 .bottom-nav.nav-flying .nav-bubble { z-index: 2;}
@@ -290,7 +301,7 @@ transition: transform 0.55s cubic-bezier(0.22, 1.28, 0.36, 1), color 0.25s ease;
 color: var(--ink);
 }
 .bottom-nav button[aria-selected="true"] svg, .bottom-nav a[aria-selected="true"] svg {
-transform: translateY(-16px) scale(1.05);
+transform: translateY(-22px) scale(1.05);
 color: var(--peach);
 }
 /* 泡泡彈起來飛過去的途中（照影片）：新分頁圖示先留在底欄裡，
@@ -1363,6 +1374,7 @@ LINE 官方帳號 <a href="https://lin.ee/wtnLMEJ" target="_blank" rel="noreferr
 </div>
 
 <nav class="bottom-nav" aria-label="主要分頁">
+<svg class="nav-bg" aria-hidden="true"><path class="nav-bg-path" d=""/></svg>
 <span class="nav-bubble" aria-hidden="true"></span>
 <a href="#shop" id="tab-shop" aria-selected="true">
 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></svg>
@@ -1838,6 +1850,7 @@ if (which) showTab(which);
 放開流到最近的分頁並切換 */
 var bottomNav = document.querySelector(".bottom-nav");
 var navBubble = bottomNav.querySelector(".nav-bubble");
+var navBgPath = bottomNav.querySelector(".nav-bg-path");
 var navTabEls = [document.getElementById("tab-shop"), document.getElementById("tab-track"),
 document.getElementById("tab-terms"),
 document.getElementById("tab-owner")];
@@ -1855,12 +1868,51 @@ var navVelX = 0;
 var navVelY = 0;
 var navTargetX = null;
 var navDragTargetX = null;
+/* 凹口深度：有選到的分頁才凹，沒有（密碼頁）上緣是平的 */
+var navNotchDepth = 34;
 var navRaf = null;
 var navLastT = 0;
 function navReducedMotion() {
 return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
+/* 底欄上緣在泡泡中心往下凹成弧口（照 Yang 2026-12-15 圖2）：
+泡泡沒有外框，坐在凹口裡，兩邊留一圈空隙；
+凹口跟著泡泡中心逐幀重畫，泡泡流到哪、凹口就凹到哪。
+靠邊的分頁凹口肩膀收進圓角裡，不會凸出底欄外 */
+function renderNavNotch() {
+if (!navBgPath || navBubbleX === null) return;
+var w = bottomNav.offsetWidth;
+var h = bottomNav.offsetHeight;
+if (!w || !h) return;
+var r = 26;
+var cx = navBubbleX + 26;
+var d = navNotchDepth;
+var x0 = Math.max(r, Math.min(w - r, cx - 54));
+var x1 = Math.max(r, Math.min(w - r, cx + 54));
+var c0 = Math.max(10, Math.min(w - 10, cx - 34));
+var c1 = Math.max(10, Math.min(w - 10, cx - 32));
+var c2 = Math.max(10, Math.min(w - 10, cx + 32));
+var c3 = Math.max(10, Math.min(w - 10, cx + 34));
+var top = 0.5;
+var dip = top + d;
+function n(v) { return v.toFixed(1);}
+navBgPath.setAttribute("d",
+"M" + n(r) + " " + n(top) +
+"L" + n(x0) + " " + n(top) +
+"C" + n(c0) + " " + n(top) + " " + n(c1) + " " + n(dip) + " " + n(cx) + " " + n(dip) +
+"C" + n(c2) + " " + n(dip) + " " + n(c3) + " " + n(top) + " " + n(x1) + " " + n(top) +
+"L" + n(w - r) + " " + n(top) +
+"A" + n(r - 0.5) + " " + n(r - 0.5) + " 0 0 1 " + n(w - 0.5) + " " + n(r) +
+"L" + n(w - 0.5) + " " + n(h - r) +
+"A" + n(r - 0.5) + " " + n(r - 0.5) + " 0 0 1 " + n(w - r) + " " + n(h - 0.5) +
+"L" + n(r) + " " + n(h - 0.5) +
+"A" + n(r - 0.5) + " " + n(r - 0.5) + " 0 0 1 0.5 " + n(h - r) +
+"L0.5 " + n(r) +
+"A" + n(r - 0.5) + " " + n(r - 0.5) + " 0 0 1 " + n(r) + " " + n(top) + "Z");
+bottomNav.classList.add("nav-notch");
+}
 function renderNavBubble() {
+renderNavNotch();
 var speed = Math.abs(navVelX);
 var stretch = Math.min(0.34, speed * 0.00042);
 var squash = Math.min(0.2, speed * 0.00025);
@@ -1960,7 +2012,13 @@ var sel = null;
 visibleNavTabs().forEach(function (t) {
 if (t.getAttribute("aria-selected") === "true") sel = t;
 });
-if (!sel) { navBubble.style.opacity = "0"; return;}
+if (!sel) {
+navBubble.style.opacity = "0";
+navNotchDepth = 0;
+if (navBubbleX !== null) renderNavBubble();
+return;
+}
+navNotchDepth = 34;
 navBubble.style.opacity = "1";
 placeNavBubble(sel, instant);
 }
@@ -4336,6 +4394,10 @@ document.body.classList.remove("track-mode");
 document.body.classList.remove("terms-mode");
 document.body.classList.remove("gate-mode");
 document.body.classList.add("owner-mode");
+/* 後台底欄變寬：等寬度定下來再對一次泡泡跟凹口的位置 */
+if (typeof syncNavBubble === "function") {
+requestAnimationFrame(function () { syncNavBubble();});
+}
 ownerView.innerHTML = html;
 ownerView.setAttribute("aria-label", label);
 ownerView.hidden = false;
