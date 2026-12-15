@@ -3163,7 +3163,7 @@ pickupHtml = '<div class="pickup-box">' +
 (customer.pickupCheck === "myship"
 ? '<div class="field" style="margin-top:4px"><label for="cart-pickup-no">賣貨便訂單編號<span class="req" aria-hidden="true">＊</span></label>' +
 '<input class="input" id="cart-pickup-no" aria-label="賣貨便訂單編號" placeholder="填寫賣貨便訂單編號" autocomplete="off" value="' + esc(customer.pickupOrderNo) + '" /></div>'
-: '<p style="margin:0">沒使用過賣貨便需付定金，定金金額可討論，匯款末五碼填下面那格，或在下面選待討論（延後/金額調整）。</p>') +
+: '<p style="margin:0;color:#e65100">沒使用過賣貨便需付定金，定金金額可討論，匯款末五碼填下面那格，或在下面選待討論（延後/金額調整）。</p>') +
 '</div>';
 }
 var overlay = openModal(
