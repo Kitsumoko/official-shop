@@ -2157,7 +2157,7 @@ company: ["公司", "主體", "行號"],
 batch: ["集運批次", "該集運批次", "批次"],
 outbound: ["對外寄出時間"],
 orderNo: ["訂單編號與備註", "訂單編號與其他備註", "訂單編號", "批次/訂單編號"],
-pickup: ["711寄取時間", "寄取時間"],
+pickup: ["訂單編號與711寄取時間", "711寄取時間", "寄取時間"],
 name: ["line社群名", "line社群匿名", "社群名", "匿名", "買家", "姓名", "訂購人"],
 email: ["電子郵件", "email", "信箱", "e-mail"],
 qty: ["總數", "數量"],
@@ -2173,7 +2173,7 @@ pickupRate: ["取貨率"],
 lastFive: ["匯款末五碼", "末五碼"],
 ship: ["出貨情況", "出貨狀態", "出貨"],
 historyMark: ["成為購買歷史", "購買歷史"],
-month: ["歸屬月份", "寄件月份", "出貨月份", "月份"],
+month: ["歸屬月份", "業績月份", "寄件月份", "出貨月份", "月份"],
 cost: ["銷貨成本", "成本"],
 profit: ["稅前淨利", "淨利"],
 verify: ["對帳狀態", "待對帳"],
@@ -2291,7 +2291,10 @@ var outbound = (o.outbound || "").trim();
 if (outbound && !/^CM\d/i.test(outbound)) return outbound;
 if (!historyMode) return trackShipLabel(o);
 var segName = (o.segment || "").replace(/（各國）/g, "").trim();
-if (segName) return segName;
+/* 分隔條名不是對外寄出時間，不能長得像「2026年4月已出貨」
+這種寄出月份標題：對外寄出時間沒寫的月份不自己編，
+這種標籤一律退回已出貨歷史（Yang 2026-12-16 還是有欸） */
+if (segName && !/^\d{4}年\d{1,2}月已出貨$/.test(segName)) return segName;
 return "已出貨歷史";
 }
 /* 群組排序照對外寄出時間本身：2026/12/20、12/24出貨、12月底、
