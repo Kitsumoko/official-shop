@@ -53,10 +53,12 @@ button, select, input, textarea { font: inherit;}
 button { cursor: pointer; min-height: 2.5rem;}
 button:active { opacity: 0.85;}
 .bg-art {
-/* 高度用 lvh（工具列收起時的最大高度）固定住，滑動時工具列伸縮
-不會讓背景圖跟著縮放位移，背景完全不動 */
-position: fixed; top: 0; left: 0; right: 0;
-height: 100vh; height: 100lvh;
+/* 寬高由 JS 鎖成像素（--bg-w／--bg-h）：滑動時工具列伸縮只改
+視窗高度、不改寬度，這時不重算，背景圖不會跟著放大縮小；
+只有寬度真的變（轉向、改視窗大小）才重新鎖 */
+position: fixed; top: 0; left: 0;
+width: var(--bg-w, 100%);
+height: var(--bg-h, 100lvh);
 z-index: 0; pointer-events: none;
 transform: translate3d(0, 0, 0);
 transition: filter 0.55s ease, transform 0.55s ease;
@@ -481,10 +483,10 @@ backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
 100% { box-shadow: 0 0 0 3px rgba(217,111,159,0);}
 }
 .track-group.flash { animation: track-group-flash 1.1s ease-out;}
-/* 批次滑輪（Yang 定的）：半圓形滑軌就貼在最右邊邊，
+/* 批次滑輪（Yang 定的）：半圓形滑軌就貼在最左邊邊、靠左，
 平常縮小小一顆半圓貼邊，只露目前批次編號，粉色點沿半圓弧走，
 不出現直線滑軌；按住上下滑動時半圓弧放大貼著邊展開，
-後面整片背景變霧面，但不出現卡片，批次標題沿弧線排在弧的左邊，
+後面整片背景變霧面，但不出現卡片，批次標題沿弧線排在弧的右邊，
 由早到晚，目前批次在弧線中間放大；放開就縮回去邊小小的。
 滑到那一批，訂單跟著滑過去，其他批次不消失、照常往下排。
 自己滑訂單時，貼邊編號也跟著換到正在看的那一批 */
@@ -498,7 +500,7 @@ transition: opacity 0.3s ease, visibility 0.3s;
 }
 .track-dial-backdrop.is-active { opacity: 1; visibility: visible;}
 .track-dial {
-position: fixed; z-index: 36; top: 50%; right: 0;
+position: fixed; z-index: 36; top: 50%; left: 0;
 transform: translateY(-50%);
 width: 36px; height: 124px; overflow: visible;
 background: transparent; border: 0; box-shadow: none;
@@ -510,28 +512,28 @@ opacity 0.25s ease, transform 0.3s ease;
 /* 貼邊半圓的底是獨立一層，展開時先退掉，
 展開過程不會閃出一塊白卡 */
 .track-dial::before {
-content: ""; position: absolute; right: 0; top: 50%;
+content: ""; position: absolute; left: 0; top: 50%;
 width: 36px; height: 124px; transform: translateY(-50%);
-border: 1px solid var(--border); border-right: 0;
-border-radius: 124px 0 0 124px;
+border: 1px solid var(--border); border-left: 0;
+border-radius: 0 124px 124px 0;
 background: rgba(255,253,248,0.88);
 backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-box-shadow: -6px 6px 18px rgba(36,53,44,0.18);
+box-shadow: 6px 6px 18px rgba(36,53,44,0.18);
 pointer-events: none;
 transition: opacity 0.18s ease, transform 0.3s ease;
 }
 .track-dial.is-open::before {
-opacity: 0; transform: translateY(-50%) translateX(18px) scale(0.85);
+opacity: 0; transform: translateY(-50%) translateX(-18px) scale(0.85);
 }
 /* 展開時沒有卡片：底色、邊框、陰影全退掉，
-只剩貼在最邊邊的半圓弧跟弧左邊的批次標題，浮在霧面背景上 */
+只剩貼在最左邊邊的半圓弧跟弧右邊的批次標題，浮在霧面背景上 */
 .track-dial.is-open {
 width: min(330px, calc(100vw - 6px)); height: 308px;
 }
 /* 訂單區不在畫面裡時，貼邊半圓先退開，不擋上面的表單 */
 .track-dial.is-away {
 opacity: 0; pointer-events: none;
-transform: translateY(-50%) translateX(120%);
+transform: translateY(-50%) translateX(-120%);
 }
 .track-dial.dragging { cursor: grabbing;}
 /* 縮小貼邊時的樣子：半圓弧、沿弧走的粉色點、目前編號、上下箭頭 */
@@ -541,31 +543,31 @@ pointer-events: none; transition: opacity 0.18s ease;
 }
 .track-dial.is-open .dial-handle { opacity: 0;}
 .dial-handle-arc {
-position: absolute; right: 3px; top: 50%;
+position: absolute; left: 3px; top: 50%;
 transform: translateY(-50%); overflow: visible;
 }
 .dial-handle-num {
-position: absolute; right: 2px; top: 50%; width: 20px;
+position: absolute; left: 2px; top: 50%; width: 20px;
 transform: translateY(-50%); text-align: center;
 font-size: 15px; font-weight: 900; line-height: 1; color: var(--pine-deep);
 font-variant-numeric: tabular-nums;
 }
-.dial-handle-chev { position: absolute; right: 8px;}
+.dial-handle-chev { position: absolute; left: 8px;}
 .dial-handle-chev.is-up { top: 7px;}
 .dial-handle-chev.is-down { bottom: 7px;}
-/* 展開的半圓弧：弧頂貼著最右邊邊，上下兩端往內彎回來 */
+/* 展開的半圓弧：弧頂貼著最左邊邊，上下兩端往內彎回來 */
 .track-dial-arc {
-position: absolute; right: 0; top: 50%; width: 140px; height: 260px;
+position: absolute; left: 0; top: 50%; width: 140px; height: 260px;
 transform: translateY(-50%); pointer-events: none;
 opacity: 0; transition: opacity 0.2s ease;
 }
 .track-dial.is-open .track-dial-arc { opacity: 1;}
 .track-dial-item {
-position: absolute; right: 8px; top: 50%; margin-top: -26px; height: 52px;
-display: flex; flex-direction: row-reverse; align-items: center; gap: 10px;
+position: absolute; left: 8px; top: 50%; margin-top: -26px; height: 52px;
+display: flex; flex-direction: row; align-items: center; gap: 10px;
 max-width: calc(100% - 16px);
-border: 0; background: transparent; padding: 0; text-align: right;
-transform-origin: calc(100% + 18px) 50%; will-change: transform, opacity;
+border: 0; background: transparent; padding: 0; text-align: left;
+transform-origin: -18px 50%; will-change: transform, opacity;
 color: var(--dim);
 text-shadow: 0 1px 0 rgba(255,253,248,0.92), 0 0 14px rgba(255,253,248,0.9);
 }
@@ -586,7 +588,7 @@ display: block; font-size: 12px; font-weight: 700; color: var(--dim);
 opacity: 0!important; visibility: hidden!important; pointer-events: none!important;
 }
 .track-dial-hint {
-position: absolute; left: 2px; top: 4px; margin: 0;
+position: absolute; right: 2px; top: 4px; margin: 0;
 font-size: 12px; font-weight: 700; color: var(--dim); pointer-events: none;
 text-shadow: 0 1px 0 rgba(255,253,248,0.92), 0 0 14px rgba(255,253,248,0.9);
 opacity: 0; transition: opacity 0.2s ease;
@@ -782,6 +784,10 @@ color: #b23a6d; padding: 7px 18px; font-weight: 900; min-height: 40px;
 border: 1px solid var(--border); border-radius: 12px; background: #fff;
 padding: 6px 10px; font-weight: 700; min-height: 38px; color: var(--text);
 }
+.revenue-month-select {
+border: 1px solid var(--border); border-radius: 9999px; background: #fff;
+padding: 8px 16px; font-size: 15px; font-weight: 900; min-height: 40px; color: var(--text);
+}
 .tax-select {
 border: 1px solid var(--border); border-radius: 9999px; background: #fff;
 padding: 4px 10px; font-weight: 900; min-height: 34px; color: var(--text);
@@ -878,7 +884,8 @@ padding: 7px 14px; font-size: 14px; font-weight: 900; min-height: 38px;
 max-height: 65vh; overflow: auto; overscroll-behavior: contain;
 border: 1px solid var(--border); border-radius: 16px; background: #fff; margin-top: 8px;
 }
-.order-table { border-collapse: collapse; font-size: 13px; line-height: 1.5;}
+.order-table { border-collapse: collapse; font-size: 13px; line-height: 1.5;
+-webkit-touch-callout: none; user-select: none; -webkit-user-select: none;}
 .order-table th, .order-table td {
 border: 1px solid var(--border); padding: 6px 8px; vertical-align: top;
 }
@@ -1031,6 +1038,35 @@ LINE 官方帳號 <a href="https://lin.ee/wtnLMEJ" target="_blank" rel="noreferr
 </button>
 
 <script>
+/* 背景尺寸鎖定：進頁面時把背景寬高鎖成像素，滑動造成工具列
+伸縮（只有高度變）時不更新，背景圖不放大、不位移；
+寬度改變（轉向／視窗大小）才重新鎖。手機用螢幕高度鎖，
+工具列收起後背景也蓋得滿，不留一條底色 */
+(function lockBackgroundSize() {
+var lockedW = 0;
+function lock(force) {
+var w = document.documentElement.clientWidth || window.innerWidth;
+var h = window.innerHeight || document.documentElement.clientHeight;
+if (!w || !h) return;
+if (!force && Math.abs(w - lockedW) < 2) return;
+lockedW = w;
+var lockedH = h;
+try {
+if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches &&
+window.screen && Math.abs(window.screen.width - w) <= 24 &&
+window.screen.height > h && window.screen.height <= h * 1.35) {
+lockedH = window.screen.height;
+}
+} catch (err) { /* 讀不到就用目前高度鎖 */ }
+document.documentElement.style.setProperty("--bg-w", w + "px");
+document.documentElement.style.setProperty("--bg-h", lockedH + "px");
+}
+lock(true);
+window.addEventListener("resize", function () { lock(false); }, { passive: true });
+window.addEventListener("orientationchange", function () {
+setTimeout(function () { lock(true); }, 60);
+});
+})();
 (function () {
 var LINE_URL = "https://lin.ee/wtnLMEJ";
 var MYSHIP_URL = "https://myship.7-11.com.tw/general/detail/GM2604187822419";
@@ -1594,7 +1630,7 @@ return true;
 /* performance.csv（業績分頁）：主表一列一個月，總業績、稅前淨利、毛利率、
 轉單數、總訂購人數、總訂購商品數、銷貨成本都照業績表，不自己加訂單；
 下面「＋瑄的」拆分表給三個行號的金額與稅率。#REF! 這種讀不到的淨利
-留待確認，不照 0 算。 */
+留空，不照 0 算。 */
 function parsePerformanceCsv(text) {
 var rows = parseCsvText(text);
 var head = -1, col = {};
@@ -1876,7 +1912,7 @@ if (pickupText) return pickupText;
 var batchMonth = o.batch.match(/(\d{1,2})\s*月/) || o.batch.match(/20\d{2}\/(\d{1,2})/);
 if (batchMonth) return Number(batchMonth[1]) + "月出貨";
 if (o.month) return Number(o.month.slice(5, 7)) + "月出貨";
-return "出貨時間待確認";
+return "舊單";
 }
 function trackStatus(o) {
 if (OUT_OF_STOCK_RE.test(o.purchase)) return { text: "等待補貨", cls: "missed" };
@@ -1888,8 +1924,8 @@ function trackResultsHtml(hits) {
 var groups = [];
 hits.forEach(function (o) {
 var label = trackShipLabel(o);
-/* 出貨時間待確認的都是12月跟未來時間以外的舊單，不放進查訂單 */
-if (label === "出貨時間待確認") return;
+/* 舊單的都是12月跟未來時間以外的舊單，不放進查訂單 */
+if (label === "舊單") return;
 var group = null;
 groups.forEach(function (g) { if (g.name === label) group = g;});
 if (!group) {
@@ -1970,17 +2006,17 @@ return '<button type="button" class="track-dial-item" data-dial-index="' + gi + 
 var dialHtml = '<div class="track-dial-backdrop" id="track-dial-backdrop" aria-hidden="true"></div>' +
 '<div class="track-dial" id="track-dial" role="group" aria-label="選擇出貨批次，上下滑動轉盤">' +
 '<svg class="track-dial-arc" viewBox="0 0 140 260" aria-hidden="true">' +
-'<path d="M 72 8 A 64 122 0 0 1 72 252" fill="none" stroke="#a9c3b2" stroke-width="2" stroke-linecap="round"/>' +
-'<circle cx="116" cy="42" r="2.5" fill="#c9d8ce"/>' +
-'<circle cx="132" cy="85" r="2.5" fill="#c9d8ce"/>' +
-'<circle cx="132" cy="175" r="2.5" fill="#c9d8ce"/>' +
-'<circle cx="116" cy="218" r="2.5" fill="#c9d8ce"/>' +
-'<circle cx="136" cy="130" r="4.5" fill="#d96f9e" stroke="#fff" stroke-width="1.5"/></svg>' +
+'<path d="M 68 8 A 64 122 0 0 0 68 252" fill="none" stroke="#a9c3b2" stroke-width="2" stroke-linecap="round"/>' +
+'<circle cx="24" cy="42" r="2.5" fill="#c9d8ce"/>' +
+'<circle cx="8" cy="85" r="2.5" fill="#c9d8ce"/>' +
+'<circle cx="8" cy="175" r="2.5" fill="#c9d8ce"/>' +
+'<circle cx="24" cy="218" r="2.5" fill="#c9d8ce"/>' +
+'<circle cx="4" cy="130" r="4.5" fill="#d96f9e" stroke="#fff" stroke-width="1.5"/></svg>' +
 dialItems +
 '<span class="dial-handle" aria-hidden="true">' +
 '<svg class="dial-handle-arc" width="28" height="92" viewBox="0 0 28 92" fill="none">' +
-'<path d="M26 6 A18 40 0 0 0 26 86" stroke="#b9cec0" stroke-width="2" stroke-linecap="round"/>' +
-'<circle id="dial-handle-thumb" cx="26" cy="6" r="4" fill="#d96f9e" stroke="#fff" stroke-width="1.5"/></svg>' +
+'<path d="M2 6 A18 40 0 0 1 2 86" stroke="#b9cec0" stroke-width="2" stroke-linecap="round"/>' +
+'<circle id="dial-handle-thumb" cx="2" cy="6" r="4" fill="#d96f9e" stroke="#fff" stroke-width="1.5"/></svg>' +
 '<svg class="dial-handle-chev is-up" width="11" height="7" viewBox="0 0 14 9" fill="none" stroke="#5f7268" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 7.5 7 2l5.5 5.5"/></svg>' +
 '<span class="dial-handle-num" id="dial-handle-num">01</span>' +
 '<svg class="dial-handle-chev is-down" width="11" height="7" viewBox="0 0 14 9" fill="none" stroke="#5f7268" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5 7 7l5.5-5.5"/></svg>' +
@@ -2061,12 +2097,12 @@ pos = p;
 items.forEach(function (item, i) {
 var d = i - p;
 var angle = d * 0.24;
-var dx = (Math.cos(angle) - 1) * 190;
+var dx = (1 - Math.cos(angle)) * 190;
 var dy = Math.sin(angle) * 190;
 var ad = Math.abs(d);
 var scale = 1 - Math.min(ad, 2) * 0.17;
 item.style.transform = "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) +
-"px) rotate(" + (-angle * 57.3).toFixed(1) + "deg) scale(" + scale.toFixed(3) + ")";
+"px) rotate(" + (angle * 57.3).toFixed(1) + "deg) scale(" + scale.toFixed(3) + ")";
 item.style.opacity = String(Math.max(0, 1 - ad * 0.34));
 item.style.visibility = ad > 2.7 ? "hidden" : "visible";
 item.style.pointerEvents = ad > 2.7 ? "none" : "";
@@ -2080,7 +2116,7 @@ if (handleNum) handleNum.textContent = (current + 1 < 10 ? "0" : "") + (current 
 if (handleThumb) {
 var frac = count > 1 ? Math.max(0, Math.min(1, p / (count - 1))) : 0;
 var theta = (frac - 0.5) * Math.PI;
-handleThumb.setAttribute("cx", (26 - 18 * Math.cos(theta)).toFixed(1));
+handleThumb.setAttribute("cx", (2 + 18 * Math.cos(theta)).toFixed(1));
 handleThumb.setAttribute("cy", (46 + 40 * Math.sin(theta)).toFixed(1));
 }
 }
@@ -2255,9 +2291,9 @@ return;
 }
 var hits = uploadedOrders.filter(function (o) {
 /* 已出貨不寫：當月以前（灰色那批）、已出貨標記、同單下一列都移除；
-出貨時間待確認的都是12月跟未來時間以外的舊單，也不需要放 */
+舊單的都是12月跟未來時間以外的舊單，也不需要放 */
 if (!isNotPastMonthOrder(o) || isShippedOrder(o) || o.sameOrderShipped) return false;
-if (trackShipLabel(o) === "出貨時間待確認") return false;
+if (trackShipLabel(o) === "舊單") return false;
 var nameHit = name && normKey(o.name) === normKey(name);
 var emailHit = email && normKey(o.email) === normKey(email);
 return nameHit || emailHit;
@@ -3267,6 +3303,7 @@ showCount: 200,
 tax: {},
 perfFrom: "",
 perfTo: "",
+revenueMonth: "",
 showHistory: false,
 showAsset: false,
 sheetMsg: ""
@@ -3358,8 +3395,8 @@ sum += t * taxRate(e.name, t, monthKey) / 100;
 });
 return sum;
 }
-function crossMonthPickup(entityName) {
-var cur = currentMonthKey();
+function crossMonthPickup(entityName, monthKey) {
+var cur = monthKey || currentMonthKey();
 var prev = shiftMonthKey(cur, -1);
 var curMonthNum = Number(cur.split("-")[1]);
 var rows = uploadedOrders.filter(function (o) {
@@ -3429,13 +3466,13 @@ return '<td class="' + (cls || "") + '">' + v + '</td>';
 return '<tr' + (g.key === currentMonthKey() ? ' class="perf-current"' : "") + '>' +
 cell(monthLabel(g.key) + (g.key === currentMonthKey() ? " 本月" : "")) +
 cell(money(Math.round(g.total)), "money-cell") +
-(profitKnown ? cell(money(Math.round(g.profit))) : cell("待確認", "pending-cell")) +
-(postTax != null ? cell(money(Math.round(postTax))) : cell("待確認", "pending-cell")) +
-(margin ? cell(margin) : cell("待確認", "pending-cell")) +
+(profitKnown ? cell(money(Math.round(g.profit))) : cell("—", "pending-cell")) +
+(postTax != null ? cell(money(Math.round(postTax))) : cell("—", "pending-cell")) +
+(margin ? cell(margin) : cell("—", "pending-cell")) +
 cell(g.transfers != null ? g.transfers : g.orders.length) +
 cell(g.buyersCount != null ? g.buyersCount : Object.keys(g.buyers).length) +
 cell(g.qty) +
-(g.cost != null ? cell(money(Math.round(g.cost))) : cell("待確認", "pending-cell")) +
+(g.cost != null ? cell(money(Math.round(g.cost))) : cell("—", "pending-cell")) +
 '</tr>';
 }
 function perfTableHtml(groups) {
@@ -3457,7 +3494,7 @@ var postTaxSum = allProfit
 var costSum = groups.length && groups.every(function (g) { return g.cost != null; })
 ? groups.reduce(function (sum, g) { return sum + g.cost; }, 0) : null;
 var margin = (costSum != null && total > 0)
-? ((total - costSum) / total * 100).toFixed(2) + "%" : "待確認";
+? ((total - costSum) / total * 100).toFixed(2) + "%" : "—";
 return '<div class="perf-scroll"><table class="perf-table"><thead>' + head + '</thead><tbody>' +
 (groups.length ? groups.map(perfRowHtml).join("")
 : '<tr><td colspan="9" style="text-align:center;color:var(--dim)">這個區間沒有月份</td></tr>') +
@@ -3465,11 +3502,11 @@ return '<div class="perf-scroll"><table class="perf-table"><thead>' + head + '</
 ? '<tr class="perf-total"><td>區間合計</td><td class="money-cell">' + money(Math.round(total)) + '</td>' +
 (profitSum != null
 ? '<td>' + money(Math.round(profitSum)) + '</td><td>' + money(Math.round(postTaxSum)) + '</td>'
-: '<td class="pending-cell">待確認</td><td class="pending-cell">待確認</td>') +
-'<td' + (margin === "待確認" ? ' class="pending-cell"' : "") + '>' + margin + '</td>' +
+: '<td class="pending-cell">—</td><td class="pending-cell">—</td>') +
+'<td' + (margin === "—" ? ' class="pending-cell"' : "") + '>' + margin + '</td>' +
 '<td>' + transfers + '</td><td>' + buyersSum + '</td><td>' + qty + '</td>' +
 (costSum != null ? '<td>' + money(Math.round(costSum)) + '</td>'
-: '<td class="pending-cell">待確認</td>') + '</tr>'
+: '<td class="pending-cell">—</td>') + '</tr>'
 : "") +
 '</tbody></table></div>';
 }
@@ -3483,7 +3520,7 @@ var FILTER_FIELDS = [
 { key: "purchase", label: "購買情況", options: true },
 { key: "product", label: "商品🔗", options: true },
 { key: "lastFive", label: "匯款末五碼" },
-{ key: "company", label: "公司", options: true }
+{ key: "company", label: "公司", options: true, fixedOptions: ["橘毛子", "綵扁扁", "澤鋐"] }
 ];
 function openOrders() {
 return uploadedOrders.filter(isBackendOpenOrder);
@@ -3523,17 +3560,19 @@ var hits = filterHits();
 var shown = hits.slice(0, state.showCount);
 var selectedOrders = uploadedOrders.filter(function (o) { return state.selected[o._i]; });
 var selectedTotal = selectedOrders.reduce(function (sum, o) { return sum + orderFinal(o); }, 0);
+var allShownSelected = shown.length && shown.every(function (o) { return state.selected[o._i]; });
 wrap.innerHTML =
 '<div class="result-line"><span class="result-count">查到 ' + hits.length +
 ' 筆，顯示 ' + shown.length + ' 筆</span>' +
-'<button type="button" class="select-all" id="select-all">全選（' + shown.length + ' 筆）</button>' +
+'<button type="button" class="select-all" id="select-all">' +
+(allShownSelected ? "取消全選" : "全選") + '（' + shown.length + ' 筆）</button>' +
 '<button type="button" class="undo-btn" disabled aria-label="返回上一步修改">↩ 返回</button>' +
 '<button type="button" class="undo-btn" disabled aria-label="返前下一步修改">↪ 返前</button></div>' +
 (selectedOrders.length
 ? '<p class="selected-line">已選 ' + selectedOrders.length + ' 筆・總最終金額 ' +
 money(Math.round(selectedTotal)) + '</p>'
 : "") +
-'<p class="order-note">表格可以左右滑、上下滑；勾選訂單會出現總最終金額。</p>' +
+'<p class="order-note">表格可以左右滑、上下滑；長按任一筆全選，再長按取消全選；勾選訂單會出現總最終金額。</p>' +
 (shown.length
 ? '<div class="order-scroll"><table class="order-table"><thead><tr>' +
 '<th scope="col" class="check-cell"><span aria-hidden="true"></span></th>' +
@@ -3561,14 +3600,53 @@ else delete state.selected[idx];
 renderResults();
 });
 });
-var allBtn = wrap.querySelector("#select-all");
-if (allBtn) allBtn.addEventListener("click", function () {
+function toggleSelectAll() {
 var allSelected = shown.length && shown.every(function (o) { return state.selected[o._i]; });
 shown.forEach(function (o) {
 if (allSelected) delete state.selected[o._i];
 else state.selected[o._i] = true;
 });
 renderResults();
+}
+var allBtn = wrap.querySelector("#select-all");
+if (allBtn) allBtn.addEventListener("click", toggleSelectAll);
+/* 長按任一筆全選、再長按取消全選：按住不動 550ms 觸發，
+滑動表格（移動超過 10px）或放開就取消，不跟左右滑、上下滑打架；
+長按後放開的那一下點按要擋掉，不然勾選框會自己再切換一筆 */
+wrap.querySelectorAll(".order-table tbody tr").forEach(function (row) {
+var pressTimer = 0;
+var pressStart = null;
+var longPressed = false;
+function cancelPress() {
+clearTimeout(pressTimer);
+pressTimer = 0;
+pressStart = null;
+}
+row.addEventListener("pointerdown", function (e) {
+if (e.button != null && e.button > 0) return;
+longPressed = false;
+pressStart = { x: e.clientX, y: e.clientY, id: e.pointerId };
+clearTimeout(pressTimer);
+pressTimer = setTimeout(function () {
+pressTimer = 0;
+longPressed = true;
+if (navigator.vibrate) navigator.vibrate(15);
+toggleSelectAll();
+}, 550);
+});
+row.addEventListener("pointermove", function (e) {
+if (!pressStart || e.pointerId !== pressStart.id) return;
+if (Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > 10) cancelPress();
+});
+row.addEventListener("pointerup", cancelPress);
+row.addEventListener("pointercancel", cancelPress);
+row.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+row.addEventListener("click", function (e) {
+if (!longPressed) return;
+longPressed = false;
+e.preventDefault();
+e.stopPropagation();
+}, true);
 });
 var moreBtn = wrap.querySelector("#show-more");
 if (moreBtn) moreBtn.addEventListener("click", function () {
@@ -3581,8 +3659,8 @@ return state.filters.map(function (f, fi) {
 var def = FILTER_FIELDS.filter(function (d) { return d.key === f.field; })[0];
 var valueHtml = "";
 if (def && def.options) {
-var seen = {}, options = [];
-openOrders().forEach(function (o) {
+var seen = {}, options = def.fixedOptions ? def.fixedOptions.slice() : [];
+if (!def.fixedOptions) openOrders().forEach(function (o) {
 var v = o[f.field] || "";
 if (v && !seen[v]) { seen[v] = true; options.push(v); }
 });
@@ -3668,7 +3746,6 @@ return g.key >= state.perfFrom && g.key <= state.perfTo;
 var monthOptions = groups.map(function (g) { return g.key; });
 if (monthOptions.indexOf(cur) === -1) monthOptions.push(cur);
 monthOptions.sort();
-var pendingProfit = rangeGroups.filter(function (g) { return g.profit == null && g.total > 0; });
 var open = openOrders();
 var pendingReview = uploadedOrders.filter(function (o) {
 return /待審核|pending/i.test(o.review) && isBackendOpenOrder(o);
@@ -3702,7 +3779,7 @@ var stats = [
 { label: "待審核訂單", value: pendingReview.length, hint: "客人新下單", rows: pendingReview },
 { label: "待對帳", value: pendingVerify.length, hint: "末五碼／取貨率未確認", rows: pendingVerify },
 { label: "匯款待討論", value: discuss.length, hint: "延後/金額調整", rows: discuss },
-{ label: "待購買", value: unpurchased.length, hint: "Excel 紅底未購買", rows: unpurchased, red: true },
+{ label: "待購買", value: unpurchased.length, hint: "紅底未購買", rows: unpurchased, red: true },
 { label: "待出貨", value: pendingShip.length,
 hint: "等抵台 " + (pendingShip.length - soon.length) + "＋即將出貨 " + soon.length, rows: pendingShip },
 { label: "待報出貨", value: ready.length,
@@ -3713,13 +3790,14 @@ rows: [] },
 { label: "已收定金總額", value: money(Math.round(depositTotal)),
 hint: "尚未出貨 " + depositOrders.length + " 筆", rows: depositOrders }
 ];
-var curGroup = groups.filter(function (g) { return g.key === cur; })[0];
-var entityTotals = ENTITIES.map(function (e) { return entityMonthTotal(e.name, cur); });
+var revenueMonth = state.revenueMonth && monthOptions.indexOf(state.revenueMonth) !== -1
+? state.revenueMonth : cur;
+var revenueGroup = groups.filter(function (g) { return g.key === revenueMonth; })[0];
+var entityTotals = ENTITIES.map(function (e) { return entityMonthTotal(e.name, revenueMonth); });
 var entitySum = entityTotals.reduce(function (s, t) { return s + t.total; }, 0);
-var reconcile = curGroup && Math.round(entitySum) === Math.round(curGroup.total)
-? "兩行號營收加總：已對上"
-: "兩行號營收加總：" + money(Math.round(entitySum)) +
-(curGroup ? "・跟總業績差 " + money(Math.round(Math.abs(curGroup.total - entitySum))) : "");
+var reconcile = "兩行號營收加總：" + money(Math.round(entitySum)) +
+(revenueGroup && Math.round(entitySum) !== Math.round(revenueGroup.total)
+? "・跟總業績差 " + money(Math.round(Math.abs(revenueGroup.total - entitySum))) : "");
 var fileList = DATA_FILES.filter(function (f) { return loadedFiles[f]; }).join("＋");
 var missingFiles = DATA_FILES.filter(function (f) { return loadedFiles[f] === false; });
 var extraText = (extraCounts["closed.csv"] ? "・已結案 " + extraCounts["closed.csv"].rows + " 筆" : "") +
@@ -3759,11 +3837,6 @@ return '<option value="' + k + '"' + (state.perfFrom === k ? " selected" : "") +
 monthOptions.map(function (k) {
 return '<option value="' + k + '"' + (state.perfTo === k ? " selected" : "") + '>' + monthFullLabel(k) + '</option>';
 }).join("") + '</select></div>' +
-(pendingProfit.length
-? '<div class="warn-box">有數字不合理先擋下：' +
-pendingProfit.map(function (g) { return monthLabel(g.key) + " 稅前淨利"; }).join("、") +
-'，先顯示待確認、不照 0 算，等同步重新讀 Excel 確認。</div>'
-: "") +
 perfTableHtml(rangeGroups) +
 '<button type="button" class="asset-row" id="asset-btn" aria-expanded="' + state.showAsset + '">' +
 '<span class="asset-label">應收回的資產</span>' +
@@ -3784,12 +3857,15 @@ return '<li><button type="button" class="stat-row" data-stat="' + i + '" aria-la
 '<p class="admin-note">下單進來自動分批；移動批次、改總運+稅，二補立刻重算。</p>' +
 '<div class="admin-card">' +
 '<div class="admin-head"><h3 style="font-size:18px">本月營收與稅金</h3>' +
-'<span class="pill" style="font-size:15px;padding:8px 16px;background:#fff;border:1px solid var(--border)">' + monthFullLabel(cur) + '</span></div>' +
+'<select class="revenue-month-select" id="revenue-month" aria-label="選擇營收月份">' +
+monthOptions.map(function (k) {
+return '<option value="' + k + '"' + (revenueMonth === k ? " selected" : "") + '>' + monthFullLabel(k) + '</option>';
+}).join("") + '</select></div>' +
 '<p class="entity-sub">稅金預設商行 1%、工作室 2%、澤鋐 8%</p>' +
 ENTITIES.map(function (e, i) {
 var t = entityTotals[i];
-var rate = taxRate(e.name, t.total, cur);
-var cross = crossMonthPickup(e.name);
+var rate = taxRate(e.name, t.total, revenueMonth);
+var cross = crossMonthPickup(e.name, revenueMonth);
 var pct = e.cap ? Math.min(100, t.total / e.cap * 100) : 0;
 return '<div class="entity">' +
 '<div class="entity-top"><span class="entity-name">' + e.name + '</span>' +
@@ -3861,6 +3937,10 @@ renderData();
 });
 dataEl.querySelector("#perf-to").addEventListener("change", function (e) {
 state.perfTo = e.target.value;
+renderData();
+});
+dataEl.querySelector("#revenue-month").addEventListener("change", function (e) {
+state.revenueMonth = e.target.value;
 renderData();
 });
 dataEl.querySelector("#asset-btn").addEventListener("click", function () {
