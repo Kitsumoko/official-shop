@@ -5003,7 +5003,7 @@ perfTableHtml(rangeGroups) +
 '<span class="asset-chev" aria-hidden="true">' + (state.showAsset ? "⌃" : "⌄") + '</span></button>' +
 (state.showAsset
 ? '<p class="asset-note">應收回的資產＝尚未出貨（含即將出貨）＋已出未領（一天檢查一次）－定金<br />' +
-'尚未出貨 ' + open.length + ' 筆・已收定金 ' + money(Math.round(depositTotal)) + '</p>'
+'已收定金 ' + money(Math.round(depositTotal)) + '</p>'
 : "") +
 '<ul class="stat-rows">' +
 stats.map(function (st, i) {
