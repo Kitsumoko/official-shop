@@ -4928,7 +4928,10 @@ return ready.filter(function (b) { return batchCountry(b.name) === c; }).length;
 var shippedUnpicked = uploadedOrders.filter(function (o) {
 return isNotPastMonthOrder(o) && /已出未領/.test([o.ship, o.pickup, o.special].join(" "));
 });
-var depositOrders = open.filter(function (o) { return o.paid > 0; });
+/* 定金：只算 IRIS總表「成為購買歷史」空白列的「已匯款🇹🇼」總額，照表頭判斷（Yang 2026-12-16） */
+var depositOrders = uploadedOrders.filter(function (o) {
+return !String(o.historyMark || "").trim() && o.paid > 0;
+});
 var depositTotal = depositOrders.reduce(function (s, o) { return s + o.paid; }, 0);
 var assetTotal = open.reduce(function (s, o) { return s + orderFinal(o); }, 0) +
 shippedUnpicked.reduce(function (s, o) { return s + orderFinal(o); }, 0) - depositTotal;
