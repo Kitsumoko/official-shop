@@ -2220,11 +2220,21 @@ var parts = key.split("-");
 return parts[0] + "年" + Number(parts[1]) + "月";
 }
 /* 月份文字轉成歸屬月份：2027/02、2027-02、2027年2月、2月都認；
-只寫月份的，照現在前後半年判斷年份（12 月看到 1 月是明年 1 月） */
+年份寫在後面的也認（日本 4月賣貨便 2027 是 2027 年 4 月，
+不是 2026 年，Yang 2026-12-16）；只寫月份的，照現在前後半年
+判斷年份（12 月看到 1 月是明年 1 月）。買家匿名裡的數字
+（_4.06lo 這種）不是月份，這支只認寫著「月」或年份／月份的文字，
+而且只餵分隔條、集運批次、歸屬月份欄，不餵匿名欄 */
 function parseMonthText(text) {
 var t = String(text || "");
 var m = t.match(/(20\d{2})\s*[\/\-年]\s*(1[0-2]|0?[1-9])\s*月?/);
 if (m) return monthKeyOf(Number(m[1]), Number(m[2]));
+m = t.match(/(1[0-2]|0?[1-9])\s*月[^\d]{0,12}(20\d{2})/) ||
+t.match(/(20\d{2})[^\d]{0,12}(1[0-2]|0?[1-9])\s*月/);
+if (m) {
+var yFirst = /^20/.test(m[1]);
+return monthKeyOf(Number(yFirst ? m[1] : m[2]), Number(yFirst ? m[2] : m[1]));
+}
 var months = [];
 var re = /(1[0-2]|0?[1-9])\s*月/g;
 var hit;
@@ -2272,14 +2282,17 @@ IRIS總表、已結案、瑄總表三個表表頭寫對外寄出時間的那一�
 同一個對外寄出時間在三個表合併成同一組，不再照集運批次對齊，
 也不拿分隔條名或出貨月份蓋掉。對外寄出時間空的、或寫賣貨便編號
 （那不是寄出時間）的才退回：主結果退回幾月出貨／即將出貨，
-歷史退回分隔條名／月份 */
+歷史退回分隔條名；分隔條名也沒有就只寫已出貨歷史，
+不拿歸屬月份編一個寄出月份出來（Yang 2026-12-16：
+對外寄出時間沒有寫 2026/04，也沒有 2026/04 的商品，
+畫面上的「2026年4月已出貨」就是這樣編出來的） */
 function trackGroupLabel(o, historyMode) {
 var outbound = (o.outbound || "").trim();
 if (outbound && !/^CM\d/i.test(outbound)) return outbound;
 if (!historyMode) return trackShipLabel(o);
 var segName = (o.segment || "").replace(/（各國）/g, "").trim();
 if (segName) return segName;
-return o.month ? monthFullLabel(o.month) + "已出貨" : "已出貨歷史";
+return "已出貨歷史";
 }
 /* 群組排序照對外寄出時間本身：2026/12/20、12/24出貨、12月底、
 1月初這種都認，月底／月中／月初換成大概日期排先後。
@@ -2327,15 +2340,14 @@ if (map.product != null && (map.name != null || map.email != null) &&
 (!best || score > best.score)) best = { row: r, map: map, score: score };
 }
 if (!best) return null;
-/* 分隔條上面的舊列歸第一條分隔條的前一個月 */
-var firstSepMonth = "";
-for (var s = best.row + 1; s < rows.length; s++) {
-firstSepMonth = separatorMonth(rows[s] || [], best.map);
-if (firstSepMonth) break;
-}
+/* 第一條分隔條上面的列沒有月份，不要自己往前推一個月：
+已結案最上面那段（9/28寄出、順豐已10月寄出那些）上面沒有
+分隔條，以前推成第一條分隔條（2026/05）的前一個月，
+才跑出不存在的 2026/04（Yang 2026-12-16）。沒寫月份就留空，
+歷史標題退回已出貨歷史，不編月份 */
 var orders = [];
 var fill = { name: "", batch: "", outbound: "", company: "", special: "" };
-var segmentMonth = firstSepMonth ? shiftMonthKey(firstSepMonth, -1) : "";
+var segmentMonth = "";
 var segmentLabel = "";
 var segmentClosed = false;
 var segmentOut = false;
