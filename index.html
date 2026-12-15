@@ -2841,8 +2841,12 @@ return '' +
 function syncContactFields(root) {
 var nameInput = root.querySelector(".sync-name");
 var emailInput = root.querySelector(".sync-email");
+var lastFiveInput = root.querySelector("#cart-lastfive");
+var pickupInput = root.querySelector("#cart-pickup-no");
 if (nameInput) customer.name = nameInput.value;
 if (emailInput) customer.email = emailInput.value;
+if (lastFiveInput) customer.lastFive = lastFiveInput.value;
+if (pickupInput) customer.pickupOrderNo = pickupInput.value;
 }
 function contactBlocked(root, errEl) {
 syncContactFields(root);
@@ -3187,7 +3191,6 @@ return '<div class="field">' +
 '<button type="button" class="choice" data-remit="discuss" aria-pressed="' + (!paid) + '" aria-label="待討論（延後/金額調整）">待討論（延後/金額調整）</button>' +
 '</div>' +
 '<input class="input" id="cart-lastfive" aria-label="匯款末五碼" inputmode="numeric" autocomplete="off" ' +
-(paid? "": "disabled ") +
 'placeholder="' + (paid? "請填匯款末五碼": "待討論，不用填末五碼") + '" value="' + esc(customer.lastFive) + '" />' +
 '</div>';
 }
@@ -3362,7 +3365,7 @@ if (t.depositDue > 0) lines.push("定金應匯：" + money(t.depositDue) + "（�
 if (t.needsPickup && customer.pickupCheck === "never" && t.pickupDepositDue > 0)
 lines.push("定金應匯：" + money(t.pickupDepositDue) + "（扭蛋 NT$50／個）");
 if (customer.remitMode === "discuss") lines.push("匯款：待討論（延後/金額調整）");
-else if (customer.lastFive.trim()) lines.push("匯款末五碼：" + customer.lastFive.trim());
+if (customer.lastFive.trim()) lines.push("匯款末五碼：" + customer.lastFive.trim());
 if (t.needsPickup) {
 if (customer.pickupCheck === "myship") lines.push("賣貨便訂單編號：" + customer.pickupOrderNo.trim());
 else lines.push("沒使用過賣貨便");
