@@ -478,6 +478,8 @@ padding: 6px 12px; font-weight: 700; min-height: 40px;
 .bts-variant-list { margin-top: 6px; }
 .bts-variant-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 0; }
 .bts-variant-name { font-weight: 800; }
+/* BTS 日巡品項字體縮小5號：16px -> 11px（Yang 2026-12-16） */
+#bts-japan-items .item-name, #bts-japan-items .item-price, #bts-japan-items .bts-variant-name { font-size: 11px; }
 .stepper { display: inline-flex; align-items: center; gap: 2px;}
 .stepper button {
 width: 40px; height: 40px; border-radius: 9999px; border: 1px solid var(--border);
@@ -618,7 +620,7 @@ from { transform: scale(0.97, 1.02); border-radius: 54% 46% 48% 52% / 46% 54% 52
 to { transform: scale(1.03, 0.98); border-radius: 46% 54% 55% 45% / 54% 45% 48% 52%;}
 }
 .liquid-orb .sheet-body, .liquid-orb .sheet-foot {
-transition: opacity 0.4s ease, transform 0.55s ease, filter 0.55s ease;
+transition: opacity 0.12s ease, transform 0.18s ease, filter 0.18s ease;
 }
 .liquid-orb.is-melting .sheet-body, .liquid-orb.is-melting .sheet-foot {
 opacity: 0; transform: scale(0.93) translateY(16px); filter: blur(4px);
@@ -626,7 +628,7 @@ opacity: 0; transform: scale(0.93) translateY(16px); filter: blur(4px);
 .liquid-fill {
 position: absolute; inset: 0; z-index: 3; border-radius: inherit;
 background: radial-gradient(circle at 32% 24%, #c65b7d 0%, var(--ink) 54%, #7c2d47 100%);
-opacity: 0; transition: opacity 0.65s ease 0.22s;
+opacity: 0; transition: opacity 0.2s ease 0.04s;
 }
 .liquid-fill::after {
 content: ""; position: absolute; left: 16%; right: 16%; top: 7%; height: 26%;
@@ -643,9 +645,9 @@ filter: drop-shadow(0 2px 8px rgba(255,255,255,0.4));
 }
 .liquid-check path {
 stroke-dasharray: 90; stroke-dashoffset: 90;
-transition: stroke-dashoffset 0.5s cubic-bezier(0.6,0,0.3,1) 0.05s;
+transition: stroke-dashoffset 0.18s cubic-bezier(0.6,0,0.3,1) 0.02s;
 }
-.liquid-orb.is-checked { animation: liquid-pop 0.55s cubic-bezier(0.3,1.4,0.4,1);}
+.liquid-orb.is-checked { animation: liquid-pop 0.22s cubic-bezier(0.3,1.4,0.4,1);}
 .liquid-orb.is-checked .liquid-check { opacity: 1;}
 .liquid-orb.is-checked .liquid-check path { stroke-dashoffset: 0;}
 @keyframes liquid-pop {
@@ -665,9 +667,9 @@ filter: drop-shadow(0 0 6px rgba(255,255,255,0.95)) drop-shadow(0 2px 7px rgba(1
 .order-spark.dot { border-radius: 9999px; background: #fff;}
 .order-sparks.is-on .order-spark {
 animation-name: order-spark-pop, order-spark-twinkle;
-animation-duration: 0.9s, 1.5s;
+animation-duration: 0.28s, 0.9s;
 animation-timing-function: ease-out, ease-in-out;
-animation-delay: var(--d, 0s), calc(var(--d, 0s) + 0.85s);
+animation-delay: var(--d, 0s), calc(var(--d, 0s) + 0.26s);
 animation-iteration-count: 1, infinite;
 animation-direction: normal, alternate;
 animation-fill-mode: both, none;
@@ -684,23 +686,16 @@ to { opacity: 1;}
 .order-success-stage {
 position: fixed; left: 0; right: 0; z-index: 4; text-align: center;
 pointer-events: none; opacity: 0; transform: translateY(14px);
-transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.3,1.2,0.4,1);
+transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.3,1.2,0.4,1);
 }
 .order-success-stage.is-on { opacity: 1; transform: translateY(0);}
 .order-success-text {
-margin: 0; color: var(--ink); font-size: 30px; font-weight: 900; letter-spacing: 0.14em;
+margin: 0; color: var(--ink); font-size: 15px; font-weight: 900; letter-spacing: 0.14em;
 text-shadow: 0 2px 14px rgba(255,255,255,0.95), 0 1px 3px rgba(124,45,71,0.2);
 }
-.order-success-close {
-position: fixed; z-index: 5; right: 16px;
-top: calc(16px + env(safe-area-inset-top, 0px));
-background: rgba(255,255,255,0.92);
-opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
-}
-.order-success-close.is-on { opacity: 1; pointer-events: auto;}
 @media (prefers-reduced-motion: reduce) {
 .liquid-orb.is-waiting, .liquid-orb.is-checked, .order-sparks.is-on .order-spark { animation: none;}
-.order-success-stage, .order-success-close { transition: none;}
+.order-success-stage { transition: none;}
 }
 [hidden] { display: none!important;}
 /* 店主入口圖示 */
@@ -4575,7 +4570,7 @@ function startOrderMorph(overlay) {
 var sheet = overlay? overlay.querySelector(".sheet"): null;
 if (!sheet || reducedMotion() || !sheet.animate) return null;
 var rect = sheet.getBoundingClientRect();
-var orbSize = Math.min(152, Math.max(120, Math.min(window.innerWidth, window.innerHeight) * 0.36));
+var orbSize = Math.min(90, Math.max(71, Math.min(window.innerWidth, window.innerHeight) * 0.212));
 var cx0 = rect.left + rect.width / 2, cy0 = rect.top + rect.height / 2;
 var cx1 = window.innerWidth / 2, cy1 = window.innerHeight * 0.44;
 var fill = document.createElement("div");
@@ -4608,7 +4603,7 @@ spark.style.width = size + "px";
 spark.style.height = size + "px";
 spark.style.left = Math.min(window.innerWidth - 18, Math.max(18, cx1 + spot[0] * sparkScale)) + "px";
 spark.style.top = Math.min(window.innerHeight - 18, Math.max(18, cy1 + spot[1] * sparkScale)) + "px";
-spark.style.setProperty("--d", ((i % 7) * 0.09 + Math.floor(i / 7) * 0.05) + "s");
+spark.style.setProperty("--d", ((i % 7) * 0.02 + Math.floor(i / 7) * 0.01) + "s");
 if (i % 4 !== 3) {
 spark.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true">' +
 '<path d="M50 0 C54 34 66 46 100 50 C66 54 54 66 50 100 ' +
@@ -4622,13 +4617,6 @@ stage.className = "order-success-stage";
 stage.style.top = (cy1 + orbSize / 2 + 24) + "px";
 stage.innerHTML = '<h2 class="order-success-text">成功下單</h2>';
 overlay.appendChild(stage);
-var closeBtn = document.createElement("button");
-closeBtn.type = "button";
-closeBtn.className = "close-btn order-success-close";
-closeBtn.setAttribute("aria-label", "關閉");
-closeBtn.textContent = "✕";
-closeBtn.addEventListener("click", closeModal);
-overlay.appendChild(closeBtn);
 /* 同一張卡固定在原位開始縮：內容融掉、底色轉成酒紅液體，中心滑到畫面中央 */
 sheet.classList.add("liquid-orb");
 sheet.style.left = rect.left + "px";
@@ -4642,7 +4630,7 @@ overlay.classList.add("order-success-overlay");
 overlay.setAttribute("aria-busy", "true");
 var morph = {
 overlay: overlay, sheet: sheet, rect: rect, orbSize: orbSize, cx1: cx1, cy1: cy1,
-fill: fill, check: check, sparks: sparks, stage: stage, closeBtn: closeBtn,
+fill: fill, check: check, sparks: sparks, stage: stage,
 startedAt: Date.now(), settled: false, morphStarted: false, morphDone: false, anim: null
 };
 orderMorph = morph;
@@ -4667,7 +4655,7 @@ morphFrame(0.28, 0.38, "72px", 1.03, 0.94),
 morphFrame(0.58, 0.72, "46% 54% 58% 42% / 52% 44% 56% 48%", 0.96, 1.05),
 morphFrame(0.82, 1.04, "55% 45% 48% 52% / 45% 55% 45% 55%", 1.05, 0.95),
 morphFrame(1, 1, "50%", 1, 1)
-], { duration: 820, easing: "cubic-bezier(0.55, -0.05, 0.25, 1)", fill: "forwards" });
+], { duration: 300, easing: "cubic-bezier(0.55, -0.05, 0.25, 1)", fill: "forwards" });
 morph.anim.onfinish = function () {
 if (morph.settled) return;
 morph.morphDone = true;
@@ -4685,8 +4673,9 @@ sheet.classList.add("is-waiting");
 return morph;
 }
 function finishOrderMorph(morph) {
-/* 回覆再快也等卡縮完才打勾；回覆慢就一回來立刻打勾，不多等 */
-var wait = Math.max(0, 860 - (Date.now() - morph.startedAt));
+/* 回覆再快也等卡縮成球（300ms）再停0.2秒才打勾（Yang 2026-12-16）；
+   回覆慢時球已停超過0.2秒，一回來立刻打勾，不多等 */
+var wait = Math.max(0, 500 - (Date.now() - morph.startedAt));
 setTimeout(function () {
 orderSubmitting = false;
 if (!document.body.contains(morph.overlay)) return;
@@ -4706,16 +4695,29 @@ morph.sheet.style.transform = "scale(1, 1)";
 morph.sheet.classList.add("is-checked");
 morph.sparks.classList.add("is-on");
 morph.stage.classList.add("is-on");
-morph.closeBtn.classList.add("is-on");
 morph.overlay.setAttribute("aria-label", "成功下單");
 morph.overlay.setAttribute("aria-busy", "false");
 if (orderMorph === morph) orderMorph = null;
+/* 打勾停1秒自動關閉，沒有叉叉（Yang 2026-12-16）：
+   球停0.2秒後打勾出現，停滿1秒再淡出120ms關掉；
+   回覆慢時打勾一出現就照同樣節奏關。關之前還原卡片、不走展開回去的動畫 */
+setTimeout(function () {
+if (!document.body.contains(morph.overlay) || modalRoot.firstChild !== morph.overlay) return;
+restoreFlipCard();
+if (morph.overlay.animate) {
+morph.overlay.animate([{ opacity: 1 }, { opacity: 0 }],
+{ duration: 120, easing: "ease", fill: "forwards" });
+setTimeout(function () {
+if (modalRoot.firstChild === morph.overlay) closeModal();
+}, 120);
+} else closeModal();
+}, 1000);
 }, wait);
 }
 function restoreOrderMorph(morph, done) {
 morph.settled = true;
 var sheet = morph.sheet, overlay = morph.overlay;
-[morph.sparks, morph.stage, morph.closeBtn].forEach(function (el) {
+[morph.sparks, morph.stage].forEach(function (el) {
 if (el.parentNode) el.parentNode.removeChild(el);
 });
 function cleanup() {
@@ -5631,7 +5633,10 @@ refreshCartCount();
 if (morph) finishOrderMorph(morph);
 else {
 orderSubmitting = false;
-showSuccess("成功下單");
+var successOverlay = showSuccess("成功下單");
+setTimeout(function () {
+if (modalRoot.firstChild === successOverlay) closeModal();
+}, 1000);
 }
 }).catch(function () {
 function showOrderError() {
