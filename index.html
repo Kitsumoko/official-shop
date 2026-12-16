@@ -148,11 +148,19 @@ box-shadow: 0 4px 14px rgba(74,106,138,0.2);
 }
 .tag-rail {
 position: fixed; top: 50%; right: 24px; z-index: 60; width: 126px; height: min(62vh, 520px);
-transform: translate(calc(100% + 64px), -50%); transition: transform 0.35s cubic-bezier(0.3,1.2,0.4,1);
-padding: 22px 30px 22px 16px; box-sizing: border-box;
+transform: translate(calc(100% + 64px), -50%); visibility: hidden;
+transition: transform 0.35s cubic-bezier(0.3,1.2,0.4,1), visibility 0s linear 0.35s;
+padding: 22px 16px 22px 46px; box-sizing: border-box; border-radius: 28px;
 touch-action: none; overscroll-behavior: none;
 }
-.tag-rail.open { transform: translate(0, -50%);}
+/* 側欄本體跟著深藍點凹進去：模糊背景層用同一個凹陷形狀裁切，
+不是只有邊線凹；形狀由 drawRailShape 同步更新 clip-path */
+.tag-rail-bg {
+position: absolute; inset: 0; border-radius: 28px;
+backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+pointer-events: none;
+}
+.tag-rail.open { transform: translate(0, -50%); visibility: visible; transition-delay: 0s;}
 .tag-rail-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(-8px 12px 24px rgba(74,106,138,0.28)); pointer-events: none;}
 .tag-rail-labels { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; justify-content: space-around;}
 .tag-rail-label {
@@ -160,9 +168,9 @@ border: 0; background: transparent; text-align: left; padding: 6px 0;
 font-size: 14px; font-weight: 900; color: #555a7a; word-break: break-word;
 transform-origin: left center; transition: color 0.15s ease, opacity 0.15s ease; will-change: transform;
 }
-.tag-rail-label[aria-pressed="true"] { color: #4a6ad8;}
+.tag-rail-label[aria-pressed="true"] { color: #4a6a8a;}
 .tag-rail-dot {
-position: absolute; right: -20px; z-index: 2; width: 40px; height: 40px; border-radius: 50%;
+position: absolute; left: -20px; z-index: 2; width: 40px; height: 40px; border-radius: 50%;
 border: 0; background: #23255d; color: #fff; font-size: 17px; font-weight: 900;
 transform: translateY(-50%); transform-origin: center; will-change: transform, top; touch-action: none; box-shadow: 0 6px 16px rgba(35,37,93,0.4);
 }
@@ -1296,15 +1304,31 @@ animation: none;
 </div>
 </div>
 <div class="tag-rail" id="tag-rail" aria-hidden="true">
+<div class="tag-rail-bg" id="tag-rail-bg" aria-hidden="true"></div>
 <svg class="tag-rail-svg" id="tag-rail-svg" aria-hidden="true">
 <defs><linearGradient id="tag-rail-grad" x1="0" y1="0" x2="0" y2="1">
-<stop id="tag-rail-stop-a" offset="0" stop-color="#4a6ad8"></stop>
-<stop id="tag-rail-stop-b" offset="0.12" stop-color="#4a6ad8"></stop>
+<stop id="tag-rail-stop-a" offset="0" stop-color="#8fb0cb"></stop>
+<stop id="tag-rail-stop-b" offset="0" stop-color="#8fb0cb"></stop>
 <stop id="tag-rail-stop-orange" offset="0.12" stop-color="#ff8a3d"></stop>
-<stop id="tag-rail-stop-c" offset="0.12" stop-color="#4a6ad8"></stop>
-<stop offset="1" stop-color="#4a6ad8"></stop>
+<stop id="tag-rail-stop-c" offset="0.26" stop-color="#8fb0cb"></stop>
+<stop offset="1" stop-color="#8fb0cb"></stop>
+</linearGradient>
+<linearGradient id="tag-rail-fill-grad" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="rgba(233,236,245,0.2)"></stop>
+<stop id="tag-rail-fill-a" offset="0" stop-color="rgba(204,214,235,0.38)"></stop>
+<stop id="tag-rail-fill-b" offset="0" stop-color="rgba(163,195,217,0.5)"></stop>
+<stop id="tag-rail-fill-orange" offset="0.12" stop-color="rgba(255,138,61,0.34)"></stop>
+<stop id="tag-rail-fill-c" offset="0.36" stop-color="rgba(163,195,217,0.5)"></stop>
+<stop id="tag-rail-fill-d" offset="0.64" stop-color="rgba(204,214,235,0.38)"></stop>
+<stop offset="1" stop-color="rgba(233,236,245,0.2)"></stop>
+</linearGradient>
+<linearGradient id="tag-rail-fade" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="rgba(255,255,255,0)"></stop>
+<stop offset="1" stop-color="rgba(255,255,255,0.35)"></stop>
 </linearGradient></defs>
-<path id="tag-rail-shape" fill="#fff"></path>
+<path id="tag-rail-base" fill="rgba(255,255,255,0.2)"></path>
+<path id="tag-rail-shape" fill="url(#tag-rail-fill-grad)"></path>
+<path id="tag-rail-fade-shape" fill="url(#tag-rail-fade)"></path>
 <g id="tag-rail-ticks" stroke="#c9cede" stroke-width="1.5"></g>
 <path id="tag-rail-edge" fill="none" stroke="url(#tag-rail-grad)" stroke-width="3" stroke-linecap="round"></path>
 </svg>
@@ -1822,16 +1846,51 @@ var currentTag = "";
 tagsEl.querySelectorAll(".tag").forEach(function (btn) {
 tagOrder.push({ tag: btn.getAttribute("data-tag"), label: btn.textContent.trim() });
 });
-/* 全部固定最左不跟著動；輪播複本只接其他主題鈕 */
+/* 全部固定最左不跟著動；輪播複本只接其他主題鈕。
+輪播從複本組開始往右跑，複本組是看得到、點得到的那組，
+原組在左邊被裁掉，標成隱藏避免重複報讀；兩組點了都切主題 */
 Array.prototype.slice.call(tagsTrack.children).forEach(function (src) {
 var clone = src.cloneNode(true);
-clone.setAttribute("aria-hidden", "true");
-clone.tabIndex = -1;
+src.setAttribute("aria-hidden", "true");
+src.tabIndex = -1;
 tagsTrack.appendChild(clone);
 });
-function selectTag(tag, animateGrid) {
+/* 主題刻度震動（Yang 2026-12-16）：手指滑側欄跨到另一個主題、或點主題鈕
+換到不同主題時輕震一下，像刻度卡過一格；停在同一主題、點同一主題、
+自動輪播都不震。iPhone Safari 沒有 navigator.vibrate，用隱藏 switch
+開關切換 checked 產生系統觸感；支援的瀏覽器同時短震 10ms。
+隱藏開關不占版面、看不到、pointer-events none 不擋觸控 */
+var themeHapticLabel = document.createElement("label");
+themeHapticLabel.setAttribute("aria-hidden", "true");
+themeHapticLabel.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;";
+var themeHapticInput = document.createElement("input");
+themeHapticInput.type = "checkbox";
+themeHapticInput.setAttribute("switch", "");
+themeHapticInput.tabIndex = -1;
+themeHapticLabel.appendChild(themeHapticInput);
+document.body.appendChild(themeHapticLabel);
+function themeTick() {
+var prevFocus = document.activeElement;
+if (typeof navigator.vibrate === "function") {
+try { navigator.vibrate(10); } catch (err) {}
+}
+try { themeHapticLabel.click(); } catch (err) {}
+/* 隱藏開關被點到會搶焦點，還給原本的主題鈕，不影響鍵盤操作 */
+if (document.activeElement === themeHapticInput) {
+if (prevFocus && prevFocus.tagName === "BUTTON") {
+try { prevFocus.focus({ preventScroll: true }); } catch (err) { prevFocus.focus(); }
+} else {
+themeHapticInput.blur();
+}
+}
+}
+function selectTag(tag, animateGrid, keepRailPos, userTick) {
 var from = tagOrder.findIndex(function (t) { return t.tag === currentTag; });
 var to = tagOrder.findIndex(function (t) { return t.tag === tag; });
+/* 只有明確標記使用者操作（點主題鈕、點側欄標籤、鍵盤切換）且換到
+不同主題才震；側欄拖動的震動在 railPick 手指跨主題時處理，不重複震。
+自動輪播不呼叫 selectTag，程式自動切換沒標記 userTick，一律不震 */
+if (tag !== currentTag && userTick) themeTick();
 currentTag = tag;
 document.querySelectorAll(".tag").forEach(function (b) {
 var t = b.getAttribute("data-tag");
@@ -1843,11 +1902,15 @@ b.style.color = sel ? tagStyles[t].ink : tagStyles[t].offInk;
 tagRailLabels.querySelectorAll(".tag-rail-label").forEach(function (b) {
 b.setAttribute("aria-pressed", b.getAttribute("data-tag") === tag ? "true" : "false");
 });
+var grid = document.getElementById("product-grid");
+if (!keepRailPos) {
+railSyncCards = false;
+if (grid) { grid.style.transform = ""; grid.style.opacity = "";}
 positionRailDot();
+}
 document.querySelectorAll(".sticker-card").forEach(function (card) {
 card.hidden = tag !== "" && card.getAttribute("data-entry") !== tag;
 });
-var grid = document.getElementById("product-grid");
 if (grid && from !== to && animateGrid !== false) {
 grid.classList.remove("slide-up", "slide-down");
 void grid.offsetWidth;
@@ -1856,21 +1919,39 @@ grid.classList.add(to > from ? "slide-up" : "slide-down");
 }
 tagsEl.addEventListener("click", function (e) {
 var btn = e.target.closest ? e.target.closest(".tag") : null;
-if (btn) selectTag(btn.getAttribute("data-tag"));
+if (btn) selectTag(btn.getAttribute("data-tag"), undefined, undefined, true);
 });
-/* 自動輪播 */
-var carouselX = 0, carouselPaused = false, carouselLast = 0;
+/* 自動輪播：其他主題鈕一直從左到右跑（全部固定最左不動），
+從複本那一組的位置往右移，移到原組位置就無縫接回複本組 */
+var carouselX = null, carouselPaused = false, carouselLast = 0;
 function carouselStep(ts) {
-if (!carouselPaused && tagsTrack.children.length > 1) {
-var half = tagsTrack.scrollWidth / 2;
-carouselX -= Math.min(40, ts - (carouselLast || ts)) * 0.035;
-if (-carouselX >= half) carouselX += half;
+if (!carouselPaused && tagsTrack.children.length > 2) {
+var period = tagsTrack.children[2].offsetLeft - tagsTrack.children[0].offsetLeft;
+if (period > 0) {
+if (carouselX === null || carouselX < -period) carouselX = -period;
+carouselX += Math.min(40, ts - (carouselLast || ts)) * 0.035;
+if (carouselX >= 0) carouselX -= period;
 tagsTrack.style.transform = "translateX(" + carouselX + "px)";
+}
 }
 carouselLast = ts;
 requestAnimationFrame(carouselStep);
 }
 requestAnimationFrame(carouselStep);
+/* 鍵盤停在主題鈕上時輪播停住並回到看得到複本組的位置 */
+tagsEl.addEventListener("focusin", function () {
+carouselPaused = true;
+if (tagsTrack.children.length > 2) {
+var period = tagsTrack.children[2].offsetLeft - tagsTrack.children[0].offsetLeft;
+if (period > 0) {
+carouselX = -period;
+tagsTrack.style.transform = "translateX(" + carouselX + "px)";
+}
+}
+});
+tagsEl.addEventListener("focusout", function () {
+if (!tagRail.classList.contains("open")) carouselPaused = false;
+});
 /* 側欄標籤與藍點 */
 tagOrder.forEach(function (t) {
 var b = document.createElement("button");
@@ -1879,34 +1960,58 @@ b.className = "tag-rail-label";
 b.setAttribute("data-tag", t.tag);
 b.setAttribute("aria-pressed", t.tag === currentTag ? "true" : "false");
 b.textContent = t.label;
-b.addEventListener("click", function () { selectTag(t.tag); });
+b.addEventListener("click", function () { selectTag(t.tag, undefined, undefined, true); });
 tagRailLabels.appendChild(b);
 });
 var railPreviewIdx = 0;
+var railSyncCards = false;
 function drawRailShape(pct) {
 var w = tagRail.clientWidth || 126, h = tagRail.clientHeight || 400;
-var y = h * pct / 100, r = 27, x = w;
+var y = Math.max(44, Math.min(h - 44, h * pct / 100)), x = w;
+/* 凹陷方向照 Yang 2026-12-16 橘線：左邊緣往側欄裡面凹，
+上下肩膀 S 形收進來、深藍點坐在凹陷裡，凹陷最深處在點的
+右邊留一小段空隙，跟著點一起上下活動。藍橘漸層線貼合
+左邊邊，凹陷肩膀夾在側欄上下範圍內，線上下不超過側欄 */
+var depth = 31;
+var spanTop = Math.min(68, Math.max(16, y - 28));
+var spanBottom = Math.min(68, Math.max(16, h - y - 28));
+function lobePath(x0) {
+return " C " + (x0 + 2) + " " + (y + spanBottom * 45 / 68) + " " + (x0 + depth) + " " + (y + spanBottom * 19 / 68) +
+" " + (x0 + depth) + " " + y +
+" C " + (x0 + depth) + " " + (y - spanTop * 19 / 68) + " " + (x0 + 2) + " " + (y - spanTop * 45 / 68) +
+" " + x0 + " " + (y - spanTop);
+}
 var shape = document.getElementById("tag-rail-shape");
 var edge = document.getElementById("tag-rail-edge");
 var ticks = document.getElementById("tag-rail-ticks");
-var d = "M 28 0 L " + x + " 0 L " + x + " " + (y - r) +
-" A " + r + " " + r + " 0 0 0 " + x + " " + (y + r) +
-" L " + x + " " + h + " L 28 " + h + " Q 0 " + h + " 0 " + (h - 28) +
-" L 0 28 Q 0 0 28 0 Z";
+var d = "M 28 0 L " + (x - 28) + " 0 Q " + x + " 0 " + x + " 28" +
+" L " + x + " " + (h - 28) + " Q " + x + " " + h + " " + (x - 28) + " " + h +
+" L 28 " + h + " Q 0 " + h + " 0 " + (h - 28) +
+" L 0 " + (y + spanBottom) + lobePath(0) + " L 0 28 Q 0 0 28 0 Z";
 shape.setAttribute("d", d);
-edge.setAttribute("d", "M " + x + " 0 L " + x + " " + (y - r) +
-" A " + r + " " + r + " 0 0 0 " + x + " " + (y + r) + " L " + x + " " + h);
+document.getElementById("tag-rail-base").setAttribute("d", d);
+document.getElementById("tag-rail-fade-shape").setAttribute("d", d);
+document.getElementById("tag-rail-bg").style.clipPath = 'path("' + d + '")';
+edge.setAttribute("d", "M 28 " + (h - 1.5) + " Q 1.5 " + (h - 1.5) + " 1.5 " + (h - 28) +
+" L 1.5 " + (y + spanBottom) + lobePath(1.5) + " L 1.5 28 Q 1.5 1.5 28 1.5");
 var tickD = "";
 for (var ty = 14; ty < h - 8; ty += 13) {
-if (Math.abs(ty - y) < r + 4) continue;
-tickD += "M " + (x - 13) + " " + ty + " L " + (x - 5) + " " + ty + " ";
+if (ty > y - spanTop - 4 && ty < y + spanBottom + 4) continue;
+tickD += "M 5 " + ty + " L 13 " + ty + " ";
 }
 ticks.innerHTML = '<path d="' + tickD + '" fill="none"></path>';
-var frac = pct / 100;
-document.getElementById("tag-rail-stop-a").setAttribute("offset", Math.max(0, frac - 0.16));
-document.getElementById("tag-rail-stop-b").setAttribute("offset", Math.max(0, frac - 0.05));
+var frac = y / h;
+/* 漸層藍照官網色系（標籤字藍、卡片藍、底藍），橘色擴散一點：
+邊線橘暈放寬，整欄背景橘色也跟著凹陷大範圍流動 */
+document.getElementById("tag-rail-stop-a").setAttribute("offset", Math.max(0, frac - 0.28));
+document.getElementById("tag-rail-stop-b").setAttribute("offset", Math.max(0, frac - 0.14));
 document.getElementById("tag-rail-stop-orange").setAttribute("offset", frac);
-document.getElementById("tag-rail-stop-c").setAttribute("offset", Math.min(1, frac + 0.05));
+document.getElementById("tag-rail-stop-c").setAttribute("offset", Math.min(1, frac + 0.14));
+document.getElementById("tag-rail-fill-a").setAttribute("offset", Math.max(0, frac - 0.52));
+document.getElementById("tag-rail-fill-b").setAttribute("offset", Math.max(0, frac - 0.24));
+document.getElementById("tag-rail-fill-orange").setAttribute("offset", frac);
+document.getElementById("tag-rail-fill-c").setAttribute("offset", Math.min(1, frac + 0.24));
+document.getElementById("tag-rail-fill-d").setAttribute("offset", Math.min(1, frac + 0.52));
 }
 /* 圈圈像液體一樣連著過去（Yang 2026-12-16）：點選或手指拖到哪，
 圈圈不瞬移，用彈簧帶著速度流過去，移動越快拉得越長越扁，
@@ -1914,6 +2019,24 @@ document.getElementById("tag-rail-stop-c").setAttribute("offset", Math.min(1, fr
 接近定位輕輕過衝再回彈成圓形；拖到一半改點別處，
 就帶著當下速度連著流過去 */
 var railDotIdx = 0, railDotTarget = 0, railDotVel = 0;
+/* 商品卡跟標籤一起滑動（Yang 2026-12-16）：手指拖側欄時不等放開，
+圈圈滑到哪個標籤就只留那個主題的商品卡，滑到 LE SSERAFIM
+就只出現 LE SSERAFIM 商品卡；卡片位置也跟著圈圈連續上下滑，
+過半換下一張接著滑進來，首頁其他部分不動 */
+function syncCardsWithRail(idx) {
+if (!railSyncCards || !tagRail.classList.contains("open")) return;
+var grid = document.getElementById("product-grid");
+if (!grid || !tagOrder.length) return;
+var nearest = Math.max(0, Math.min(tagOrder.length - 1, Math.round(idx)));
+if (tagOrder[nearest].tag !== currentTag) {
+selectTag(tagOrder[nearest].tag, false, true);
+}
+var offset = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+? 0 : idx - nearest;
+grid.classList.remove("slide-up", "slide-down");
+grid.style.transform = "translateY(" + (-offset * 72).toFixed(1) + "px)";
+grid.style.opacity = (1 - Math.abs(offset) * 0.38).toFixed(3);
+}
 var railDotRaf = null, railDotLast = 0, railDotInit = false;
 function renderRailDot(idx) {
 var pct = tagOrder.length > 1 ? 12 + idx * (76 / (tagOrder.length - 1)) : 50;
@@ -1927,9 +2050,10 @@ var dist = Math.min(1, Math.abs(i - idx));
 b.setAttribute("aria-pressed", i === Math.round(idx) ? "true" : "false");
 b.style.transform = "scale(" + (1.38 - dist * 0.46).toFixed(3) + ")";
 b.style.opacity = (1 - dist * 0.35).toFixed(3);
-b.style.color = dist < 0.5 ? "#4a6ad8" : "#555a7a";
+b.style.color = dist < 0.5 ? "#4a6a8a" : "#555a7a";
 });
 drawRailShape(pct);
+syncCardsWithRail(idx);
 }
 function railDotStep(ts) {
 var dt = Math.min(0.032, Math.max(0.001, (ts - (railDotLast || ts)) / 1000));
@@ -1974,6 +2098,9 @@ carouselPaused = true;
 positionRailDot();
 }
 function closeRail() {
+railSyncCards = false;
+var grid = document.getElementById("product-grid");
+if (grid) { grid.style.transform = ""; grid.style.opacity = "";}
 tagRail.classList.remove("open");
 tagRail.setAttribute("aria-hidden", "true");
 document.documentElement.classList.remove("rail-open");
@@ -2004,16 +2131,26 @@ if (tagRail.classList.contains("open")) { e.preventDefault(); e.stopPropagation(
 }, true);
 /* 藍點上下拖，拖到哪個標籤就切到哪個主題，放開收起側欄 */
 var railDrag = null;
+var railHapticIdx = null;
 function railPick(clientY) {
 var r = tagRail.getBoundingClientRect();
 var ratio = Math.max(0, Math.min(1, (clientY - r.top) / r.height));
 var idx = tagOrder.length > 1 ? (ratio * 100 - 12) / 76 * (tagOrder.length - 1) : 0;
-/* 拖動時只有滑欄選項、橘色漸層、凹陷與深藍點動，首頁與商品不動；放開才切換 */
+/* 手指跨到另一個主題的那一刻輕震一次；停在同一主題不連續震，
+滑回上一個主題再震一次。以手指位置為準，每跨一個主題只震一次 */
+var fingerIdx = Math.max(0, Math.min(tagOrder.length - 1, Math.round(idx)));
+if (railHapticIdx !== null && fingerIdx !== railHapticIdx) themeTick();
+railHapticIdx = fingerIdx;
+/* 拖動時滑欄選項、漸層、凹陷、深藍點與商品卡一起滑，
+滑到哪個標籤就只出現那個主題的商品卡；首頁其他部分不動 */
 positionRailDot(idx);
 }
 tagRail.addEventListener("pointerdown", function (e) {
 e.preventDefault();
+railSyncCards = true;
 railDrag = e.pointerId;
+/* 震動基準從目前主題開始：手指落在同一主題不震，落在別的主題震一次 */
+railHapticIdx = Math.max(0, tagOrder.findIndex(function (t) { return t.tag === currentTag; }));
 tagRail.setPointerCapture(e.pointerId);
 railPick(e.clientY);
 });
@@ -2026,7 +2163,8 @@ el.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive
 function endRail(e) {
 if (railDrag !== e.pointerId) return;
 railDrag = null;
-if (tagOrder[railPreviewIdx]) selectTag(tagOrder[railPreviewIdx].tag, false);
+railHapticIdx = null;
+if (tagOrder[railPreviewIdx]) selectTag(tagOrder[railPreviewIdx].tag, false, true);
 /* 等圈圈像液體流到定位再收起側欄，不切斷活動 */
 setTimeout(closeRail, Math.abs(railDotTarget - railDotIdx) > 0.05 ? 560 : 250);
 }
@@ -2034,6 +2172,25 @@ tagRail.addEventListener("pointerup", endRail);
 tagRail.addEventListener("pointercancel", endRail);
 document.addEventListener("pointerdown", function (e) {
 if (tagRail.classList.contains("open") && !tagRail.contains(e.target) && !tagsEl.contains(e.target)) closeRail();
+});
+/* 鍵盤也能開側欄：主題鈕上按上下鍵滑出側欄，藍點上按上下鍵切主題，Esc 收起 */
+tagsEl.addEventListener("keydown", function (e) {
+if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+e.preventDefault();
+openRail();
+tagRailDot.focus();
+}
+});
+tagRailDot.addEventListener("keydown", function (e) {
+if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+e.preventDefault();
+var next = Math.max(0, Math.min(tagOrder.length - 1,
+railPreviewIdx + (e.key === "ArrowDown" ? 1 : -1)));
+if (tagOrder[next]) selectTag(tagOrder[next].tag, undefined, undefined, true);
+}
+});
+document.addEventListener("keydown", function (e) {
+if (e.key === "Escape" && tagRail.classList.contains("open")) closeRail();
 });
 
 /* 底部分頁 */
