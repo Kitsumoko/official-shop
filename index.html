@@ -136,12 +136,36 @@ background: var(--ink); color: var(--peach);
 font-size: 10px; font-weight: 900; letter-spacing: 0.18em;
 padding: 5px 11px; border-radius: 8px;
 }
-.tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px auto 4px; max-width: 680px;}
+.tags { margin: 26px auto 4px; max-width: 680px; overflow: hidden; touch-action: pan-y;}
+.tags-track { display: flex; gap: 8px; width: max-content; will-change: transform;}
 .tag {
-border: 0; border-radius: 10px; padding: 8px 16px;
+border: 0; border-radius: 10px; padding: 8px 16px; flex: none;
 font-size: 13px; font-weight: 900;
-box-shadow: 0 4px 14px rgba(124,45,71,0.16);
+box-shadow: 0 4px 14px rgba(74,106,138,0.2);
 }
+.tag-rail {
+position: fixed; top: 50%; right: 0; z-index: 60; width: 118px; height: min(62vh, 520px);
+transform: translate(110%, -50%); transition: transform 0.35s cubic-bezier(0.3,1.2,0.4,1);
+border-radius: 28px 0 0 28px; padding: 22px 34px 22px 14px; box-sizing: border-box;
+background: linear-gradient(180deg, rgba(200,213,230,0.96), rgba(163,195,217,0.92) 55%, rgba(74,106,138,0.9));
+box-shadow: -8px 12px 30px rgba(74,106,138,0.35); touch-action: none;
+}
+.tag-rail.open { transform: translate(0, -50%);}
+.tag-rail-labels { height: 100%; display: flex; flex-direction: column; justify-content: space-around;}
+.tag-rail-label {
+border: 0; background: transparent; text-align: left; padding: 6px 0;
+font-size: 13px; font-weight: 900; color: #4a6a8a; word-break: break-word;
+}
+.tag-rail-label[aria-pressed="true"] { color: #fff; font-size: 16px;}
+.tag-rail-dot {
+position: absolute; right: 8px; width: 38px; height: 38px; border-radius: 50%;
+border: 0; background: #4a6a8a; color: #fff; font-size: 17px; font-weight: 900;
+transform: translateY(-50%); touch-action: none; box-shadow: 0 6px 16px rgba(74,106,138,0.45);
+}
+@keyframes grid-slide-up { from { transform: translateY(46px); opacity: 0.25;} to { transform: none; opacity: 1;}}
+@keyframes grid-slide-down { from { transform: translateY(-46px); opacity: 0.25;} to { transform: none; opacity: 1;}}
+.grid.slide-up { animation: grid-slide-up 0.45s ease;}
+.grid.slide-down { animation: grid-slide-down 0.45s ease;}
 .grid {
 display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
 gap: 18px 14px; margin: 18px auto 0; max-width: 680px;
@@ -744,6 +768,7 @@ justify-content: space-between; gap: 2px 12px;
 .track-group-count { margin-left: 8px; font-size: 13px; font-weight: 700; color: var(--dim);}
 .track-group-total { margin: 0; font-size: 14px; line-height: 1.6;}
 .track-group-total b { font-size: 16px; color: var(--pine);}
+.track-group-total.shipped-total, .track-group-total.shipped-total b { color: #4a6a8a;}
 .track-group-total .unpaid { margin-left: 8px;}
 .track-group-total .unpaid b { color: #993955; font-size: 14px;}
 .track-table { display: flex; margin-top: 8px; min-width: 0; max-width: 100%;}
@@ -893,7 +918,7 @@ background: rgba(233,236,245,0.96); border: 1px solid var(--border);
 border-radius: 24px; padding: 16px 18px; margin-top: 14px;
 box-shadow: 0 8px 22px rgba(124,45,71,0.08);
 }
-.admin-card h3 { margin: 0; font-size: 16px; font-weight: 900; color: var(--text);}
+.admin-card h3 { margin: 0; font-size: 16px; font-weight: 900; color: #4a6a8a;}
 .sheet-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;}
 .sheet-btn {
 display: inline-flex; align-items: center; justify-content: center;
@@ -957,7 +982,7 @@ border: 0; background: transparent; padding: 10px 0 2px; color: var(--text); min
 .asset-row .asset-label { width: 7em; flex-shrink: 0; font-size: 15px; font-weight: 900;}
 .asset-row .asset-value { font-size: 17px; font-weight: 900; color: #993955;}
 .asset-row .asset-chev { margin-left: auto; color: var(--dim);}
-.asset-note { font-size: 12.5px; font-weight: 700; color: var(--dim); line-height: 1.7; margin: 2px 0 0;}
+.asset-note { font-size: 12.5px; font-weight: 700; color: #4a6a8a; line-height: 1.7; margin: 2px 0 0;}
 .stat-rows { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--border);}
 .stat-rows li { border-bottom: 1px solid var(--border);}
 .stat-rows li:last-child { border-bottom: 0;}
@@ -983,8 +1008,8 @@ font-size: 14px; min-height: 0;
 .entity-sub { font-size: 13.5px; font-weight: 700; color: var(--dim); line-height: 1.65; margin: 4px 0 0;}
 .meter { display: flex; align-items: center; gap: 8px; margin-top: 7px;}
 .meter-track { flex: 1; height: 10px; border-radius: 9999px; background: #CCD6EB; overflow: hidden;}
-.meter-fill { height: 100%; border-radius: 9999px; background: #AE76A6;}
-.meter-fill.over { background: #993955;}
+.meter-fill { height: 100%; border-radius: 9999px; background: #4a6a8a;}
+.meter-fill.over { background: #d92d20;}
 .meter-cap { font-weight: 900; color: var(--dim);}
 .admin-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px;}
 .admin-tab {
@@ -1257,10 +1282,16 @@ animation: none;
 <div class="shop-header-spacer" id="shop-header-spacer" aria-hidden="true"></div>
 
 <main id="shop-view">
-<div class="tags" role="group" aria-label="商品分類">
-<button type="button" class="tag" data-tag="" aria-pressed="true" style="background:#993955;color:#E9ECF5">全部</button>
-<button type="button" class="tag" data-tag="tbl" aria-pressed="false" style="background:#E9ECF5;color:#993955">THEBLACKLABEL</button>
-<button type="button" class="tag" data-tag="gacha" aria-pressed="false" style="background:#E9ECF5;color:#993955">LE SSERAFIM</button>
+<div class="tags" id="tags" role="group" aria-label="商品分類">
+<div class="tags-track" id="tags-track">
+<button type="button" class="tag" data-tag="" aria-pressed="true" style="background:#c8d5e6;color:#4a6a8a">全部</button>
+<button type="button" class="tag" data-tag="tbl" aria-pressed="false" style="background:#E9ECF5;color:#4a6a8a">THEBLACKLABEL</button>
+<button type="button" class="tag" data-tag="gacha" aria-pressed="false" style="background:#E9ECF5;color:#4a6a8a">LE SSERAFIM</button>
+</div>
+</div>
+<div class="tag-rail" id="tag-rail" aria-hidden="true">
+<div class="tag-rail-labels" id="tag-rail-labels"></div>
+<button type="button" class="tag-rail-dot" id="tag-rail-dot" aria-label="上下滑動切換主題">↕</button>
 </div>
 
 <div class="grid" id="product-grid">
@@ -1756,26 +1787,147 @@ el.textContent = info.text;
 if (info.closed) { el.classList.remove("deadline");}
 });
 
-/* 分類標籤 */
+/* 分類標籤（主題鈕藍、自動左到右輪播、碰到標籤排想移動滑出漸層側欄，
+側欄標籤字取代百分比、藍點上下滑切換，商品跟著上下滑，Yang 2026-12-16） */
 var tagStyles = {
-"": { bg: "#993955", ink: "#E9ECF5", offBg: "#E9ECF5", offInk: "#993955"},
-"tbl": { bg: "#993955", ink: "#E9ECF5", offBg: "#E9ECF5", offInk: "#993955"},
-"gacha": { bg: "#993955", ink: "#E9ECF5", offBg: "#E9ECF5", offInk: "#993955"}
+"": { bg: "#c8d5e6", ink: "#4a6a8a", offBg: "#E9ECF5", offInk: "#4a6a8a"},
+"tbl": { bg: "#c8d5e6", ink: "#4a6a8a", offBg: "#E9ECF5", offInk: "#4a6a8a"},
+"gacha": { bg: "#c8d5e6", ink: "#4a6a8a", offBg: "#E9ECF5", offInk: "#4a6a8a"}
 };
-document.querySelectorAll(".tag").forEach(function (btn) {
-btn.addEventListener("click", function () {
-var tag = btn.getAttribute("data-tag");
+var tagsEl = document.getElementById("tags");
+var tagsTrack = document.getElementById("tags-track");
+var tagRail = document.getElementById("tag-rail");
+var tagRailLabels = document.getElementById("tag-rail-labels");
+var tagRailDot = document.getElementById("tag-rail-dot");
+var tagOrder = [];
+var currentTag = "";
+tagsTrack.querySelectorAll(".tag").forEach(function (btn) {
+tagOrder.push({ tag: btn.getAttribute("data-tag"), label: btn.textContent.trim() });
+});
+/* 輪播用複本接在後面，往左滑完一組就跳回開頭，看起來一直從左到右輪 */
+tagOrder.forEach(function (t) {
+var src = tagsTrack.querySelector('[data-tag="' + t.tag + '"]');
+var clone = src.cloneNode(true);
+clone.setAttribute("aria-hidden", "true");
+clone.tabIndex = -1;
+tagsTrack.appendChild(clone);
+});
+function selectTag(tag) {
+var from = tagOrder.findIndex(function (t) { return t.tag === currentTag; });
+var to = tagOrder.findIndex(function (t) { return t.tag === tag; });
+currentTag = tag;
 document.querySelectorAll(".tag").forEach(function (b) {
 var t = b.getAttribute("data-tag");
 var sel = t === tag;
-b.setAttribute("aria-pressed", sel? "true": "false");
-b.style.background = sel? tagStyles[t].bg: tagStyles[t].offBg;
-b.style.color = sel? tagStyles[t].ink: tagStyles[t].offInk;
+b.setAttribute("aria-pressed", sel ? "true" : "false");
+b.style.background = sel ? tagStyles[t].bg : tagStyles[t].offBg;
+b.style.color = sel ? tagStyles[t].ink : tagStyles[t].offInk;
 });
+tagRailLabels.querySelectorAll(".tag-rail-label").forEach(function (b) {
+b.setAttribute("aria-pressed", b.getAttribute("data-tag") === tag ? "true" : "false");
+});
+positionRailDot();
 document.querySelectorAll(".sticker-card").forEach(function (card) {
-card.hidden = tag!== "" && card.getAttribute("data-entry")!== tag;
+card.hidden = tag !== "" && card.getAttribute("data-entry") !== tag;
 });
+var grid = document.getElementById("product-grid");
+if (grid && from !== to) {
+grid.classList.remove("slide-up", "slide-down");
+void grid.offsetWidth;
+grid.classList.add(to > from ? "slide-up" : "slide-down");
+}
+}
+tagsTrack.addEventListener("click", function (e) {
+var btn = e.target.closest ? e.target.closest(".tag") : null;
+if (btn) selectTag(btn.getAttribute("data-tag"));
 });
+/* 自動輪播 */
+var carouselX = 0, carouselPaused = false, carouselLast = 0;
+function carouselStep(ts) {
+if (!carouselPaused && tagsTrack.children.length > tagOrder.length) {
+var half = tagsTrack.scrollWidth / 2;
+carouselX -= Math.min(40, ts - (carouselLast || ts)) * 0.035;
+if (-carouselX >= half) carouselX += half;
+tagsTrack.style.transform = "translateX(" + carouselX + "px)";
+}
+carouselLast = ts;
+requestAnimationFrame(carouselStep);
+}
+requestAnimationFrame(carouselStep);
+/* 側欄標籤與藍點 */
+tagOrder.forEach(function (t) {
+var b = document.createElement("button");
+b.type = "button";
+b.className = "tag-rail-label";
+b.setAttribute("data-tag", t.tag);
+b.setAttribute("aria-pressed", t.tag === currentTag ? "true" : "false");
+b.textContent = t.label;
+b.addEventListener("click", function () { selectTag(t.tag); });
+tagRailLabels.appendChild(b);
+});
+function positionRailDot() {
+var idx = Math.max(0, tagOrder.findIndex(function (t) { return t.tag === currentTag; }));
+var pct = tagOrder.length > 1 ? 12 + idx * (76 / (tagOrder.length - 1)) : 50;
+tagRailDot.style.top = pct + "%";
+}
+positionRailDot();
+function openRail() {
+tagRail.classList.add("open");
+tagRail.setAttribute("aria-hidden", "false");
+carouselPaused = true;
+}
+function closeRail() {
+tagRail.classList.remove("open");
+tagRail.setAttribute("aria-hidden", "true");
+carouselPaused = false;
+}
+/* 手指碰到標籤排且移動就滑出側欄；單點照常選主題 */
+var tagTouch = null;
+tagsEl.addEventListener("pointerdown", function (e) {
+tagTouch = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false };
+carouselPaused = true;
+});
+tagsEl.addEventListener("pointermove", function (e) {
+if (!tagTouch || e.pointerId !== tagTouch.id) return;
+if (Math.hypot(e.clientX - tagTouch.x, e.clientY - tagTouch.y) > 12) {
+tagTouch.moved = true;
+openRail();
+}
+});
+function endTagTouch() {
+if (tagTouch && !tagTouch.moved) carouselPaused = false;
+tagTouch = null;
+}
+tagsEl.addEventListener("pointerup", endTagTouch);
+tagsEl.addEventListener("pointercancel", endTagTouch);
+tagsEl.addEventListener("click", function (e) {
+if (tagRail.classList.contains("open")) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+/* 藍點上下拖，拖到哪個標籤就切到哪個主題，放開收起側欄 */
+var railDrag = null;
+function railPick(clientY) {
+var r = tagRail.getBoundingClientRect();
+var ratio = Math.max(0, Math.min(1, (clientY - r.top) / r.height));
+var idx = Math.round(ratio * (tagOrder.length - 1));
+if (tagOrder[idx] && tagOrder[idx].tag !== currentTag) selectTag(tagOrder[idx].tag);
+}
+tagRail.addEventListener("pointerdown", function (e) {
+railDrag = e.pointerId;
+tagRail.setPointerCapture(e.pointerId);
+railPick(e.clientY);
+});
+tagRail.addEventListener("pointermove", function (e) {
+if (railDrag === e.pointerId) railPick(e.clientY);
+});
+function endRail(e) {
+if (railDrag !== e.pointerId) return;
+railDrag = null;
+setTimeout(closeRail, 250);
+}
+tagRail.addEventListener("pointerup", endRail);
+tagRail.addEventListener("pointercancel", endRail);
+document.addEventListener("pointerdown", function (e) {
+if (tagRail.classList.contains("open") && !tagRail.contains(e.target) && !tagsEl.contains(e.target)) closeRail();
 });
 
 /* 底部分頁 */
@@ -2848,7 +3000,7 @@ return '<section class="track-group" id="' +
 ? '<p class="track-group-total">即將出貨總額 <b>' + money(Math.round(g.total)) + "</b>" +
 '<span class="unpaid">未付 <b>' + money(Math.max(0, Math.round(g.unpaid))) + "</b></span></p>"
 : historyMode
-? '<p class="track-group-total">已出貨總額 <b>' + money(Math.round(g.total)) + "</b></p>"
+? '<p class="track-group-total shipped-total">已出貨總額 <b>' + money(Math.round(g.total)) + "</b></p>"
 : "") +
 "</div>" +
 '<div class="track-table">' +
@@ -4740,15 +4892,15 @@ wrap.innerHTML =
 ? '<p class="selected-line">已選 ' + selectedOrders.length + ' 筆・總最終金額 ' +
 money(Math.round(selectedTotal)) + '</p>'
 : "") +
-'<p class="order-note">表格可以左右滑、上下滑；長按任一筆全選，再長按取消全選；勾選訂單會出現總最終金額。</p>' +
+'<p class="order-note">表格可以左右滑、上下滑；長按一筆後往下滑多選；勾選訂單會出現總最終金額。</p>' +
 (shown.length
 ? '<div class="order-scroll"><table class="order-table"><thead><tr>' +
 '<th scope="col" class="check-cell"><span aria-hidden="true"></span></th>' +
 ORDER_COLUMNS.map(function (col) {
 return '<th scope="col"' + (col.num ? ' class="num"' : "") + '>' + esc(col.label) + '</th>';
 }).join("") + '</tr></thead><tbody>' +
-shown.map(function (o) {
-return '<tr' + (state.selected[o._i] ? ' class="selected"' : "") + '>' +
+shown.map(function (o, pos) {
+return '<tr data-row-pos="' + pos + '"' + (state.selected[o._i] ? ' class="selected"' : "") + '>' +
 '<td class="check-cell"><input type="checkbox" data-select-order="' + o._i +
 '" aria-label="勾選 ' + esc(o.name || "") + ' ' + esc(o.product) + '"' +
 (state.selected[o._i] ? " checked" : "") + ' /></td>' +
@@ -4778,42 +4930,86 @@ renderResults();
 }
 var allBtn = wrap.querySelector("#select-all");
 if (allBtn) allBtn.addEventListener("click", toggleSelectAll);
-/* 長按任一筆全選、再長按取消全選：按住不動 550ms 觸發，
-滑動表格（移動超過 10px）或放開就取消，不跟左右滑、上下滑打架；
-長按後放開的那一下點按要擋掉，不然勾選框會自己再切換一筆 */
-wrap.querySelectorAll(".order-table tbody tr").forEach(function (row) {
-var pressTimer = 0;
-var pressStart = null;
-var longPressed = false;
-function cancelPress() {
-clearTimeout(pressTimer);
-pressTimer = 0;
-pressStart = null;
+/* 長按一筆後往下滑多選（Yang 2026-12-16）：按住 350ms 進入多選，
+之後手指滑到哪一列就選到哪一列，靠近框框上下緣自動捲動繼續選；
+放開才重畫總金額，多選中擋掉捲動與放開那一下點按 */
+var dragSel = null;
+var dragSuppressClickUntil = 0;
+function applyDragRange(pos) {
+if (!dragSel) return;
+var lo = Math.min(dragSel.anchor, pos), hi = Math.max(dragSel.anchor, pos);
+state.selected = Object.assign({}, dragSel.base);
+for (var i = lo; i <= hi; i++) state.selected[shown[i]._i] = true;
+wrap.querySelectorAll(".order-table tbody tr").forEach(function (r) {
+var p = Number(r.getAttribute("data-row-pos"));
+var on = !!state.selected[shown[p]._i];
+r.classList.toggle("selected", on);
+var box = r.querySelector("[data-select-order]");
+if (box) box.checked = on;
+});
 }
+function dragPosAt(x, y) {
+var el = document.elementFromPoint(x, y);
+var tr = el && el.closest ? el.closest(".order-table tbody tr") : null;
+return tr ? Number(tr.getAttribute("data-row-pos")) : null;
+}
+wrap.querySelectorAll(".order-table tbody tr").forEach(function (row) {
+var pressTimer = 0, pressStart = null, scrollTimer = 0, lastY = 0;
+function stopTimers() { clearTimeout(pressTimer); clearInterval(scrollTimer); pressTimer = 0; scrollTimer = 0; }
 row.addEventListener("pointerdown", function (e) {
 if (e.button != null && e.button > 0) return;
-longPressed = false;
 pressStart = { x: e.clientX, y: e.clientY, id: e.pointerId };
+lastY = e.clientY;
 clearTimeout(pressTimer);
 pressTimer = setTimeout(function () {
 pressTimer = 0;
-longPressed = true;
+dragSel = { anchor: Number(row.getAttribute("data-row-pos")),
+base: Object.assign({}, state.selected), id: pressStart.id };
+try { row.setPointerCapture(pressStart.id); } catch (err) {}
 if (navigator.vibrate) navigator.vibrate(15);
-toggleSelectAll();
-}, 550);
+applyDragRange(dragSel.anchor);
+var scroller = wrap.querySelector(".order-scroll");
+scrollTimer = setInterval(function () {
+if (!dragSel || !scroller) return;
+var r = scroller.getBoundingClientRect();
+var dy = lastY < r.top + 48 ? -14 : lastY > r.bottom - 48 ? 14 : 0;
+if (!dy) return;
+scroller.scrollTop += dy;
+var p = dragPosAt(pressStart.x, Math.max(r.top + 60, Math.min(r.bottom - 12, lastY)));
+if (p != null) applyDragRange(p);
+}, 50);
+}, 350);
 });
 row.addEventListener("pointermove", function (e) {
 if (!pressStart || e.pointerId !== pressStart.id) return;
-if (Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > 10) cancelPress();
+lastY = e.clientY;
+if (dragSel && dragSel.id === e.pointerId) {
+e.preventDefault();
+var p = dragPosAt(e.clientX, e.clientY);
+if (p != null) applyDragRange(p);
+} else if (Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > 10) {
+clearTimeout(pressTimer); pressTimer = 0;
+}
 });
-row.addEventListener("pointerup", cancelPress);
-row.addEventListener("pointercancel", cancelPress);
+function endPress(e) {
+stopTimers();
+if (dragSel && dragSel.id === e.pointerId) {
+dragSel = null; pressStart = null;
+dragSuppressClickUntil = Date.now() + 400;
+renderResults();
+return;
+}
+pressStart = null;
+}
+row.addEventListener("pointerup", endPress);
+row.addEventListener("pointercancel", endPress);
+row.addEventListener("touchmove", function (e) {
+if (dragSel) e.preventDefault();
+}, { passive: false });
 row.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 row.addEventListener("click", function (e) {
-if (!longPressed) return;
-longPressed = false;
-e.preventDefault();
-e.stopPropagation();
+if (!dragSel && Date.now() > dragSuppressClickUntil) return;
+e.preventDefault(); e.stopPropagation();
 }, true);
 });
 var moreBtn = wrap.querySelector("#show-more");
@@ -4981,9 +5177,10 @@ var fileList = DATA_FILES.filter(function (f) { return loadedFiles[f] && f !== "
 var missingFiles = DATA_FILES.filter(function (f) { return loadedFiles[f] === false; });
 var extraText = (extraCounts["closed.csv"] ? "・已結案 " + extraCounts["closed.csv"].rows + " 筆" : "");
 var updatedText = uploadedMeta
-? "官網資料：" + (fileList || "orders.csv") + "・" + String(uploadedMeta.at.getMonth() + 1) + "/" +
-uploadedMeta.at.getDate() + " " + String(uploadedMeta.at.getHours()).padStart(2, "0") + ":" +
-String(uploadedMeta.at.getMinutes()).padStart(2, "0") + " 更新" + extraText
+? "更新時間：" + uploadedMeta.at.getFullYear() + "年" + (uploadedMeta.at.getMonth() + 1) + "月" +
+uploadedMeta.at.getDate() + "日 " + String(uploadedMeta.at.getHours()).padStart(2, "0") + ":" +
+String(uploadedMeta.at.getMinutes()).padStart(2, "0") + ":" +
+String(uploadedMeta.at.getSeconds()).padStart(2, "0")
 : "";
 var emptyNotice = !uploadedOrders.length
 ? '<div class="warn-box">' + (ordersLoadFailed && !ordersLoaded
@@ -5063,7 +5260,7 @@ return '<option value="' + r + '"' + (rate === r ? " selected" : "") + '>' + r +
 '<div class="entity-sub">上個月賣貨便單跨月領貨 ' + cross.orders + ' 單（' + cross.rows +
 ' 筆）・' + money(Math.round(cross.total)) + '（歸類' + Number(cross.prev.split("-")[1]) + '月營收）</div>') +
 '<div class="meter"><div class="meter-track"><div class="meter-fill' +
-(t.total > e.cap ? " over" : "") + '" style="width:' + pct + '%"></div></div>' +
+((e.match !== "澤鋐" && t.total > 180000) ? " over" : "") + '" style="width:' + pct + '%"></div></div>' +
 '<span class="meter-cap">' + (e.cap / 10000) + '萬</span></div>' +
 '</div>';
 }).join("") +
