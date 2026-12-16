@@ -486,10 +486,10 @@ padding: 6px 12px; font-weight: 700; min-height: 40px;
 #bts-japan-items .item-name, #bts-japan-items .item-price, #bts-japan-items .bts-variant-name { font-size: 14px; }
 #bts-japan-items .item-name, #bts-japan-items .bts-variant-name { color: #2e63b8; }
 .stepper { display: inline-flex; align-items: center; gap: 2px;}
-/* 加減圈圈小一點（Yang 2026-12-16）：40px -> 30px */
+/* 加減不要圈圈（Yang 2026-12-16）：只留 − ＋，無底色無邊框 */
 .stepper button {
-width: 30px; height: 30px; border-radius: 9999px; border: 1px solid var(--border);
-background: #CCD6EB; color: var(--ink); font-size: 16px; font-weight: 900;
+width: 30px; height: 30px; border-radius: 0; border: 0;
+background: transparent; color: var(--ink); font-size: 18px; font-weight: 900;
 display: flex; align-items: center; justify-content: center; padding: 0;
 }
 .stepper.qty { min-width: 24px; text-align: center; font-weight: 900; font-size: 15px;}
