@@ -147,7 +147,7 @@ font-size: 13px; font-weight: 900;
 box-shadow: 0 4px 14px rgba(74,106,138,0.2);
 }
 .tag-rail {
-position: fixed; top: 50%; right: 24px; z-index: 60; width: 126px; height: min(62vh, 520px);
+position: fixed; top: 50%; right: 0; z-index: 60; width: 126px; height: min(62vh, 520px);
 transform: translate(calc(100% + 64px), -50%); visibility: hidden;
 transition: transform 0.35s cubic-bezier(0.3,1.2,0.4,1), visibility 0s linear 0.35s;
 padding: 22px 16px 22px 46px; box-sizing: border-box; border-radius: 28px;
@@ -415,6 +415,7 @@ background: var(--ink); color: var(--cream); font-size: 17px; font-weight: 900;
 text-decoration: none; min-height: 52px;
 }
 .big-btn.soft { background: #CCD6EB; color: var(--ink);}
+.big-btn:disabled { opacity: 0.55;}
 /* 彈窗 */
 .overlay {
 position: fixed; inset: 0; z-index: 50; background: rgba(124,45,71,0.45);
@@ -484,6 +485,7 @@ padding: 6px 12px; font-size: 14px; font-weight: 700; min-height: 36px;
 }
 .chosen-bottom { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; padding-left: 54px;}
 .error { color: #993955; font-weight: 700; margin: 10px 0 0;}
+.error.order-error { color: #c81e1e; margin: 0 0 8px;}
 .foot-btns { display: flex; gap: 10px;}
 .foot-btns.big-btn { flex: 1;}
 .choice-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px;}
@@ -498,7 +500,7 @@ font-size: 14px; font-weight: 700; background: var(--surface2); color: var(--dim
 .pickup-title { font-size: 14px; font-weight: 700; color: var(--dim); white-space: nowrap;}
 .pickup-link { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; text-align: center; background: var(--peach-deep); color: var(--ink); border-radius: 9999px; padding: 9px 18px; font-size: 14px; font-weight: 900; line-height: 1.4; text-decoration: none; min-height: 40px; white-space: nowrap;}
 .input.sync-name { resize: none; line-height: 1.5;}
-.input.sync-name::placeholder { color: var(--dim); font-size: 14px;}
+.input.sync-name::placeholder { color: #c81e1e; opacity: 1; font-size: 14px;}
 .copy-name-row { display: flex; justify-content: flex-end; margin-top: 8px;}
 .copy-name-btn {
 border: 0; border-radius: 9999px; background: var(--peach-deep); color: var(--ink);
@@ -931,11 +933,22 @@ border-radius: 24px; padding: 16px 18px; margin-top: 14px;
 box-shadow: 0 8px 22px rgba(124,45,71,0.08);
 }
 .admin-card h3 { margin: 0; font-size: 16px; font-weight: 900; color: #4a6a8a;}
-.sheet-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;}
+/* 最新google sheet、更新官網資料、歷史總業績三顆同一行
+（Yang 2026-12-16）：手機不換行，字級照寬度縮，文字不擠壓截斷 */
+.sheet-btns { display: flex; flex-wrap: nowrap; gap: 6px; margin-top: 10px;}
 .sheet-btn {
 display: inline-flex; align-items: center; justify-content: center;
-width: 176px; max-width: 100%; height: 40px; border-radius: 9999px;
-padding: 0 16px; font-size: 14px; font-weight: 900; text-decoration: none;
+flex: 0 1 auto; min-width: 0; height: 40px; border-radius: 9999px;
+padding: 0 6px; font-size: clamp(10.5px, 3.3vw, 14px); font-weight: 900;
+text-decoration: none; white-space: nowrap;
+}
+.sheet-btns .history-btn {
+flex: 0 1 auto; min-width: 0; height: 40px; padding: 0 6px;
+font-size: clamp(10.5px, 3.3vw, 14px); white-space: nowrap;
+}
+@media (min-width: 640px) {
+.sheet-btn { width: 176px; padding: 0 16px; font-size: 14px;}
+.sheet-btns .history-btn { padding: 0 16px; font-size: 14px;}
 }
 .sheet-btn.pink { border: 0; background: #AE76A6; color: #fff;}
 .sheet-btn.outline { border: 2px solid #AE76A6; background: #fff; color: #993955;}
@@ -1041,6 +1054,16 @@ padding: 9px 14px; font-weight: 700; min-height: 46px; color: var(--text); min-w
 .add-filter {
 border: 1px solid var(--border); border-radius: 9999px; background: #fff; color: var(--pine);
 padding: 8px 16px; font-weight: 900; min-height: 42px; margin-top: 10px;
+}
+/* 全部訂單與再加一個篩選同一排（Yang 2026-12-16）：下拉縮到剩下的
+寬度、按鈕不縮不換行，手機寬度文字不擠壓、不溢出 */
+.filter-controls { display: flex; align-items: flex-start; gap: 8px;}
+.filter-controls #owner-filters { flex: 1 1 auto; min-width: 0;}
+.filter-controls .filter-row:only-child select[data-filter-field]:only-child {
+flex: 1 1 auto; width: auto; min-width: 0;
+}
+.filter-controls .add-filter {
+flex: 0 0 auto; white-space: nowrap; margin-top: 6px; min-height: 46px; padding: 8px 12px;
 }
 .result-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px;}
 .result-line .result-count { font-size: 16px; font-weight: 900;}
@@ -1399,7 +1422,7 @@ animation: none;
 <div class="ref-sheet">
 <div class="ref-tabs" role="group" aria-label="交易說明段落"><button type="button" data-terms-target="terms-buy" aria-pressed="true">購買說明</button><button type="button" data-terms-target="terms-second" aria-pressed="false">二補類別</button><button type="button" data-terms-target="terms-rates" aria-pressed="false">集運運費</button></div>
 <div class="ref-section" id="terms-buy">
-<div class="ref-row"><span class="ref-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><p>所有商品皆為正規店鋪購入之正品</p></div>
+<div class="ref-row"><span class="ref-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><p>所有商品皆為正規通路購入之正品</p></div>
 <div class="ref-row"><span class="ref-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 8h8M8 12h8"/></svg></span><p>購買皆可開收據（免用統一發票），請安心購買！</p></div>
 <div class="ref-row"><span class="ref-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span><p>商品售出不接受退換貨，默認廠損。</p></div>
 <div class="ref-row"><span class="ref-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2H2v10l9.3 9.3a1 1 0 0 0 1.4 0l8.6-8.6a1 1 0 0 0 0-1.4Z"/><circle cx="7" cy="7" r="1.6"/></svg></span><p>價格依匯率及購買成本調整，以最新標示/報價為準。已喊單者價格則不會再調整。</p></div>
@@ -2226,6 +2249,7 @@ viewEl.classList.remove("view-enter-right", "view-enter-left");
 void viewEl.offsetWidth;
 viewEl.classList.add(enterClass);
 }
+if (which === "track" && prevTab !== "track") loadOrdersCsv(true);
 if (which === "track") startDrops();
 else stopDrops();
 }
@@ -2531,8 +2555,9 @@ window.addEventListener("load", function () { syncNavBubble(true);});
 資料還是同一份，不用透過任何人轉傳。 */
 var TRACK_URL = "https://yannnnng2.appsmith.com/app/my-first-application/page-6aba315671c4033791caed67?environment=production";
 
-/* 公開頁資料：五份一起上傳、一起讀（沛沛醬每 5 分鐘上傳更新），
-缺一不可：orders.csv（IRIS總表）查訂單與後台訂單、performance.csv（業績）
+/* 公開頁資料：先即時讀 Apps Script 的 action=data（試算表不公開，由它讀），
+回傳五份 CSV 文字餵同一套 parser；還沒部署、讀不到或格式不對就退回原本
+GitHub 五份 CSV，不白屏、不顯示錯誤給客人。缺一不可：orders.csv（IRIS總表）查訂單與後台訂單、performance.csv（業績）
 總業績與淨利、freight.csv（集運收益）待報出貨、closed.csv（已結案）與
 xuan.csv（瑄總表）歷史與瑄的金額（已含在業績的行號拆分裡，不重複加）。
 表頭認欄位、黑色分隔條分月份。還沒讀到資料時查訂單照原本開貨況查詢頁，
@@ -3038,6 +3063,7 @@ else xuanOrders = parsed || [];
 return true;
 }
 var DATA_FILES = ["orders.csv", "performance.csv", "freight.csv", "closed.csv", "xuan.csv"];
+var LIVE_DATA_URL = "https://script.google.com/macros/s/AKfycby5Y6ynpy0syTPuOg1S5iP3Cl9FAxh5Mt6YOnnUWZNApIp4OqhUZ3TMIwvVttx3zn3qZA/exec?action=data";
 function fetchDataFile(fileName) {
 var candidates = /\.github\.io$/.test(location.hostname)
 ? [fileName, "assets/" + fileName] : ["assets/" + fileName, fileName];
@@ -3059,27 +3085,85 @@ return attempt(idx + 1);
 }
 return attempt(0);
 }
-function loadOrdersCsv(force) {
-if (ordersLoadPromise) return ordersLoadPromise;
-if (!force && ordersLoaded && uploadedMeta &&
-Date.now() - uploadedMeta.at.getTime() < 60000) return Promise.resolve(true);
-ordersLoadPromise = Promise.all(DATA_FILES.map(function (fileName) {
-return fetchDataFile(fileName).then(function (text) {
-if (text == null) { loadedFiles[fileName] = false; return false; }
+function applyDataFile(fileName, text, at) {
 var ok = false;
-if (fileName === "orders.csv") ok = applyOrdersCsv(text, fileName, new Date());
+if (fileName === "orders.csv") ok = applyOrdersCsv(text, fileName, at);
 else if (fileName === "performance.csv") ok = parsePerformanceCsv(text);
 else if (fileName === "freight.csv") ok = parseFreightCsv(text);
 else ok = parseExtraCsv(fileName, text);
 loadedFiles[fileName] = ok;
 return ok;
+}
+function loadCsvFiles() {
+return Promise.all(DATA_FILES.map(function (fileName) {
+return fetchDataFile(fileName).then(function (text) {
+if (text == null) { loadedFiles[fileName] = false; return false; }
+return applyDataFile(fileName, text, new Date());
 });
-})).then(function (results) {
+}));
+}
+function parseDataTime(value) {
+if (value == null || value === "") return null;
+var d;
+if (typeof value === "number") d = new Date(value < 100000000000 ? value * 1000 : value);
+else {
+d = new Date(String(value).trim());
+if (isNaN(d.getTime())) d = new Date(String(value).trim().replace(" ", "T"));
+}
+return isNaN(d.getTime()) ? null : d;
+}
+/* 即時讀試算表：加時間戳破快取、no-store。Apps Script 還沒更新部署前
+action=data 會回 ok:true 但沒有 files；fetch 失敗、ok 不是 true、五份
+CSV 缺任何一份，都回 null 改走原本 GitHub 五份 CSV，不顯示錯誤給客人 */
+function fetchLiveData() {
+var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
+var opts = { cache: "no-store" };
+if (ctrl) opts.signal = ctrl.signal;
+var cacheBust = Date.now() + "-" + Math.random().toString(36).slice(2);
+return fetch(LIVE_DATA_URL + "&t=" + cacheBust, opts).then(function (res) {
+if (timer) clearTimeout(timer);
+if (!res.ok) return null;
+return res.json();
+}).then(function (data) {
+if (!data || data.ok !== true || !data.files) return null;
+for (var i = 0; i < DATA_FILES.length; i++) {
+var text = data.files[DATA_FILES[i]];
+if (typeof text !== "string" || !text) return null;
+}
+return data;
+}).catch(function () {
+if (timer) clearTimeout(timer);
+return null;
+});
+}
+function loadOrdersCsv(force) {
+if (ordersLoadPromise) return ordersLoadPromise;
+if (!force && ordersLoaded && uploadedMeta &&
+Date.now() - uploadedMeta.at.getTime() < 60000) return Promise.resolve(true);
+ordersLoadPromise = fetchLiveData().then(function (live) {
+if (!live) return loadCsvFiles();
+try {
+var at = parseDataTime(live.readAt) || parseDataTime(live.sourceUpdatedAt) || new Date();
+var results = DATA_FILES.map(function (fileName) {
+return applyDataFile(fileName, live.files[fileName], at);
+});
+if (!results[0]) return loadCsvFiles();
+return results;
+} catch (err) {
+return loadCsvFiles();
+}
+}).then(function (results) {
 ordersLoadPromise = null;
 var ok = results[0];
 if (!ok) ordersLoadFailed = true;
 if (ownerRerender) ownerRerender();
 return ok;
+}, function () {
+ordersLoadPromise = null;
+if (!ordersLoaded) ordersLoadFailed = true;
+if (ownerRerender) ownerRerender();
+return false;
 });
 return ordersLoadPromise;
 }
@@ -4204,19 +4288,23 @@ if (emailInput) customer.email = emailInput.value;
 if (lastFiveInput) customer.lastFive = lastFiveInput.value;
 if (pickupInput) customer.pickupOrderNo = pickupInput.value;
 }
+/* 無法下單：紅字顯示在下單按鈕正上方（sheet-foot 裡，不在捲動區），
+再平滑滑到要填／要選的欄位，能聚焦的直接聚焦 */
+function showOrderError(errEl, msg, target, block) {
+errEl.textContent = msg;
+errEl.hidden = false;
+if (!target) return;
+if (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) {
+try { target.focus({ preventScroll: true });} catch (err) { target.focus();}
+}
+target.scrollIntoView({ behavior: "smooth", block: block || "center" });
+}
 function contactBlocked(root, errEl) {
 syncContactFields(root);
 var cErr = contactError();
 if (!cErr) return false;
-if (cErr.indexOf("至少填一個") >= 0) {
-errEl.hidden = true;
-errEl.textContent = "";
-var nameInput = root.querySelector(".sync-name");
-if (nameInput) { nameInput.focus(); nameInput.scrollIntoView({ block: "center" });}
-return true;
-}
-errEl.textContent = cErr;
-errEl.hidden = false;
+var target = root.querySelector(cErr.indexOf("至少填一個") >= 0 ? ".sync-name" : ".sync-email");
+showOrderError(errEl, cErr, target);
 return true;
 }
 function bindContactFields(root) {
@@ -4349,11 +4437,12 @@ TBL_ARTISTS.map(function (a) {
 return '<option value="' + esc(a) + '"' + (tblDraft.artist === a? " selected": "") + '>' + esc(a) + '</option>';
 }).join("") +
 '</select></div>' +
-'<ul style="list-style:none;margin:6px 0 0;padding:0">' + itemsHtml + '</ul>' +
+'<ul id="tbl-items" style="list-style:none;margin:6px 0 0;padding:0">' + itemsHtml + '</ul>' +
 contactFieldsHtml("tbl") +
-'<p class="error" id="tbl-error" role="alert" hidden></p>' +
 '</div>' +
-'<div class="sheet-foot"><div class="foot-btns">' +
+'<div class="sheet-foot">' +
+'<p class="error order-error" id="tbl-error" role="alert" hidden></p>' +
+'<div class="foot-btns">' +
 '<button type="button" class="big-btn soft" id="tbl-add-cart" data-sound="message-pop">放入購物車</button>' +
 '<button type="button" class="big-btn" id="tbl-order" data-sound="message-pop">直接下單</button>' +
 '</div></div>' +
@@ -4373,20 +4462,20 @@ btn.parentNode.querySelector(".qty").textContent = String(next);
 });
 function submit(mode) {
 var errEl = overlay.querySelector("#tbl-error");
-function fail(msg) { errEl.textContent = msg; errEl.hidden = false;}
+function fail(msg, target, block) { showOrderError(errEl, msg, target, block);}
 if (info.closed) return fail("這團已截止，私訊 LINE @367gitns 詢問是否還能加單。");
-if (!tblDraft.artist) return fail("請先選藝人");
+if (!tblDraft.artist) return fail("請先選藝人", overlay.querySelector("#tbl-artist"));
 var items = [];
 for (var i = 0; i < TBL_ITEMS.length; i++) {
 var p = TBL_ITEMS[i];
 var q = tblDraft.qtys[p.id] || 0;
 if (q <= 0) continue;
-if (p.apparel &&!tblDraft.sizes[p.id]) return fail("「" + p.name + "」請選尺寸 M、L 或 XL");
+if (p.apparel &&!tblDraft.sizes[p.id]) return fail("「" + p.name + "」請選尺寸 M、L 或 XL", overlay.querySelector('[data-size="' + p.id + '"]'));
 var variant = p.apparel? tblDraft.artist + " / " + tblDraft.sizes[p.id]: tblDraft.artist;
 items.push({ key: p.id + "-" + variant, group: "tbl", title: p.full, variant: variant,
 price: p.price, deposit: 700, qty: q, maxQty: 0, note: "", img: p.img});
 }
-if (items.length === 0) return fail("先把想要的商品數量加起來");
+if (items.length === 0) return fail("先把想要的商品數量加起來", overlay.querySelector("#tbl-items"), "start");
 if (contactBlocked(overlay, errEl)) return;
 errEl.hidden = true;
 tblDraft = { artist: "", qtys: {}, sizes: {}};
@@ -4450,9 +4539,10 @@ GACHA_MEMBERS.map(function (m) { return '<option value="' + esc(m.name) + '">' +
 '<div class="field"><label for="gacha-note">備註</label>' +
 '<input class="input" id="gacha-note" aria-label="備註，選填" placeholder="選填" autocomplete="off" value="' + esc(gachaDraft.note) + '" /></div>' +
 contactFieldsHtml("gacha") +
-'<p class="error" id="gacha-error" role="alert" hidden></p>' +
 '</div>' +
-'<div class="sheet-foot"><div class="foot-btns">' +
+'<div class="sheet-foot">' +
+'<p class="error order-error" id="gacha-error" role="alert" hidden></p>' +
+'<div class="foot-btns">' +
 '<button type="button" class="big-btn soft" id="gacha-add-cart" data-sound="message-pop">放入購物車</button>' +
 '<button type="button" class="big-btn" id="gacha-order" data-sound="message-pop">直接下單</button>' +
 '</div></div>' +
@@ -4496,14 +4586,14 @@ overlay.querySelector("#gacha-cap").addEventListener("change", function (e) { ga
 overlay.querySelector("#gacha-note").addEventListener("input", function (e) { gachaDraft.note = e.target.value;});
 function submit(mode) {
 var errEl = overlay.querySelector("#gacha-error");
-function fail(msg) { errEl.textContent = msg; errEl.hidden = false;}
+function fail(msg, target, block) { showOrderError(errEl, msg, target, block);}
 if (info.closed) return fail("這團已截止，私訊 LINE @367gitns 詢問是否還能加單。");
 var chosen = gachaDraft.rows.filter(function (r) { return r.qty > 0;});
-if (chosen.length === 0) return fail("請選成員角色");
+if (chosen.length === 0) return fail("請選成員角色", overlay.querySelector("#gacha-member"));
 var total = chosen.reduce(function (s, r) { return s + r.qty;}, 0);
 var cap = Number(gachaDraft.maxQty) || 0;
 if (cap > 0 && cap < total)
-return fail("上限總額 " + cap + " 不能小於總訂購數 " + total + "，請把上限總額改成 " + total + " 以上，或減少數量");
+return fail("上限總額 " + cap + " 不能小於總訂購數 " + total + "，請把上限總額改成 " + total + " 以上，或減少數量", overlay.querySelector("#gacha-cap"));
 if (contactBlocked(overlay, errEl)) return;
 errEl.hidden = true;
 var items = chosen.map(function (r) {
@@ -4666,7 +4756,6 @@ pickupHtml +
 '</div>' +
 (cart.length > 0
 ? '<div class="sheet-foot">' +
-'<p class="error" id="cart-error" role="alert" hidden style="margin:0 0 8px"></p>' +
 '<p class="total-row" style="margin:0"><span>總金額</span><span class="amount">' + money(t.total) + '</span></p>' +
 ((t.depositDue + (t.needsPickup && customer.pickupCheck === "never"? t.pickupDepositDue: 0)) > 0 && customer.remitMode === "paid"
 ? '<p class="total-row small"><span>定金應匯</span><span>' + money(t.depositDue + (t.needsPickup && customer.pickupCheck === "never"? t.pickupDepositDue: 0)) + '</span></p>': "") +
@@ -4674,6 +4763,7 @@ pickupHtml +
 ? '<p class="total-row small"><span>匯款待討論（延後/金額調整），私訊確認就可以。</span></p>': "") +
 (t.needsPickup && customer.pickupCheck === "never" && customer.remitMode === "paid" && t.pickupDepositDue === 0
 ? '<p class="total-row small"><span>沒使用過賣貨便需付定金，定金金額可討論，可私訊確認。</span></p>': "") +
+'<p class="error order-error" id="cart-error" role="alert" hidden></p>' +
 '<button type="button" class="big-btn" id="cart-order" data-sound="message-pop" style="margin-top:12px">下單</button>' +
 '</div>'
 : "") +
@@ -4725,19 +4815,91 @@ if (pickupInput) pickupInput.addEventListener("input", function () { customer.pi
 var orderBtn = overlay.querySelector("#cart-order");
 if (orderBtn) orderBtn.addEventListener("click", function () {
 var errEl = overlay.querySelector("#cart-error");
-function fail(msg) { errEl.textContent = msg; errEl.hidden = false;}
+function fail(msg, target, block) { showOrderError(errEl, msg, target, block);}
 if (contactBlocked(overlay, errEl)) return;
 var now = cartTotals();
 var remitReq = now.depositDue > 0 || (now.needsPickup && customer.pickupCheck === "never");
 if (remitReq && customer.remitMode === "paid" &&!customer.lastFive.trim())
-return fail("請填匯款末五碼，或選待討論（延後/金額調整）");
+return fail("請填匯款末五碼，或選待討論（延後/金額調整）", overlay.querySelector("#cart-lastfive"));
 if (now.needsPickup && customer.pickupCheck === "myship" &&!customer.pickupOrderNo.trim())
-return fail("請填賣貨便訂單編號，或選沒使用過賣貨便");
+return fail("請填賣貨便訂單編號，或選沒使用過賣貨便", overlay.querySelector("#cart-pickup-no"));
 errEl.hidden = true;
 openTerms();
 });
 }
 document.getElementById("open-cart").addEventListener("click", openCart);
+
+/* 下單送出：交易說明按同意才把購物車訂單 POST 到 Apps Script，
+回傳 ok 是 true 才顯示成功下單並清空購物車；失敗保留購物車，
+留在交易說明顯示錯誤，不顯示成功下單 */
+var ORDER_ENDPOINT = "https://script.google.com/macros/s/AKfycby5Y6ynpy0syTPuOg1S5iP3Cl9FAxh5Mt6YOnnUWZNApIp4OqhUZ3TMIwvVttx3zn3qZA/exec";
+var orderSubmitting = false;
+function buildOrderPayload() {
+var paid = customer.remitMode === "paid";
+var needsPickup = cartTotals().needsPickup;
+var neverPickup = needsPickup && customer.pickupCheck === "never";
+return {
+lineName: customer.name.trim(),
+email: customer.email.trim(),
+lastFive: paid? customer.lastFive.trim(): "",
+depositNote: customer.remitMode === "discuss"? "待討論": "",
+remitMode: customer.remitMode,
+pickupCheck: customer.pickupCheck,
+pickupOrderNo: customer.pickupOrderNo,
+pickupRate: needsPickup && customer.pickupCheck === "myship"? customer.pickupOrderNo.trim(): "",
+note: neverPickup? "沒使用過賣貨便"
+: (needsPickup? "賣貨便訂單編號：" + customer.pickupOrderNo.trim(): ""),
+items: cart.map(function (item) {
+var isTbl = item.group === "tbl" || item.title.indexOf("THEBLACKLABEL") >= 0;
+var isGacha = item.group === "gacha" || item.title.indexOf("扭蛋") >= 0;
+return {
+product: item.title,
+option: item.variant,
+qty: item.qty,
+unitPrice: item.price,
+finalAmount: item.price * item.qty,
+deposit: paid
+? item.deposit * item.qty + (isGacha && customer.pickupCheck === "never"
+? (item.pickupDeposit || 0) * item.qty: 0)
+: 0,
+cap: item.maxQty,
+note: item.note,
+batch: isTbl? "2027/03 韓": "",
+month: isTbl? "2027/03": (isGacha? "2027/01": "")
+};
+})
+};
+}
+function submitOrder(overlay) {
+if (orderSubmitting || cart.length === 0) return;
+var agreeBtn = overlay.querySelector("#terms-agree");
+var backBtn = overlay.querySelector("#terms-back");
+var errEl = overlay.querySelector("#terms-error");
+orderSubmitting = true;
+agreeBtn.disabled = true;
+if (backBtn) backBtn.disabled = true;
+if (errEl) errEl.hidden = true;
+fetch(ORDER_ENDPOINT, {
+method: "POST",
+headers: { "Content-Type": "text/plain;charset=utf-8"},
+body: JSON.stringify(buildOrderPayload())
+}).then(function (res) {
+return res.json().then(function (data) {
+if (res.ok === false || !data || data.ok !== true) throw new Error("order submit failed");
+});
+}).then(function () {
+orderSubmitting = false;
+showOrderSuccess();
+}).catch(function () {
+orderSubmitting = false;
+agreeBtn.disabled = false;
+if (backBtn) backBtn.disabled = false;
+if (errEl) {
+errEl.textContent = "下單送出失敗請再試一次或私訊 LINE @367gitns";
+errEl.hidden = false;
+}
+});
+}
 
 /* 交易說明 → 成功下單。
 顯示跟交易說明頁同一套設計、標題一樣是交易說明（Yang 2026-12-15）；
@@ -4751,7 +4913,7 @@ var overlay = openModal(
 '<div class="ref-sheet">' +
 '<div class="ref-tabs" role="group" aria-label="交易說明段落"><button type="button" data-terms-modal-target="terms-modal-buy" aria-pressed="true">購買說明</button><button type="button" data-terms-modal-target="terms-modal-second" aria-pressed="false">二補類別</button><button type="button" data-terms-modal-target="terms-modal-rates" aria-pressed="false">集運運費</button></div>' +
 '<div class="ref-section" id="terms-modal-buy">' +
-'<div class="ref-row"><span class="ref-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><p>所有商品皆為正規店鋪購入之正品</p></div>' +
+'<div class="ref-row"><span class="ref-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><p>所有商品皆為正規通路購入之正品</p></div>' +
 '<div class="ref-row"><span class="ref-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 8h8M8 12h8"/></svg></span><p>購買皆可開收據（免用統一發票），請安心購買！</p></div>' +
 '<div class="ref-row"><span class="ref-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span><p>商品售出不接受退換貨，默認廠損。</p></div>' +
 '<div class="ref-row"><span class="ref-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2H2v10l9.3 9.3a1 1 0 0 0 1.4 0l8.6-8.6a1 1 0 0 0 0-1.4Z"/><circle cx="7" cy="7" r="1.6"/></svg></span><p>價格依匯率及購買成本調整，以最新標示/報價為準。已喊單者價格則不會再調整。</p></div>' +
@@ -4775,6 +4937,7 @@ var overlay = openModal(
 '</div>' +
 '</div>' +
 '<div class="sheet-foot">' +
+'<p class="error order-error" id="terms-error" role="alert" hidden></p>' +
 '<button type="button" class="big-btn" id="terms-agree" data-sound="message-pop">同意</button>' +
 '<button type="button" class="big-btn soft" id="terms-back" style="margin-top:8px">返回</button>' +
 '</div>' +
@@ -4791,7 +4954,7 @@ if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 overlay.querySelector("#terms-back").addEventListener("click", openCart);
 overlay.querySelector("#terms-agree").addEventListener("click", function () {
-showOrderSuccess();
+submitOrder(overlay);
 });
 }
 /* 店主入口：點粉色蝴蝶結輸入密碼，過了才進後台整頁。
@@ -4832,7 +4995,7 @@ showTab(lastTab);
 document.addEventListener("keydown", function (e) {
 if (e.key === "Escape" && !ownerView.hidden) leaveOwnerPage();
 });
-var OWNER_PIN_HASH = 1345018490;
+var OWNER_PIN_HASH = 2089779536;
 function pinHash(s) {
 var h = 5381;
 for (var i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0;
@@ -5108,8 +5271,23 @@ var FILTER_FIELDS = [
 function openOrders() {
 return uploadedOrders.filter(isBackendOpenOrder);
 }
+/* 後台訂單查詢含 IRIS總表與瑄總表兩邊（Yang 2026-12-16）：照表頭
+對齊欄位（rowsToOrders 已對齊，瑄總表沒有的欄位留空白、不自己分配）。
+顯示只認「成為購買歷史」欄：兩表有值的已成為歷史訂單都不顯示，
+空白才顯示，不再用月份或已出貨擋（瑄總表舊月份但還沒成為歷史的
+也要查得到）；篩選選項與多選總額都照這個顯示中的池子算。
+總業績、本月營收與稅金、定金不走這裡，照舊不算瑄總表 */
+function queryOrders() {
+return uploadedOrders.concat(xuanOrders).filter(function (o) {
+return !String(o.historyMark || "").trim();
+});
+}
+/* 兩表的 _i 都從 0 開始，多選要用來源加編號才不會撞號 */
+function orderKey(o) {
+return (o.source || "orders") + ":" + o._i;
+}
 function filterHits() {
-return openOrders().filter(function (o) {
+return queryOrders().filter(function (o) {
 return state.filters.every(function (f) {
 if (f.field === "all" || !f.value) return true;
 var v = o[f.field] || "";
@@ -5141,9 +5319,9 @@ var wrap = dataEl.querySelector("#owner-results");
 if (!wrap) return;
 var hits = filterHits();
 var shown = hits.slice(0, state.showCount);
-var selectedOrders = uploadedOrders.filter(function (o) { return state.selected[o._i]; });
+var selectedOrders = queryOrders().filter(function (o) { return state.selected[orderKey(o)]; });
 var selectedTotal = selectedOrders.reduce(function (sum, o) { return sum + orderFinal(o); }, 0);
-var allShownSelected = shown.length && shown.every(function (o) { return state.selected[o._i]; });
+var allShownSelected = shown.length && shown.every(function (o) { return state.selected[orderKey(o)]; });
 wrap.innerHTML =
 '<div class="result-line"><span class="result-count">查到 ' + hits.length +
 ' 筆，顯示 ' + shown.length + ' 筆</span>' +
@@ -5163,10 +5341,10 @@ ORDER_COLUMNS.map(function (col) {
 return '<th scope="col"' + (col.num ? ' class="num"' : "") + '>' + esc(col.label) + '</th>';
 }).join("") + '</tr></thead><tbody>' +
 shown.map(function (o, pos) {
-return '<tr data-row-pos="' + pos + '"' + (state.selected[o._i] ? ' class="selected"' : "") + '>' +
-'<td class="check-cell"><input type="checkbox" data-select-order="' + o._i +
+return '<tr data-row-pos="' + pos + '"' + (state.selected[orderKey(o)] ? ' class="selected"' : "") + '>' +
+'<td class="check-cell"><input type="checkbox" data-select-order="' + orderKey(o) +
 '" aria-label="勾選 ' + esc(o.name || "") + ' ' + esc(o.product) + '"' +
-(state.selected[o._i] ? " checked" : "") + ' /></td>' +
+(state.selected[orderKey(o)] ? " checked" : "") + ' /></td>' +
 ORDER_COLUMNS.map(function (col) {
 return '<td class="' + (col.num ? "num" : col.wrap ? "wrap" : "nowrap") + '">' +
 esc(col.get(o) || "") + '</td>';
@@ -5184,10 +5362,10 @@ renderResults();
 });
 });
 function toggleSelectAll() {
-var allSelected = shown.length && shown.every(function (o) { return state.selected[o._i]; });
+var allSelected = shown.length && shown.every(function (o) { return state.selected[orderKey(o)]; });
 shown.forEach(function (o) {
-if (allSelected) delete state.selected[o._i];
-else state.selected[o._i] = true;
+if (allSelected) delete state.selected[orderKey(o)];
+else state.selected[orderKey(o)] = true;
 });
 renderResults();
 }
@@ -5202,10 +5380,10 @@ function applyDragRange(pos) {
 if (!dragSel) return;
 var lo = Math.min(dragSel.anchor, pos), hi = Math.max(dragSel.anchor, pos);
 state.selected = Object.assign({}, dragSel.base);
-for (var i = lo; i <= hi; i++) state.selected[shown[i]._i] = true;
+for (var i = lo; i <= hi; i++) state.selected[orderKey(shown[i])] = true;
 wrap.querySelectorAll(".order-table tbody tr").forEach(function (r) {
 var p = Number(r.getAttribute("data-row-pos"));
-var on = !!state.selected[shown[p]._i];
+var on = !!state.selected[orderKey(shown[p])];
 r.classList.toggle("selected", on);
 var box = r.querySelector("[data-select-order]");
 if (box) box.checked = on;
@@ -5287,7 +5465,7 @@ var def = FILTER_FIELDS.filter(function (d) { return d.key === f.field; })[0];
 var valueHtml = "";
 if (def && def.options) {
 var seen = {}, options = def.fixedOptions ? def.fixedOptions.slice() : [];
-if (!def.fixedOptions) openOrders().forEach(function (o) {
+if (!def.fixedOptions) queryOrders().forEach(function (o) {
 var v = o[f.field] || "";
 if (v && !seen[v]) { seen[v] = true; options.push(v); }
 });
@@ -5394,8 +5572,18 @@ var ready = readyBatches();
 var readyCount = function (c) {
 return ready.filter(function (b) { return batchCountry(b.name) === c; }).length;
 };
+/* 已出未領（Yang 2026-12-16）：已經有賣貨便訂單編號、編號前還沒加上
+已取／已領取標記的訂單，未成為歷史的列才算；同一格多個編號時，
+只要有一個編號前沒標記就算這一列 */
 var shippedUnpicked = uploadedOrders.filter(function (o) {
-return isNotPastMonthOrder(o) && /已出未領/.test([o.ship, o.pickup, o.special].join(" "));
+if (String(o.historyMark || "").trim()) return false;
+return [o.pickup || "", o.orderNo || ""].some(function (text) {
+var re = /CM\d{8,}/gi, m;
+while ((m = re.exec(text)) !== null) {
+if (!/(已領取|已取)[\s:：、，-]*$/.test(text.slice(0, m.index))) return true;
+}
+return false;
+});
 });
 /* 定金：只算 IRIS總表「成為購買歷史」空白列的「已匯款🇹🇼」總額，照表頭判斷（Yang 2026-12-16）。
 文字格式的已匯款不算（三筆文字 700 不算，正確定金 NT$348,746，Yang 2026-12-16）；
@@ -5424,9 +5612,7 @@ var stats = [
 hint: "日 " + readyCount("JP") + " 批・韓 " + readyCount("KR") + " 批・美 " + readyCount("US") + " 批",
 rows: [] },
 { label: "即將賣貨便出貨", value: soon.length, hint: "待出貨裡的即將出貨", rows: soon },
-{ label: "已出未領", value: shippedUnpicked.length, hint: "個賣貨便訂單編號還沒被領", rows: shippedUnpicked },
-{ label: "已收定金總額", value: money(Math.round(depositTotal)),
-hint: "尚未出貨 " + depositOrders.length + " 筆", rows: depositOrders }
+{ label: "已出未領", value: shippedUnpicked.length, hint: "個賣貨便訂單編號還沒被領", rows: shippedUnpicked }
 ];
 var revenueMonth = state.revenueMonth && monthOptions.indexOf(state.revenueMonth) !== -1
 ? state.revenueMonth : cur;
@@ -5460,10 +5646,10 @@ dataEl.innerHTML = emptyNotice +
 '<div class="sheet-btns">' +
 '<a class="sheet-btn pink" href="https://docs.google.com/spreadsheets/d/1hakuK7VUCD-930tgMG6MYIzMIL3_naUO2sCQ0ooM_JU/edit?usp=drivesdk" target="_blank" rel="noreferrer" aria-label="最新google sheet">最新google sheet</a>' +
 '<button type="button" class="sheet-btn outline" id="refresh-data" aria-label="更新官網資料">更新官網資料</button>' +
+'<button type="button" class="history-btn" id="history-btn">歷史總業績</button>' +
 '</div>' +
 (state.sheetMsg ? '<p class="sheet-status" role="status">' + esc(state.sheetMsg) + '</p>' : "") +
 (updatedText ? '<p class="sheet-status">' + esc(updatedText) + '</p>' : "") +
-'<div class="range-row"><button type="button" class="history-btn" id="history-btn">歷史總業績</button></div>' +
 (state.showHistory ? perfTableHtml(historyGroups) : "") +
 '<div class="range-row"><span>區間</span>' +
 '<select id="perf-from" aria-label="總業績起始月份">' +
@@ -5539,9 +5725,9 @@ return '<button type="button" class="admin-tab" role="tab" data-admin-tab="' + t
 }).join("") + '</div>' +
 (state.tab === "orders"
 ? '<label class="filter-label" for="owner-filters">篩選或查詢欄位</label>' +
-'<div id="owner-filters">' + filtersHtml() + '</div>' +
+'<div class="filter-controls"><div id="owner-filters">' + filtersHtml() + '</div>' +
 (state.filters.length < 4
-? '<button type="button" class="add-filter" id="add-filter">＋ 再加一個篩選</button>' : "") +
+? '<button type="button" class="add-filter" id="add-filter">＋ 再加一個篩選</button>' : "") + '</div>' +
 '<div id="owner-results"></div>'
 : state.tab === "batches"
 ? '<div class="admin-card">' + batchesHtml() + '</div>'
@@ -5646,7 +5832,7 @@ dataEl.contains(el);
 if (!typing) renderData();
 };
 renderData();
-loadOrdersCsv(false).then(renderData);
+loadOrdersCsv(true).then(renderData);
 }
 document.getElementById("owner-btn").addEventListener("click", showPasswordGate);
 document.getElementById("tab-owner").addEventListener("click", function () {
@@ -5654,9 +5840,9 @@ if (ownerUnlocked) openOwnerPanel();
 else showPasswordGate();
 });
 
-/* 公開頁一開就讀 orders.csv，之後每 5 分鐘跟著上傳更新一次；
-打字時不重畫後台，鍵盤優先 */
-loadOrdersCsv(false);
+/* 公開頁一開就即時讀資料，之後每 5 分鐘再讀一次；進查訂單、後台與
+按「更新官網資料」也即時重讀，不用舊快取。打字時不重畫後台，鍵盤優先 */
+loadOrdersCsv(true);
 setInterval(function () {
 if (document.visibilityState === "visible") loadOrdersCsv(true);
 }, 5 * 60 * 1000);
