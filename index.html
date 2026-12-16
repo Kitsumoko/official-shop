@@ -11,14 +11,14 @@
 <meta property="og:description" content="LINE官方帳號@367gitns" />
 <meta property="og:url" content="https://kitsumoko.github.io/official-shop/" />
 <meta property="og:site_name" content="橘毛子商行" />
-<meta property="og:image" content="https://kitsumoko.github.io/official-shop/assets/og-cover.png" />
+<meta property="og:image" content="https://kitsumoko.github.io/official-shop/assets/og-cover.png?v=20261217-home" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="橘毛子 ｜ 預購下單" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="橘毛子 ｜ 預購下單" />
 <meta name="twitter:description" content="LINE官方帳號@367gitns" />
-<meta name="twitter:image" content="https://kitsumoko.github.io/official-shop/assets/og-cover.png" />
+<meta name="twitter:image" content="https://kitsumoko.github.io/official-shop/assets/og-cover.png?v=20261217-home" />
 <meta name="theme-color" content="#CCD6EB" />
 <!-- 三頁都要放 Logo（Yang 2026-12-17）：每頁圖示網址帶自己頁名，
 瀏覽器才會把 Logo 記到那一頁的紀錄上，交易說明不再變地球 -->
@@ -2096,7 +2096,7 @@ inset -3px -3px 7px rgba(255,255,255,0.9);
 }
 .gate-error { text-align: center; text-shadow: 0 1px 0 rgba(233,236,245,0.92), 0 0 14px rgba(233,236,245,0.9);}
 /* 點滿七下跳出的圓（Yang 2026-12-17）：圓在畫面正中心彈出來，
-第二道密碼打在圓裡面，打對才進後台；點圓外面或圓上的叉叉
+第二道密碼打在圓裡面，打對才進後台；點圓外面
 就收起圓、重新點字 */
 .gate-circle-wrap {
 position: fixed; inset: 0; z-index: 35;
@@ -2106,13 +2106,13 @@ pointer-events: auto;
 .gate-circle-wrap[hidden] { display: none;}
 .gate-circle {
 position: relative; margin: 0;
-width: min(64vw, 238px); aspect-ratio: 1; border-radius: 50%;
+width: min(30vw, 118px); aspect-ratio: 1; border-radius: 50%;
 display: flex; align-items: center; justify-content: center;
 background: radial-gradient(circle at 32% 28%, rgba(255,255,255,0.94),
 rgba(233,236,245,0.8) 58%, rgba(204,214,235,0.74));
 border: 2px solid rgba(153,57,85,0.5);
 box-shadow: 0 18px 44px rgba(124,45,71,0.28), inset 0 1px 0 #ffffff,
-inset 0 0 0 10px rgba(255,255,255,0.28);
+inset 0 0 0 5px rgba(255,255,255,0.28);
 backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 animation: gate-circle-pop 0.5s cubic-bezier(0.3,1.45,0.4,1) both;
 }
@@ -2130,22 +2130,14 @@ animation: gate-circle-pop 0.5s cubic-bezier(0.3,1.45,0.4,1) both;
 80% { transform: translateX(5px);}
 }
 .gate-circle-input {
-width: 72%; border: 0; border-radius: 0;
+width: 80%; border: 0; border-radius: 0;
 border-bottom: 2px solid rgba(153,57,85,0.45);
 background: transparent; text-align: center;
-font-size: 30px; font-weight: 900; letter-spacing: 0.14em;
-color: var(--pink-deep); padding: 6px 2px 8px; outline: none;
+font-size: 18px; font-weight: 900; letter-spacing: 0.04em;
+color: var(--pink-deep); padding: 4px 1px 6px; outline: none;
 -webkit-appearance: none; appearance: none;
 }
 .gate-circle-input:focus { border-bottom-color: var(--pink);}
-.gate-circle-close {
-position: absolute; top: 16px; right: 28px;
-width: 34px; height: 34px; min-height: 34px; padding: 0;
-border: 0; border-radius: 50%;
-background: rgba(255,255,255,0.68); color: var(--pink-deep);
-font-size: 15px; font-weight: 900; line-height: 1;
-box-shadow: 0 3px 9px rgba(138,74,114,0.28), inset 0 1px 0 #ffffff;
-}
 @media (prefers-reduced-motion: reduce) {
 .gate-circle, .gate-circle.shake { animation: none;}
 }
@@ -7284,10 +7276,13 @@ document.addEventListener("keydown", function (e) {
 if (e.key === "Escape" && !ownerView.hidden) leaveOwnerPage();
 });
 /* 點字順序的每一截雜湊（Yang 2026-12-17）：點對一字亮一字，
-點滿七下跳出一個圓，圓裡再打第二道密碼才進後台；
-兩道密碼本身都不寫在程式裡，只比對雜湊 */
+七字順序全對就直接進後台、不用再打密碼；順序不對點滿七下
+跳出一個圓，圓裡打對第二道密碼就自動進後台，不用再按確認
+（Yang 2026-12-17 回報打對了沒自動進去）。第二道密碼不分
+大小寫比對，手機鍵盤自動大寫或全形字都不會卡住；
+密碼本身不寫在程式裡，只比對雜湊 */
 var OWNER_GATE_HASHES = [204797, 6785912, 223962707, 3095836927, 3378392613, 4112797205, 2578344965];
-var OWNER_CIRCLE_HASH = 3731993547;
+var OWNER_CIRCLE_HASH = 689358827;
 function pinHash(s) {
 var h = 5381;
 for (var i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0;
@@ -7783,9 +7778,8 @@ var page = enterOwnerPage(
 /* 點滿七下跳出的圓（Yang 2026-12-17）：第二道密碼打在圓裡 */
 '<div class="gate-circle-wrap" id="gate-circle-wrap" hidden>' +
 '<form class="gate-circle" id="gate-circle-form">' +
-'<button type="button" class="gate-circle-close" id="gate-circle-close" aria-label="重新點字">✕</button>' +
 '<input class="gate-circle-input" id="gate-circle-input" type="text" ' +
-'aria-label="密碼" maxlength="6" ' +
+'aria-label="密碼" maxlength="12" ' +
 'autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" />' +
 '</form></div>' +
 '</div></div>', "橘毛子商行");
@@ -7799,12 +7793,12 @@ gate.classList.add("bow-open");
 });
 /* 點字開門（Yang 2026-12-17）：照順序點對就亮起來，點錯全部
 暗回去默默重來、不提醒，點錯的那一字如果正好是順序的第一個
-就從它重新開始算。點滿七下（任何字都算）跳出一個圓，
-圓裡打對第二道密碼、而且點字順序也對，才進後台；
-順序不對的話第二道打對也不進，圓收起來重新點 */
+就從它重新開始算。七字順序全對直接進後台、不用再打密碼；
+順序不對點滿七下（任何字都算）跳出一個圓，
+圓裡一打對第二道密碼就自動進後台，不用按確認 */
 var tapped = "";
 var tapCount = 0;
-var sequenceOk = false;
+var circleEntered = false;
 var chars = page.querySelectorAll(".gate-char");
 var circleWrap = page.querySelector("#gate-circle-wrap");
 var circleForm = page.querySelector("#gate-circle-form");
@@ -7815,7 +7809,6 @@ chars.forEach(function (c) { c.classList.remove("lit"); });
 function resetGate() {
 tapped = "";
 tapCount = 0;
-sequenceOk = false;
 clearLit();
 }
 function hideCircle() {
@@ -7840,25 +7833,38 @@ if (after) after();
 else circleInput.focus({ preventScroll: true });
 }, 450);
 }
-function tryCircle() {
-if (pinHash(circleInput.value) !== OWNER_CIRCLE_HASH) return false;
-if (!sequenceOk) {
-shakeCircle(hideCircle);
-return true;
+/* 圓裡的密碼先整理再比對（Yang 2026-12-17）：去掉前後空白、
+全形英數換半形、英文字母不分大小寫，手機鍵盤自動大寫、
+切換輸入法打出全形字，都照樣打對就自動進 */
+function circleValue() {
+return circleInput.value
+.replace(/[！-～]/g, function (c) {
+return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
+})
+.replace(/　/g, " ")
+.trim()
+.toLowerCase();
 }
+function tryCircle() {
+if (circleEntered) return true;
+if (pinHash(circleValue()) !== OWNER_CIRCLE_HASH) return false;
+circleEntered = true;
 ownerUnlocked = true;
 openOwnerPanel();
 return true;
 }
-circleInput.addEventListener("input", function () {
+function checkCircle() {
 if (tryCircle()) return;
-if (circleInput.value.length >= 6) shakeCircle(null);
-});
+if (circleValue().length >= 6) shakeCircle(null);
+}
+circleInput.addEventListener("input", checkCircle);
+circleInput.addEventListener("keyup", checkCircle);
+circleInput.addEventListener("change", checkCircle);
+circleInput.addEventListener("compositionend", checkCircle);
 circleForm.addEventListener("submit", function (e) {
 e.preventDefault();
 if (!tryCircle()) shakeCircle(null);
 });
-page.querySelector("#gate-circle-close").addEventListener("click", hideCircle);
 circleWrap.addEventListener("click", function (e) {
 if (e.target === circleWrap) hideCircle();
 });
@@ -7870,10 +7876,8 @@ var next = tapped + btn.getAttribute("data-char");
 if (pinHash(next) === OWNER_GATE_HASHES[next.length - 1]) {
 tapped = next;
 btn.classList.add("lit");
-sequenceOk = tapped.length === OWNER_GATE_HASHES.length;
 } else {
 clearLit();
-sequenceOk = false;
 var first = btn.getAttribute("data-char");
 if (pinHash(first) === OWNER_GATE_HASHES[0]) {
 tapped = first;
@@ -7881,6 +7885,15 @@ btn.classList.add("lit");
 } else {
 tapped = "";
 }
+}
+/* 七字順序全對直接進（Yang 2026-12-17）：第七字一點對就
+開後台，不跳圓、不用再打密碼 */
+if (tapped.length === OWNER_GATE_HASHES.length &&
+pinHash(tapped) === OWNER_GATE_HASHES[OWNER_GATE_HASHES.length - 1]) {
+circleEntered = true;
+ownerUnlocked = true;
+openOwnerPanel();
+return;
 }
 if (tapCount >= OWNER_GATE_HASHES.length) showCircle();
 });
