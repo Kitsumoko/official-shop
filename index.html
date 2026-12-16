@@ -478,8 +478,10 @@ box-shadow: inset 0 0 0 1px var(--border);
 border: 1px solid var(--border); border-radius: 9999px; background: var(--surface);
 padding: 6px 12px; font-weight: 700; min-height: 40px;
 }
+/* BTS 品項間距縮小：每列 32px，標題價格到第一個品項的間距跟品項之間一樣（Yang 2026-12-16） */
 .bts-variant-list { margin-top: 6px; }
-.bts-variant-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 0; }
+.bts-variant-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 1px 0; }
+#bts-japan-items .stepper button { min-height: 30px; }
 .bts-variant-name { font-weight: 800; }
 /* BTS 日巡品項跟標題不同色：品項藍色（Yang 2026-12-16）；
 品項字大3號：11px -> 14px（Yang 2026-12-16） */
