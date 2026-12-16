@@ -136,31 +136,35 @@ background: var(--ink); color: var(--peach);
 font-size: 10px; font-weight: 900; letter-spacing: 0.18em;
 padding: 5px 11px; border-radius: 8px;
 }
-.tags { margin: 26px auto 4px; max-width: 680px; overflow: hidden; touch-action: pan-y;}
+.tags { margin: 26px auto 4px; max-width: 680px; display: flex; gap: 8px; align-items: center; touch-action: none; overscroll-behavior: none;}
+.tag-fixed { position: relative; z-index: 3; flex: none;}
+.tags-viewport { flex: 1; min-width: 0; overflow: hidden;}
 .tags-track { display: flex; gap: 8px; width: max-content; will-change: transform;}
+html.rail-open, html.rail-open body { overflow: hidden; overscroll-behavior: none;}
 .tag {
 border: 0; border-radius: 10px; padding: 8px 16px; flex: none;
 font-size: 13px; font-weight: 900;
 box-shadow: 0 4px 14px rgba(74,106,138,0.2);
 }
 .tag-rail {
-position: fixed; top: 50%; right: 0; z-index: 60; width: 118px; height: min(62vh, 520px);
-transform: translate(110%, -50%); transition: transform 0.35s cubic-bezier(0.3,1.2,0.4,1);
-border-radius: 28px 0 0 28px; padding: 22px 34px 22px 14px; box-sizing: border-box;
-background: linear-gradient(180deg, rgba(200,213,230,0.96), rgba(163,195,217,0.92) 55%, rgba(74,106,138,0.9));
-box-shadow: -8px 12px 30px rgba(74,106,138,0.35); touch-action: none;
+position: fixed; top: 50%; right: 24px; z-index: 60; width: 126px; height: min(62vh, 520px);
+transform: translate(calc(100% + 64px), -50%); transition: transform 0.35s cubic-bezier(0.3,1.2,0.4,1);
+padding: 22px 30px 22px 16px; box-sizing: border-box;
+touch-action: none; overscroll-behavior: none;
 }
 .tag-rail.open { transform: translate(0, -50%);}
-.tag-rail-labels { height: 100%; display: flex; flex-direction: column; justify-content: space-around;}
+.tag-rail-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(-8px 12px 24px rgba(74,106,138,0.28)); pointer-events: none;}
+.tag-rail-labels { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; justify-content: space-around;}
 .tag-rail-label {
 border: 0; background: transparent; text-align: left; padding: 6px 0;
-font-size: 13px; font-weight: 900; color: #4a6a8a; word-break: break-word;
+font-size: 14px; font-weight: 900; color: #555a7a; word-break: break-word;
+transform-origin: left center; transition: transform 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 }
-.tag-rail-label[aria-pressed="true"] { color: #fff; font-size: 16px;}
+.tag-rail-label[aria-pressed="true"] { color: #4a6ad8;}
 .tag-rail-dot {
-position: absolute; right: 8px; width: 38px; height: 38px; border-radius: 50%;
-border: 0; background: #4a6a8a; color: #fff; font-size: 17px; font-weight: 900;
-transform: translateY(-50%); touch-action: none; box-shadow: 0 6px 16px rgba(74,106,138,0.45);
+position: absolute; right: -20px; z-index: 2; width: 40px; height: 40px; border-radius: 50%;
+border: 0; background: #23255d; color: #fff; font-size: 17px; font-weight: 900;
+transform: translateY(-50%); touch-action: none; box-shadow: 0 6px 16px rgba(35,37,93,0.4);
 }
 @keyframes grid-slide-up { from { transform: translateY(46px); opacity: 0.25;} to { transform: none; opacity: 1;}}
 @keyframes grid-slide-down { from { transform: translateY(-46px); opacity: 0.25;} to { transform: none; opacity: 1;}}
@@ -1283,13 +1287,27 @@ animation: none;
 
 <main id="shop-view">
 <div class="tags" id="tags" role="group" aria-label="商品分類">
+<button type="button" class="tag tag-fixed" data-tag="" aria-pressed="true" style="background:#c8d5e6;color:#4a6a8a">全部</button>
+<div class="tags-viewport">
 <div class="tags-track" id="tags-track">
-<button type="button" class="tag" data-tag="" aria-pressed="true" style="background:#c8d5e6;color:#4a6a8a">全部</button>
 <button type="button" class="tag" data-tag="tbl" aria-pressed="false" style="background:#E9ECF5;color:#4a6a8a">THEBLACKLABEL</button>
 <button type="button" class="tag" data-tag="gacha" aria-pressed="false" style="background:#E9ECF5;color:#4a6a8a">LE SSERAFIM</button>
 </div>
 </div>
+</div>
 <div class="tag-rail" id="tag-rail" aria-hidden="true">
+<svg class="tag-rail-svg" id="tag-rail-svg" aria-hidden="true">
+<defs><linearGradient id="tag-rail-grad" x1="0" y1="0" x2="0" y2="1">
+<stop id="tag-rail-stop-a" offset="0" stop-color="#4a6ad8"></stop>
+<stop id="tag-rail-stop-b" offset="0.12" stop-color="#4a6ad8"></stop>
+<stop id="tag-rail-stop-orange" offset="0.12" stop-color="#ff8a3d"></stop>
+<stop id="tag-rail-stop-c" offset="0.12" stop-color="#4a6ad8"></stop>
+<stop offset="1" stop-color="#4a6ad8"></stop>
+</linearGradient></defs>
+<path id="tag-rail-shape" fill="#fff"></path>
+<g id="tag-rail-ticks" stroke="#c9cede" stroke-width="1.5"></g>
+<path id="tag-rail-edge" fill="none" stroke="url(#tag-rail-grad)" stroke-width="3" stroke-linecap="round"></path>
+</svg>
 <div class="tag-rail-labels" id="tag-rail-labels"></div>
 <button type="button" class="tag-rail-dot" id="tag-rail-dot" aria-label="上下滑動切換主題">↕</button>
 </div>
@@ -1801,18 +1819,17 @@ var tagRailLabels = document.getElementById("tag-rail-labels");
 var tagRailDot = document.getElementById("tag-rail-dot");
 var tagOrder = [];
 var currentTag = "";
-tagsTrack.querySelectorAll(".tag").forEach(function (btn) {
+tagsEl.querySelectorAll(".tag").forEach(function (btn) {
 tagOrder.push({ tag: btn.getAttribute("data-tag"), label: btn.textContent.trim() });
 });
-/* 輪播用複本接在後面，往左滑完一組就跳回開頭，看起來一直從左到右輪 */
-tagOrder.forEach(function (t) {
-var src = tagsTrack.querySelector('[data-tag="' + t.tag + '"]');
+/* 全部固定最左不跟著動；輪播複本只接其他主題鈕 */
+Array.prototype.slice.call(tagsTrack.children).forEach(function (src) {
 var clone = src.cloneNode(true);
 clone.setAttribute("aria-hidden", "true");
 clone.tabIndex = -1;
 tagsTrack.appendChild(clone);
 });
-function selectTag(tag) {
+function selectTag(tag, animateGrid) {
 var from = tagOrder.findIndex(function (t) { return t.tag === currentTag; });
 var to = tagOrder.findIndex(function (t) { return t.tag === tag; });
 currentTag = tag;
@@ -1831,20 +1848,20 @@ document.querySelectorAll(".sticker-card").forEach(function (card) {
 card.hidden = tag !== "" && card.getAttribute("data-entry") !== tag;
 });
 var grid = document.getElementById("product-grid");
-if (grid && from !== to) {
+if (grid && from !== to && animateGrid !== false) {
 grid.classList.remove("slide-up", "slide-down");
 void grid.offsetWidth;
 grid.classList.add(to > from ? "slide-up" : "slide-down");
 }
 }
-tagsTrack.addEventListener("click", function (e) {
+tagsEl.addEventListener("click", function (e) {
 var btn = e.target.closest ? e.target.closest(".tag") : null;
 if (btn) selectTag(btn.getAttribute("data-tag"));
 });
 /* 自動輪播 */
 var carouselX = 0, carouselPaused = false, carouselLast = 0;
 function carouselStep(ts) {
-if (!carouselPaused && tagsTrack.children.length > tagOrder.length) {
+if (!carouselPaused && tagsTrack.children.length > 1) {
 var half = tagsTrack.scrollWidth / 2;
 carouselX -= Math.min(40, ts - (carouselLast || ts)) * 0.035;
 if (-carouselX >= half) carouselX += half;
@@ -1865,20 +1882,60 @@ b.textContent = t.label;
 b.addEventListener("click", function () { selectTag(t.tag); });
 tagRailLabels.appendChild(b);
 });
-function positionRailDot() {
-var idx = Math.max(0, tagOrder.findIndex(function (t) { return t.tag === currentTag; }));
+var railPreviewIdx = 0;
+function drawRailShape(pct) {
+var w = tagRail.clientWidth || 126, h = tagRail.clientHeight || 400;
+var y = h * pct / 100, r = 27, x = w;
+var shape = document.getElementById("tag-rail-shape");
+var edge = document.getElementById("tag-rail-edge");
+var ticks = document.getElementById("tag-rail-ticks");
+var d = "M 28 0 L " + x + " 0 L " + x + " " + (y - r) +
+" A " + r + " " + r + " 0 0 0 " + x + " " + (y + r) +
+" L " + x + " " + h + " L 28 " + h + " Q 0 " + h + " 0 " + (h - 28) +
+" L 0 28 Q 0 0 28 0 Z";
+shape.setAttribute("d", d);
+edge.setAttribute("d", "M " + x + " 0 L " + x + " " + (y - r) +
+" A " + r + " " + r + " 0 0 0 " + x + " " + (y + r) + " L " + x + " " + h);
+var tickD = "";
+for (var ty = 14; ty < h - 8; ty += 13) {
+if (Math.abs(ty - y) < r + 4) continue;
+tickD += "M " + (x - 13) + " " + ty + " L " + (x - 5) + " " + ty + " ";
+}
+ticks.innerHTML = '<path d="' + tickD + '" fill="none"></path>';
+var frac = pct / 100;
+document.getElementById("tag-rail-stop-a").setAttribute("offset", Math.max(0, frac - 0.16));
+document.getElementById("tag-rail-stop-b").setAttribute("offset", Math.max(0, frac - 0.05));
+document.getElementById("tag-rail-stop-orange").setAttribute("offset", frac);
+document.getElementById("tag-rail-stop-c").setAttribute("offset", Math.min(1, frac + 0.05));
+}
+function positionRailDot(idx) {
+if (typeof idx !== "number") idx = Math.max(0, tagOrder.findIndex(function (t) { return t.tag === currentTag; }));
+idx = Math.max(0, Math.min(tagOrder.length - 1, idx));
+railPreviewIdx = Math.round(idx);
 var pct = tagOrder.length > 1 ? 12 + idx * (76 / (tagOrder.length - 1)) : 50;
 tagRailDot.style.top = pct + "%";
+/* 滑到哪個主題標籤就放大，不是它就縮小，連續跟著手指位置 */
+tagRailLabels.querySelectorAll(".tag-rail-label").forEach(function (b, i) {
+var dist = Math.min(1, Math.abs(i - idx));
+b.setAttribute("aria-pressed", i === railPreviewIdx ? "true" : "false");
+b.style.transform = "scale(" + (1.38 - dist * 0.46).toFixed(3) + ")";
+b.style.opacity = (1 - dist * 0.35).toFixed(3);
+b.style.color = dist < 0.5 ? "#4a6ad8" : "#555a7a";
+});
+drawRailShape(pct);
 }
 positionRailDot();
 function openRail() {
 tagRail.classList.add("open");
 tagRail.setAttribute("aria-hidden", "false");
+document.documentElement.classList.add("rail-open");
 carouselPaused = true;
+positionRailDot();
 }
 function closeRail() {
 tagRail.classList.remove("open");
 tagRail.setAttribute("aria-hidden", "true");
+document.documentElement.classList.remove("rail-open");
 carouselPaused = false;
 }
 /* 手指碰到標籤排且移動就滑出側欄；單點照常選主題 */
@@ -1889,6 +1946,7 @@ carouselPaused = true;
 });
 tagsEl.addEventListener("pointermove", function (e) {
 if (!tagTouch || e.pointerId !== tagTouch.id) return;
+e.preventDefault();
 if (Math.hypot(e.clientX - tagTouch.x, e.clientY - tagTouch.y) > 12) {
 tagTouch.moved = true;
 openRail();
@@ -1908,20 +1966,26 @@ var railDrag = null;
 function railPick(clientY) {
 var r = tagRail.getBoundingClientRect();
 var ratio = Math.max(0, Math.min(1, (clientY - r.top) / r.height));
-var idx = Math.round(ratio * (tagOrder.length - 1));
-if (tagOrder[idx] && tagOrder[idx].tag !== currentTag) selectTag(tagOrder[idx].tag);
+var idx = tagOrder.length > 1 ? (ratio * 100 - 12) / 76 * (tagOrder.length - 1) : 0;
+/* 拖動時只有滑欄選項、橘色漸層、凹陷與深藍點動，首頁與商品不動；放開才切換 */
+positionRailDot(idx);
 }
 tagRail.addEventListener("pointerdown", function (e) {
+e.preventDefault();
 railDrag = e.pointerId;
 tagRail.setPointerCapture(e.pointerId);
 railPick(e.clientY);
 });
 tagRail.addEventListener("pointermove", function (e) {
-if (railDrag === e.pointerId) railPick(e.clientY);
+if (railDrag === e.pointerId) { e.preventDefault(); railPick(e.clientY); }
+});
+[tagsEl, tagRail].forEach(function (el) {
+el.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
 });
 function endRail(e) {
 if (railDrag !== e.pointerId) return;
 railDrag = null;
+if (tagOrder[railPreviewIdx]) selectTag(tagOrder[railPreviewIdx].tag, false);
 setTimeout(closeRail, 250);
 }
 tagRail.addEventListener("pointerup", endRail);
