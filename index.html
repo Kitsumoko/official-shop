@@ -976,9 +976,9 @@ height: 40px; align-items: center; border-bottom: 1px solid var(--border);
 .owner-page .pill-row { margin-top: 16px;}
 .owner-page .pill { white-space: normal; line-height: 1.5;}
 .owner-lock { margin-top: 28px;}
-/* 密碼整頁：只有蝴蝶結跟芝麻開門四個字，不寫後台字樣，
+/* 密碼整頁：只有蝴蝶結跟橘毛子商行五個字，不寫後台字樣，
 不出現小卡、沒有面板背景，就是原先的背景（禮物圖加雪）變模糊，
-蝴蝶結浮在模糊背景上輕輕搖。拉掉蝴蝶結，四個字直排浮上來，
+蝴蝶結浮在模糊背景上輕輕搖。拉掉蝴蝶結，五個字直排浮上來，
 照順序點字就進後台，沒有輸入格、沒有確認鍵（Yang 2026-12-17） */
 body.owner-mode.gate-mode .bg-art,
 body.owner-mode.gate-mode .snow-layer { display: block;}
@@ -987,9 +987,15 @@ filter: blur(24px) saturate(1.08) brightness(1.03);
 transform: scale(1.1);
 }
 body.owner-mode.gate-mode .owner-page { background: transparent;}
+/* 橘毛子商行在畫面正中心（Yang 2026-12-17）：整欄固定滿版
+置中，蝴蝶結的負上邊距讓它不算進置中高度，字欄中心正好
+落在畫面中心，蝴蝶結照舊浮在字上方。整欄不擋點擊，
+只有緞帶跟字本身點得到，關閉鍵和底欄照常能按 */
 .owner-gate {
-max-width: 420px; margin: 7vh auto 0; text-align: center;
-padding: 0 26px; background: transparent; border: 0; box-shadow: none;
+position: fixed; inset: 0; margin: 0; text-align: center;
+display: flex; flex-direction: column; align-items: center;
+justify-content: center; pointer-events: none;
+padding: 0; background: transparent; border: 0; box-shadow: none;
 animation: gate-in 0.55s cubic-bezier(0.3,1.3,0.4,1) both;
 }
 @keyframes gate-in {
@@ -1000,7 +1006,7 @@ to { opacity: 1; transform: translateY(0) scale(1);}
 緞帶比蝴蝶結本身長，上下端不能被繪圖範圍截掉。寬度照比例
 放大、上下負邊距補回來，蝴蝶結在畫面上的大小位置不變 */
 .owner-gate .gate-bow {
-width: 119px; height: auto; margin: -22px 0 -32px;
+width: 119px; height: auto; margin: -151px 0 -32px;
 transform-origin: 50% 28%;
 filter: drop-shadow(0 3px 4px rgba(153,57,85,0.28));
 animation: gate-bow-sway 3.2s ease-in-out infinite alternate;
@@ -1011,11 +1017,11 @@ to { transform: rotate(2.4deg) translateY(-4px);}
 }
 /* 手繪蝴蝶結（Yang 2026-12-17）：一整條緞帶、方結、燕尾尾巴。
 拉左邊右圈先被抽小、拉右邊左圈先被抽小；拉夠遠整個解開、
-繞芝麻開門一圈再飛走，飛的時候掛在最外層，排在選項欄前面 */
+繞橘毛子商行一圈再飛走，飛的時候掛在最外層，排在選項欄前面 */
 .owner-gate .gate-bow {
 position: relative; z-index: 2; overflow: visible;
 touch-action: none; -webkit-tap-highlight-color: transparent;
-/* 放大後的繪圖範圍會蓋到芝麻開門，空白處不能擋點字，
+/* 放大後的繪圖範圍會蓋到橘毛子商行，空白處不能擋點字，
 只有緞帶本身跟結拉得到 */
 pointer-events: none;
 }
@@ -1027,7 +1033,7 @@ animation: none; cursor: grabbing; will-change: transform;
 filter: drop-shadow(0 3px 4px rgba(153,57,85,0.28));
 }
 /* 解開後整條緞帶交給 JS 物理模擬（Yang 2026-12-17）：拉的那端
-帶頭繞芝麻開門一圈再飛走，其餘每一節被拖著飄，畫在全螢幕
+帶頭繞橘毛子商行一圈再飛走，其餘每一節被拖著飄，畫在全螢幕
 圖層上整條完整，不再是固定形狀被搬著繞圈 */
 .owner-gate .gate-bow.bow-untied {
 animation: none; pointer-events: none; filter: none; opacity: 0;
@@ -1038,15 +1044,15 @@ transition: opacity 0.3s ease;
 from { opacity: 0; transform: translateY(-14px) scale(0.7); }
 to { opacity: 1; transform: translateY(0) scale(1); }
 }
-/* 芝麻開門直排（Yang 2026-12-17）：芝、麻、開、門由上到下，
+/* 橘毛子商行直排（Yang 2026-12-17）：橘、毛、子、商、行由上到下，
 不用框，只有字浮在水面上，只浮現一次。密碼改成照順序
-點這四個字，點對的字亮起來，點錯就默默重來、不提醒 */
+點這五個字，點對的字亮起來，點錯就默默重來、不提醒 */
 .gate-surface {
 margin-top: 14px;
 display: flex; justify-content: center;
 transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.3,1.3,0.4,1);
 }
-/* 芝麻開門等蝴蝶結拉掉之後才顯示（Yang 2026-12-17）：
+/* 橘毛子商行等蝴蝶結拉掉之後才顯示（Yang 2026-12-17）：
    拉掉前只有蝴蝶結，字佔著原位但看不見、點不到，版面不跳 */
 .owner-gate:not(.bow-open) .gate-surface {
 opacity: 0; visibility: hidden; pointer-events: none;
@@ -1054,27 +1060,28 @@ transform: translateY(14px) scale(0.98);
 }
 .gate-word {
 position: relative; z-index: 2;
-display: flex; flex-direction: column; align-items: center; gap: 2px;
+display: flex; flex-direction: column; align-items: center; gap: 0;
 }
 .gate-char {
-border: 0; background: transparent; padding: 10px 22px;
+border: 0; background: transparent; padding: 4px 22px;
 font-size: 30px; font-weight: 900; line-height: 1.25;
 color: var(--pink-deep); cursor: pointer;
 text-shadow: 0 1px 0 rgba(255,255,255,0.92), 0 0 16px rgba(233,236,245,0.95);
 -webkit-tap-highlight-color: transparent;
-transition: color 0.18s ease, text-shadow 0.18s ease, transform 0.18s ease;
+transition: color 0.18s ease, text-shadow 0.18s ease;
+position: relative;
 }
-.gate-char:active { transform: scale(0.92);}
+/* 點字不變大也不變色（Yang 2026-12-17） */
+.owner-gate.bow-open .gate-char { pointer-events: auto;}
 .gate-char:focus-visible {
 outline: 2px solid var(--pink); outline-offset: 2px; border-radius: 999px;
 }
-/* 點對的字亮起來（Yang 2026-12-17）：顏色變深、微微放大發光，
+/* 點對的字亮起來（Yang 2026-12-17）：顏色變深發光、不變大，
 知道自己點到第幾個；點錯全部暗回去，不跳提醒 */
 .gate-char.lit {
 color: var(--pine-deep);
 text-shadow: 0 1px 0 rgba(255,255,255,0.95), 0 0 10px rgba(255,255,255,0.95),
 0 0 22px rgba(174,118,166,0.75);
-transform: scale(1.14);
 }
 .owner-gate.bow-open .gate-word { animation: gate-surface-in 0.7s cubic-bezier(0.3,1.35,0.4,1) both;}
 @keyframes gate-surface-in {
@@ -1954,9 +1961,9 @@ height: 40px; align-items: center; border-bottom: 1px solid var(--border);
 .owner-page .pill-row { margin-top: 16px;}
 .owner-page .pill { white-space: normal; line-height: 1.5;}
 .owner-lock { margin-top: 28px;}
-/* 密碼整頁：只有蝴蝶結跟芝麻開門四個字，不寫後台字樣，
+/* 密碼整頁：只有蝴蝶結跟橘毛子商行五個字，不寫後台字樣，
 不出現小卡、沒有面板背景，就是原先的背景（禮物圖加雪）變模糊，
-蝴蝶結浮在模糊背景上輕輕搖。拉掉蝴蝶結，四個字直排浮上來，
+蝴蝶結浮在模糊背景上輕輕搖。拉掉蝴蝶結，五個字直排浮上來，
 照順序點字就進後台，沒有輸入格、沒有確認鍵（Yang 2026-12-17） */
 body.owner-mode.gate-mode .bg-art,
 body.owner-mode.gate-mode .snow-layer { display: block;}
@@ -1965,9 +1972,15 @@ filter: blur(24px) saturate(1.08) brightness(1.03);
 transform: scale(1.1);
 }
 body.owner-mode.gate-mode .owner-page { background: transparent;}
+/* 橘毛子商行在畫面正中心（Yang 2026-12-17）：整欄固定滿版
+置中，蝴蝶結的負上邊距讓它不算進置中高度，字欄中心正好
+落在畫面中心，蝴蝶結照舊浮在字上方。整欄不擋點擊，
+只有緞帶跟字本身點得到，關閉鍵和底欄照常能按 */
 .owner-gate {
-max-width: 420px; margin: 7vh auto 0; text-align: center;
-padding: 0 26px; background: transparent; border: 0; box-shadow: none;
+position: fixed; inset: 0; margin: 0; text-align: center;
+display: flex; flex-direction: column; align-items: center;
+justify-content: center; pointer-events: none;
+padding: 0; background: transparent; border: 0; box-shadow: none;
 animation: gate-in 0.55s cubic-bezier(0.3,1.3,0.4,1) both;
 }
 @keyframes gate-in {
@@ -1978,7 +1991,7 @@ to { opacity: 1; transform: translateY(0) scale(1);}
 緞帶比蝴蝶結本身長，上下端不能被繪圖範圍截掉。寬度照比例
 放大、上下負邊距補回來，蝴蝶結在畫面上的大小位置不變 */
 .owner-gate .gate-bow {
-width: 119px; height: auto; margin: -22px 0 -32px;
+width: 119px; height: auto; margin: -151px 0 -32px;
 transform-origin: 50% 28%;
 filter: drop-shadow(0 3px 4px rgba(153,57,85,0.28));
 animation: gate-bow-sway 3.2s ease-in-out infinite alternate;
@@ -1989,11 +2002,11 @@ to { transform: rotate(2.4deg) translateY(-4px);}
 }
 /* 手繪蝴蝶結（Yang 2026-12-17）：一整條緞帶、方結、燕尾尾巴。
 拉左邊右圈先被抽小、拉右邊左圈先被抽小；拉夠遠整個解開、
-繞芝麻開門一圈再飛走，飛的時候掛在最外層，排在選項欄前面 */
+繞橘毛子商行一圈再飛走，飛的時候掛在最外層，排在選項欄前面 */
 .owner-gate .gate-bow {
 position: relative; z-index: 2; overflow: visible;
 touch-action: none; -webkit-tap-highlight-color: transparent;
-/* 放大後的繪圖範圍會蓋到芝麻開門，空白處不能擋點字，
+/* 放大後的繪圖範圍會蓋到橘毛子商行，空白處不能擋點字，
 只有緞帶本身跟結拉得到 */
 pointer-events: none;
 }
@@ -2005,7 +2018,7 @@ animation: none; cursor: grabbing; will-change: transform;
 filter: drop-shadow(0 3px 4px rgba(153,57,85,0.28));
 }
 /* 解開後整條緞帶交給 JS 物理模擬（Yang 2026-12-17）：拉的那端
-帶頭繞芝麻開門一圈再飛走，其餘每一節被拖著飄，畫在全螢幕
+帶頭繞橘毛子商行一圈再飛走，其餘每一節被拖著飄，畫在全螢幕
 圖層上整條完整，不再是固定形狀被搬著繞圈 */
 .owner-gate .gate-bow.bow-untied {
 animation: none; pointer-events: none; filter: none; opacity: 0;
@@ -2016,15 +2029,15 @@ transition: opacity 0.3s ease;
 from { opacity: 0; transform: translateY(-14px) scale(0.7); }
 to { opacity: 1; transform: translateY(0) scale(1); }
 }
-/* 芝麻開門直排（Yang 2026-12-17）：芝、麻、開、門由上到下，
+/* 橘毛子商行直排（Yang 2026-12-17）：橘、毛、子、商、行由上到下，
 不用框，只有字浮在水面上，只浮現一次。密碼改成照順序
-點這四個字，點對的字亮起來，點錯就默默重來、不提醒 */
+點這五個字，點對的字亮起來，點錯就默默重來、不提醒 */
 .gate-surface {
 margin-top: 14px;
 display: flex; justify-content: center;
 transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.3,1.3,0.4,1);
 }
-/* 芝麻開門等蝴蝶結拉掉之後才顯示（Yang 2026-12-17）：
+/* 橘毛子商行等蝴蝶結拉掉之後才顯示（Yang 2026-12-17）：
    拉掉前只有蝴蝶結，字佔著原位但看不見、點不到，版面不跳 */
 .owner-gate:not(.bow-open) .gate-surface {
 opacity: 0; visibility: hidden; pointer-events: none;
@@ -2032,27 +2045,28 @@ transform: translateY(14px) scale(0.98);
 }
 .gate-word {
 position: relative; z-index: 2;
-display: flex; flex-direction: column; align-items: center; gap: 2px;
+display: flex; flex-direction: column; align-items: center; gap: 0;
 }
 .gate-char {
-border: 0; background: transparent; padding: 10px 22px;
+border: 0; background: transparent; padding: 4px 22px;
 font-size: 30px; font-weight: 900; line-height: 1.25;
 color: var(--pink-deep); cursor: pointer;
 text-shadow: 0 1px 0 rgba(255,255,255,0.92), 0 0 16px rgba(233,236,245,0.95);
 -webkit-tap-highlight-color: transparent;
-transition: color 0.18s ease, text-shadow 0.18s ease, transform 0.18s ease;
+transition: color 0.18s ease, text-shadow 0.18s ease;
+position: relative;
 }
-.gate-char:active { transform: scale(0.92);}
+/* 點字不變大也不變色（Yang 2026-12-17） */
+.owner-gate.bow-open .gate-char { pointer-events: auto;}
 .gate-char:focus-visible {
 outline: 2px solid var(--pink); outline-offset: 2px; border-radius: 999px;
 }
-/* 點對的字亮起來（Yang 2026-12-17）：顏色變深、微微放大發光，
+/* 點對的字亮起來（Yang 2026-12-17）：顏色變深發光、不變大，
 知道自己點到第幾個；點錯全部暗回去，不跳提醒 */
 .gate-char.lit {
 color: var(--pine-deep);
 text-shadow: 0 1px 0 rgba(255,255,255,0.95), 0 0 10px rgba(255,255,255,0.95),
 0 0 22px rgba(174,118,166,0.75);
-transform: scale(1.14);
 }
 .owner-gate.bow-open .gate-word { animation: gate-surface-in 0.7s cubic-bezier(0.3,1.35,0.4,1) both;}
 @keyframes gate-surface-in {
@@ -7161,7 +7175,7 @@ overlay.querySelector("#terms-agree").addEventListener("click", function () {
 submitOrder(overlay);
 });
 }
-/* 店主入口：拉開粉色蝴蝶結，照順序點芝麻開門四個字，過了才進後台整頁。
+/* 店主入口：拉開粉色蝴蝶結，照順序點橘毛子商行五個字，過了才進後台整頁。
 這是公開靜態頁，點字順序只比對雜湊值、把後台藏起來，不是伺服器端驗證。 */
 var PUBLIC_URL = "https://kitsumoko.github.io/jumaozi-shop/";
 /* 蝴蝶結裡面是整頁：後台頁換掉整個畫面，不跳小卡 */
@@ -7200,8 +7214,8 @@ document.addEventListener("keydown", function (e) {
 if (e.key === "Escape" && !ownerView.hidden) leaveOwnerPage();
 });
 /* 點字順序的每一截雜湊（Yang 2026-12-17）：點對一字亮一字，
-四個都對就進後台；順序本身不寫在程式裡 */
-var OWNER_GATE_HASHES = [211010, 7001602, 231093501, 3331156520];
+順序點完就進後台，不限制點幾下；順序本身不寫在程式裡 */
+var OWNER_GATE_HASHES = [204797, 6785912, 223956926, 3095646154, 3372098650, 3905096426];
 function pinHash(s) {
 var h = 5381;
 for (var i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0;
@@ -7211,7 +7225,7 @@ return h;
 進結、繞右圈、回結、繞左圈、回結、從右邊尾巴出來，整條
 只有一條線，解開後也是一整條波浪緞帶，不會斷成兩半。
 拉左邊尾巴，右邊的圈先被抽小穿過結（左尾跟右圈是同一段
-緞帶），接著左圈鬆脫展開，結打開，芝麻開門浮現，
+緞帶），接著左圈鬆脫展開，結打開，橘毛子商行浮現，
 整條緞帶繞它一圈再飛走，讓 Yang 打密碼。拉右邊反過來 */
 /* 緞帶空心（Yang 2026-12-17）：中間不填白，只留線框，
 背景直接透出來；pointer-events all 讓空心裡面一樣拉得到 */
@@ -7361,7 +7375,7 @@ bow.classList.remove("bow-dragging");
 bow.style.transform = "";
 if (navigator.vibrate) navigator.vibrate(15);
 var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-/* 芝麻開門先浮現，緞帶才繞著它飛（Yang 2026-12-17） */
+/* 橘毛子商行先浮現，緞帶才繞著它飛（Yang 2026-12-17） */
 if (onUntie) setTimeout(onUntie, reduced ? 0 : 140);
 if (reduced) {
 bow.classList.add("bow-untied");
@@ -7375,7 +7389,7 @@ return;
 }
 /* 抽掉之後整條緞帶交給物理模擬（Yang 2026-12-17）：不是固定
 形狀被搬著繞圈。緞帶是一條有長度、會受重力跟空氣阻力的繩，
-拉的那一端帶頭繞芝麻開門一圈再往拉的那邊飛走，其餘每一節
+拉的那一端帶頭繞橘毛子商行一圈再往拉的那邊飛走，其餘每一節
 被前一節拖著走，轉彎時自然落後、甩尾、起波浪，形狀每一格
 都不同。畫在全螢幕的圖層上，整條線完整，不會被上下截掉 */
 if (!lastCenter) renderParts(st);
@@ -7683,14 +7697,15 @@ var page = enterOwnerPage(
 '<div class="owner-head"><span style="flex:1"></span>' +
 '<button type="button" class="close-btn" id="gate-close" aria-label="關閉">✕</button></div>' +
 '<div class="owner-gate">' + BOW_SVG +
-/* 芝麻開門直排、不用框（Yang 2026-12-17）：芝、麻、開、門
-   由上到下，只有字、只浮現一次，密碼就是照順序點這四個字 */
+/* 橘毛子商行直排、不用框（Yang 2026-12-17）：橘、毛、子、商、行
+   由上到下，只有字、只浮現一次，密碼就是照順序點這五個字 */
 '<div class="gate-surface" id="gate-surface">' +
-'<div class="gate-word" role="group" aria-label="芝麻開門">' +
-'<button type="button" class="gate-char" data-char="芝">芝</button>' +
-'<button type="button" class="gate-char" data-char="麻">麻</button>' +
-'<button type="button" class="gate-char" data-char="開">開</button>' +
-'<button type="button" class="gate-char" data-char="門">門</button>' +
+'<div class="gate-word" role="group" aria-label="橘毛子商行">' +
+'<button type="button" class="gate-char" data-char="橘">橘</button>' +
+'<button type="button" class="gate-char" data-char="毛">毛</button>' +
+'<button type="button" class="gate-char" data-char="子">子</button>' +
+'<button type="button" class="gate-char" data-char="商">商</button>' +
+'<button type="button" class="gate-char" data-char="行">行</button>' +
 '</div>' +
 '</div>' +
 '</div></div>', "橘毛子商行");
@@ -7702,9 +7717,10 @@ var gate = page.querySelector(".owner-gate");
 if (!gate || gate.classList.contains("bow-open")) return;
 gate.classList.add("bow-open");
 });
-/* 點字開門（Yang 2026-12-17）：照順序點對就亮起來，四個都對
+/* 點字開門（Yang 2026-12-17）：照順序點對就亮起來，順序點完
 直接進後台，沒有確認鍵；點錯全部暗回去默默重來，不提醒。
-點錯的那一字如果正好是順序的第一個，就從它重新開始算 */
+點錯的那一字如果正好是順序的第一個，就從它重新開始算。
+不限制點幾下（Yang 2026-12-17）：可以一直點，不用記次數 */
 var tapped = "";
 var chars = page.querySelectorAll(".gate-char");
 function clearLit() {
@@ -7719,9 +7735,9 @@ btn.classList.add("lit");
 if (tapped.length === OWNER_GATE_HASHES.length) {
 ownerUnlocked = true;
 openOwnerPanel();
-}
 return;
 }
+} else {
 clearLit();
 var first = btn.getAttribute("data-char");
 if (pinHash(first) === OWNER_GATE_HASHES[0]) {
@@ -7729,6 +7745,7 @@ tapped = first;
 btn.classList.add("lit");
 } else {
 tapped = "";
+}
 }
 });
 });
