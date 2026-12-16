@@ -146,8 +146,9 @@ border: 0; border-radius: 10px; padding: 8px 16px; flex: none;
 font-size: 13px; font-weight: 900;
 box-shadow: 0 4px 14px rgba(74,106,138,0.2);
 }
+/* 側欄層級在浮標（購物車、私訊、購買流程）與底欄之下，展開時不擋按鈕（Yang 2026-12-16） */
 .tag-rail {
-position: fixed; top: 50%; right: 0; z-index: 60; width: 126px; height: min(62vh, 520px);
+position: fixed; top: 50%; right: 0; z-index: 35; width: 126px; height: min(62vh, 520px);
 transform: translate(calc(100% + 64px), -50%); visibility: hidden;
 transition: transform 0.35s cubic-bezier(0.3,1.2,0.4,1), visibility 0s linear 0.35s;
 padding: 22px 16px 22px 46px; box-sizing: border-box; border-radius: 28px;
@@ -165,7 +166,7 @@ pointer-events: none;
 .tag-rail-labels { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; justify-content: space-around;}
 .tag-rail-label {
 border: 0; background: transparent; text-align: left; padding: 6px 0;
-font-size: 14px; font-weight: 900; color: #555a7a; word-break: break-word;
+font-size: 13px; font-weight: 900; color: #555a7a; word-break: break-word;
 transform-origin: left center; transition: color 0.15s ease, opacity 0.15s ease; will-change: transform;
 }
 .tag-rail-label[aria-pressed="true"] { color: #4a6a8a;}
@@ -1567,11 +1568,15 @@ var when = (d.getMonth() + 1) + "/" + d.getDate() + " " +
 String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + " 截止";
 return { closed: days < 0, text: days >= 0? when + "（剩 " + days + " 天）": when + "（已截止）"};
 }
+/* 下單時LINE匿名與電子郵件兩個都必填（Yang 2026-12-16）：
+紅字只列還沒寫的，缺哪個寫哪個，兩個都缺就兩個都列 */
 function contactError() {
-if (!customer.name.trim() &&!customer.email.trim()) return "LINE社群匿名或電子郵件至少填一個，填一個就可以";
-if (customer.email.trim() &&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email.trim()))
-return customer.name.trim()? "電子郵件格式不正確，請修正或清空": "電子郵件格式不正確，或改填LINE社群匿名";
-return "";
+var missing = [];
+if (!customer.name.trim()) missing.push("缺LINE匿名");
+if (!customer.email.trim()) missing.push("缺電子郵件");
+else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email.trim()))
+missing.push("電子郵件格式不正確，請修正");
+return missing.join("、");
 }
 
 /* 聲音引擎：按鍵、Message Pop、第一顆橘子落地共用同一個 AudioContext。
@@ -2071,7 +2076,7 @@ tagRailDot.style.transform = "translateY(-50%) scale(" +
 tagRailLabels.querySelectorAll(".tag-rail-label").forEach(function (b, i) {
 var dist = Math.min(1, Math.abs(i - idx));
 b.setAttribute("aria-pressed", i === Math.round(idx) ? "true" : "false");
-b.style.transform = "scale(" + (1.38 - dist * 0.46).toFixed(3) + ")";
+b.style.transform = "scale(" + (1.15 - dist * 0.23).toFixed(3) + ")";
 b.style.opacity = (1 - dist * 0.35).toFixed(3);
 b.style.color = dist < 0.5 ? "#4a6a8a" : "#555a7a";
 });
@@ -4303,7 +4308,7 @@ function contactBlocked(root, errEl) {
 syncContactFields(root);
 var cErr = contactError();
 if (!cErr) return false;
-var target = root.querySelector(cErr.indexOf("至少填一個") >= 0 ? ".sync-name" : ".sync-email");
+var target = root.querySelector(!customer.name.trim() ? ".sync-name" : ".sync-email");
 showOrderError(errEl, cErr, target);
 return true;
 }
