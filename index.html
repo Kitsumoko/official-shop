@@ -158,13 +158,13 @@ touch-action: none; overscroll-behavior: none;
 .tag-rail-label {
 border: 0; background: transparent; text-align: left; padding: 6px 0;
 font-size: 14px; font-weight: 900; color: #555a7a; word-break: break-word;
-transform-origin: left center; transition: transform 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+transform-origin: left center; transition: color 0.15s ease, opacity 0.15s ease; will-change: transform;
 }
 .tag-rail-label[aria-pressed="true"] { color: #4a6ad8;}
 .tag-rail-dot {
 position: absolute; right: -20px; z-index: 2; width: 40px; height: 40px; border-radius: 50%;
 border: 0; background: #23255d; color: #fff; font-size: 17px; font-weight: 900;
-transform: translateY(-50%); touch-action: none; box-shadow: 0 6px 16px rgba(35,37,93,0.4);
+transform: translateY(-50%); transform-origin: center; will-change: transform, top; touch-action: none; box-shadow: 0 6px 16px rgba(35,37,93,0.4);
 }
 @keyframes grid-slide-up { from { transform: translateY(46px); opacity: 0.25;} to { transform: none; opacity: 1;}}
 @keyframes grid-slide-down { from { transform: translateY(-46px); opacity: 0.25;} to { transform: none; opacity: 1;}}
@@ -1908,21 +1908,62 @@ document.getElementById("tag-rail-stop-b").setAttribute("offset", Math.max(0, fr
 document.getElementById("tag-rail-stop-orange").setAttribute("offset", frac);
 document.getElementById("tag-rail-stop-c").setAttribute("offset", Math.min(1, frac + 0.05));
 }
-function positionRailDot(idx) {
-if (typeof idx !== "number") idx = Math.max(0, tagOrder.findIndex(function (t) { return t.tag === currentTag; }));
-idx = Math.max(0, Math.min(tagOrder.length - 1, idx));
-railPreviewIdx = Math.round(idx);
+/* 圈圈像液體一樣連著過去（Yang 2026-12-16）：點選或手指拖到哪，
+圈圈不瞬移，用彈簧帶著速度流過去，移動越快拉得越長越扁，
+凹陷、橘色漸層與標籤放大都跟著圈圈當下位置一起活動，
+接近定位輕輕過衝再回彈成圓形；拖到一半改點別處，
+就帶著當下速度連著流過去 */
+var railDotIdx = 0, railDotTarget = 0, railDotVel = 0;
+var railDotRaf = null, railDotLast = 0, railDotInit = false;
+function renderRailDot(idx) {
 var pct = tagOrder.length > 1 ? 12 + idx * (76 / (tagOrder.length - 1)) : 50;
 tagRailDot.style.top = pct + "%";
-/* 滑到哪個主題標籤就放大，不是它就縮小，連續跟著手指位置 */
+var stretch = Math.min(0.45, Math.abs(railDotVel) * 0.055);
+tagRailDot.style.transform = "translateY(-50%) scale(" +
+(1 - stretch * 0.55).toFixed(3) + ", " + (1 + stretch).toFixed(3) + ")";
+/* 圈圈流到哪個主題標籤就放大，不是它就縮小，連續跟著圈圈位置 */
 tagRailLabels.querySelectorAll(".tag-rail-label").forEach(function (b, i) {
 var dist = Math.min(1, Math.abs(i - idx));
-b.setAttribute("aria-pressed", i === railPreviewIdx ? "true" : "false");
+b.setAttribute("aria-pressed", i === Math.round(idx) ? "true" : "false");
 b.style.transform = "scale(" + (1.38 - dist * 0.46).toFixed(3) + ")";
 b.style.opacity = (1 - dist * 0.35).toFixed(3);
 b.style.color = dist < 0.5 ? "#4a6ad8" : "#555a7a";
 });
 drawRailShape(pct);
+}
+function railDotStep(ts) {
+var dt = Math.min(0.032, Math.max(0.001, (ts - (railDotLast || ts)) / 1000));
+railDotLast = ts;
+var accel = (railDotTarget - railDotIdx) * 220 - railDotVel * 21;
+railDotVel += accel * dt;
+railDotIdx += railDotVel * dt;
+if (Math.abs(railDotTarget - railDotIdx) < 0.0015 && Math.abs(railDotVel) < 0.02) {
+railDotIdx = railDotTarget;
+railDotVel = 0;
+renderRailDot(railDotIdx);
+railDotRaf = null;
+railDotLast = 0;
+return;
+}
+renderRailDot(railDotIdx);
+railDotRaf = requestAnimationFrame(railDotStep);
+}
+function positionRailDot(idx) {
+if (typeof idx !== "number") idx = Math.max(0, tagOrder.findIndex(function (t) { return t.tag === currentTag; }));
+idx = Math.max(0, Math.min(tagOrder.length - 1, idx));
+railPreviewIdx = Math.round(idx);
+railDotTarget = idx;
+if (!railDotInit || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+railDotInit = true;
+railDotIdx = idx;
+railDotVel = 0;
+renderRailDot(railDotIdx);
+return;
+}
+if (!railDotRaf) {
+railDotLast = 0;
+railDotRaf = requestAnimationFrame(railDotStep);
+}
 }
 positionRailDot();
 function openRail() {
@@ -1986,7 +2027,8 @@ function endRail(e) {
 if (railDrag !== e.pointerId) return;
 railDrag = null;
 if (tagOrder[railPreviewIdx]) selectTag(tagOrder[railPreviewIdx].tag, false);
-setTimeout(closeRail, 250);
+/* 等圈圈像液體流到定位再收起側欄，不切斷活動 */
+setTimeout(closeRail, Math.abs(railDotTarget - railDotIdx) > 0.05 ? 560 : 250);
 }
 tagRail.addEventListener("pointerup", endRail);
 tagRail.addEventListener("pointercancel", endRail);
