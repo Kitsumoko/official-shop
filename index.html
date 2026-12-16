@@ -11,14 +11,17 @@
 <meta property="og:description" content="LINE官方帳號@367gitns" />
 <meta property="og:url" content="https://kitsumoko.github.io/official-shop/#shop" />
 <meta property="og:site_name" content="橘毛子商行" />
-<meta property="og:image" content="https://kitsumoko.github.io/official-shop/assets/og-shop-home.png?v=20261217-shop-link" />
+<meta property="og:image" content="https://kitsumoko.github.io/official-shop/assets/og-shop-preview-20261217.jpg" />
+<meta property="og:image:secure_url" content="https://kitsumoko.github.io/official-shop/assets/og-shop-preview-20261217.jpg" />
+<meta property="og:image:type" content="image/jpeg" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="橘毛子 ｜ 預購下單" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="橘毛子 ｜ 預購下單" />
 <meta name="twitter:description" content="LINE官方帳號@367gitns" />
-<meta name="twitter:image" content="https://kitsumoko.github.io/official-shop/assets/og-shop-home.png?v=20261217-shop-link" />
+<meta name="twitter:image" content="https://kitsumoko.github.io/official-shop/assets/og-shop-preview-20261217.jpg" />
+<link rel="image_src" href="https://kitsumoko.github.io/official-shop/assets/og-shop-preview-20261217.jpg" />
 <meta name="theme-color" content="#CCD6EB" />
 <!-- 三頁都要放 Logo（Yang 2026-12-17）：每頁圖示網址帶自己頁名，
 瀏覽器才會把 Logo 記到那一頁的紀錄上，交易說明不再變地球 -->
@@ -2110,9 +2113,10 @@ width: min(30vw, 118px); aspect-ratio: 1; border-radius: 50%;
 display: flex; align-items: center; justify-content: center;
 background: radial-gradient(circle at 32% 28%, rgba(255,255,255,0.94),
 rgba(233,236,245,0.8) 58%, rgba(204,214,235,0.74));
-border: 2px solid rgba(153,57,85,0.5);
-box-shadow: 0 18px 44px rgba(124,45,71,0.28), inset 0 1px 0 #ffffff,
-inset 0 0 0 5px rgba(255,255,255,0.28);
+/* 圓不要框（Yang 2026-12-17）：不畫邊框、不用內圈框線陰影，
+只留圓本身跟外面的柔和影子 */
+border: 0; outline: none;
+box-shadow: 0 18px 44px rgba(124,45,71,0.28);
 backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 animation: gate-circle-pop 0.5s cubic-bezier(0.3,1.45,0.4,1) both;
 }
@@ -3039,6 +3043,9 @@ if (el && el.getAttribute && el.getAttribute("aria-hidden") === "true") return n
 /* 選單的查訂單只留第一顆橘子落地那一聲，第二個聲音（按鍵聲）
 取消：這顆按鈕本身永遠不播按鍵聲，免得變兩聲 */
 if (el && el.id === "tab-track") return null;
+/* 橘毛子商行五個字點選不能有聲音（Yang 2026-12-17）：有聲別人就
+知道這幾個字可以做什麼，點字全程靜音，其他按鍵聲音照舊 */
+if (el && el.classList && el.classList.contains("gate-char")) return null;
 return el;
 }
 /* 滑動不小心點到不要有音效：按下先不播，放開時確認是點按
