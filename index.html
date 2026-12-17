@@ -136,7 +136,7 @@ position: absolute; left: 50%; top: 106px; transform: translateX(-50%);
 white-space: nowrap; margin: 0;
 font-family: "Zen Maru Gothic", "Noto Sans TC", sans-serif;
 font-size: clamp(30px, 7vw, 44px); font-weight: 900; line-height: 1.15;
-letter-spacing: 0.06em; color: var(--ink);
+letter-spacing: 0.06em; color: #2c4a73;
 text-shadow: 0 1px 0 rgba(255,255,255,0.85), 0 0 18px rgba(233,236,245,0.9);
 }
 .subtitle {
@@ -1117,7 +1117,7 @@ position: absolute; left: 50%; top: 106px; transform: translateX(-50%);
 white-space: nowrap; margin: 0;
 font-family: "Zen Maru Gothic", "Noto Sans TC", sans-serif;
 font-size: clamp(30px, 7vw, 44px); font-weight: 900; line-height: 1.15;
-letter-spacing: 0.06em; color: var(--ink);
+letter-spacing: 0.06em; color: #2c4a73;
 text-shadow: 0 1px 0 rgba(255,255,255,0.85), 0 0 18px rgba(233,236,245,0.9);
 }
 .subtitle {
@@ -2128,13 +2128,11 @@ animation: gate-circle-pop 0.5s cubic-bezier(0.3,1.45,0.4,1) both;
 }
 .gate-circle-input {
 width: 80%; border: 0; border-radius: 0;
-border-bottom: 2px solid rgba(153,57,85,0.45);
 background: transparent; text-align: center;
 font-size: 18px; font-weight: 900; letter-spacing: 0.04em;
 color: var(--pink-deep); padding: 4px 1px 6px; outline: none;
 -webkit-appearance: none; appearance: none;
 }
-.gate-circle-input:focus { border-bottom-color: var(--pink);}
 @media (prefers-reduced-motion: reduce) {
 .gate-circle, .gate-circle.shake { animation: none;}
 }
@@ -2559,6 +2557,25 @@ animation: none;
 .sticker-card { transition: none;}
 .bottom-nav button svg, .bottom-nav a svg { transition: none;}
 }
+
+/* 底欄跟浮標固定（Yang 2026-12-17）：整頁不再跟著橡皮筋下拉，
+   只有中間內容在 .page-scroll 裡捲，底欄、購物車／私訊／購買流程
+   浮標都在捲動區外面獨立固定，下拉時完全不動、也不再用位移推回去。
+   下拉重刷那根白色直線也跟著整頁橡皮筋一起關掉，不會再出現 */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; overscroll-behavior-y: none; background: #CCD6EB; }
+body { padding-bottom: 0; }
+.page-scroll {
+  position: fixed; inset: 0; z-index: 1;
+  overflow-y: auto; overflow-x: hidden;
+  overscroll-behavior: none; overscroll-behavior-y: none;
+  background: #CCD6EB;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding-bottom: calc(150px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+}
+html.rail-open .page-scroll { overflow: hidden; }
+/* 查我的訂單、首頁橘毛子商行標題改深藍色，跟主體淺紫藍色系同一家（Yang 2026-12-17） */
+.track-head h2, header.shop h1 { color: #2c4a73; }
 </style>
 </head>
 <body>
@@ -2566,6 +2583,7 @@ animation: none;
 <div class="snow-layer" id="snow" aria-hidden="true"></div>
 <canvas id="drop-canvas" aria-hidden="true" hidden></canvas>
 
+<div class="page-scroll" id="page-scroll">
 <div class="wrap">
 <header class="shop">
 <div class="shop-header-inner" id="shop-header-inner">
@@ -2722,6 +2740,7 @@ animation: none;
 LINE 官方帳號 <a href="https://lin.ee/wtnLMEJ" target="_blank" rel="noreferrer">@367gitns</a>
 </footer>
 </div>
+</div>
 
 <!-- 主題調整側欄放在分頁外面：分頁滑入動畫的 transform 會讓裡面的 fixed 改以分頁為基準，側欄就會歪到下面（Yang 2026-12-16） -->
 <div class="tag-rail" id="tag-rail" aria-hidden="true">
@@ -2800,6 +2819,60 @@ LINE 官方帳號 <a href="https://lin.ee/wtnLMEJ" target="_blank" rel="noreferr
 </button>
 
 <script>
+/* 內容捲動區（Yang 2026-12-17）：整頁不捲、只有這區捲，
+   底欄跟浮標在這區外面固定。捲到最上再往下拉、捲到最下再往上推時
+   直接擋住，不讓整頁橡皮筋把底欄帶走，也不會出現下拉重刷的白線 */
+var pageScroll = document.getElementById("page-scroll");
+(function lockPageOverscroll() {
+if (!pageScroll) return;
+var startY = null, startX = null, lastY = null;
+document.addEventListener("touchstart", function (e) {
+if (e.touches.length === 1) {
+startY = lastY = e.touches[0].clientY;
+startX = e.touches[0].clientX;
+} else { startY = null; startX = null; lastY = null; }
+}, { passive: true, capture: true });
+document.addEventListener("touchmove", function (e) {
+if (startY === null || e.touches.length !== 1) return;
+var y = e.touches[0].clientY;
+var dy = y - lastY;
+var totalDy = y - startY;
+var totalDx = e.touches[0].clientX - startX;
+lastY = y;
+if (!dy) return;
+/* 橫向手勢（分類標籤橫滑）不擋；一開始就往下／往上拉的，
+   從第一下就擋，不要等瀏覽器先啟動橡皮筋才擋，那時已來不及，
+   白線跟底欄位移都是橡皮筋啟動後才出現的（Yang 2026-12-17） */
+if (Math.abs(totalDy) <= Math.abs(totalDx) && Math.abs(totalDy) < 24) return;
+/* 裡面自己能捲的區（後台表格、商品彈窗）先讓它捲，
+   捲到邊就擋住，不讓捲動外傳到整頁橡皮筋 */
+var el = e.target;
+var insidePage = false;
+while (el) {
+if (el === pageScroll) { insidePage = true; break; }
+if (el instanceof HTMLElement) {
+var oy = window.getComputedStyle(el).overflowY;
+if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight + 1) {
+var canTowardTop = el.scrollTop > 0;
+var canTowardBottom = el.scrollTop < el.scrollHeight - el.clientHeight - 1;
+if ((dy > 0 && canTowardTop) || (dy < 0 && canTowardBottom)) return;
+e.preventDefault();
+return;
+}
+}
+el = el.parentElement;
+}
+/* 手指落在捲動區外面（底欄、浮標、蝴蝶結）往下拉／往上推：
+   直接擋住，整頁不准跟著動 */
+if (!insidePage) { e.preventDefault(); return; }
+var atTop = pageScroll.scrollTop <= 0;
+var atBottom = pageScroll.scrollTop >= pageScroll.scrollHeight - pageScroll.clientHeight - 1;
+if ((dy > 0 && atTop) || (dy < 0 && atBottom)) e.preventDefault();
+}, { passive: false, capture: true });
+function resetTouch() { startY = null; startX = null; lastY = null; }
+document.addEventListener("touchend", resetTouch, { passive: true, capture: true });
+document.addEventListener("touchcancel", resetTouch, { passive: true, capture: true });
+})();
 /* 背景尺寸鎖定：進頁面時把背景寬高鎖成像素，滑動造成工具列
 伸縮（只有高度變）時不更新，背景圖不放大、不位移；
 寬度改變（轉向／視窗大小）才重新鎖。手機用螢幕高度鎖，
@@ -3139,23 +3212,21 @@ var ticking = false;
 function onScroll(e) {
 var t = e && e.target;
 /* 彈窗、後台表格自己捲不算首頁捲動，背景定住不要跟著滑 */
-if (t instanceof HTMLElement && t.closest(".sheet-body, .order-scroll, .perf-scroll, .overlay")) return;
+if (t instanceof HTMLElement && t !== pageScroll) return;
 if (ticking) return;
 ticking = true;
 requestAnimationFrame(function () {
 ticking = false;
-var y = t instanceof HTMLElement && t !== document.documentElement && t !== document.body
-? t.scrollTop
-: (document.scrollingElement ? document.scrollingElement.scrollTop : window.scrollY);
+var y = pageScroll ? pageScroll.scrollTop : 0;
 apply(y || 0);
 });
 }
-apply(window.scrollY || 0);
+apply(pageScroll ? pageScroll.scrollTop : 0);
 window.addEventListener("scroll", onScroll, { passive: true });
 document.addEventListener("scroll", onScroll, { passive: true, capture: true });
 window.addEventListener("resize", function () {
 progress = -1;
-apply(window.scrollY || 0);
+apply(pageScroll ? pageScroll.scrollTop : 0);
 });
 })();
 
@@ -3611,7 +3682,7 @@ document.getElementById("tab-track").setAttribute("aria-selected", which === "tr
 document.getElementById("tab-terms").setAttribute("aria-selected", which === "terms"? "true": "false");
 document.getElementById("tab-owner").setAttribute("aria-selected", "false");
 if (typeof syncNavBubble === "function") syncNavBubble();
-window.scrollTo({ top: 0});
+if (pageScroll) pageScroll.scrollTop = 0;
 /* 新頁面從底欄泡泡滑去的方向滑入 */
 if (prevTab!== which && TAB_ORDER[prevTab] !== undefined) {
 var viewEl = which === "shop"? shopView: which === "track"? trackView: termsView;
@@ -3661,6 +3732,8 @@ if (which) showTab(which);
 var bottomNav = document.querySelector(".bottom-nav");
 var navBubble = bottomNav.querySelector(".nav-bubble");
 var navBgPath = bottomNav.querySelector(".nav-bg-path");
+/* 底欄跟浮標在捲動區外面獨立固定（Yang 2026-12-17）：
+   整頁橡皮筋下拉已關掉，底欄不再需要任何位移補償 */
 var navTabEls = [document.getElementById("tab-shop"), document.getElementById("tab-track"),
 document.getElementById("tab-terms"),
 document.getElementById("tab-owner")];
@@ -4118,6 +4191,13 @@ var segName = (o.segment || "").replace(/（各國）/g, "").trim();
 這種標籤一律退回已出貨歷史（Yang 2026-12-16 還是有欸） */
 if (segName && !/^\d{4}年\d{1,2}月已出貨$/.test(segName)) return segName;
 return "已出貨歷史";
+}
+/* 查訂單區塊標題不寫即將賣貨便出貨，改寫出貨中，跟711欄
+寫的一樣（Yang 2026-12-17更正）。只改標題顯示文字，
+分組、筆數、總額照原本不動，也不跟711欄寫出貨中的
+區塊合併成一組 */
+function trackGroupDisplayName(name) {
+return String(name || "").replace(/即將賣貨便出貨/g, "出貨中");
 }
 /* 群組排序照對外寄出時間本身：2026/12/20、12/24出貨、12月底、
 1月初這種都認，月底／月中／月初換成大概日期排先後。
@@ -4798,8 +4878,8 @@ Math.round(o.paid).toLocaleString("en-US") + "</span>" +
 }).join("");
 return '<section class="track-group" id="' +
 (historyMode ? "shipped-history-group-" : "track-group-") + gi +
-'" aria-label="' + esc(g.name) + ' 的訂單">' +
-'<div class="track-group-head"><h3>' + esc(g.name) +
+'" aria-label="' + esc(trackGroupDisplayName(g.name)) + ' 的訂單">' +
+'<div class="track-group-head"><h3>' + esc(trackGroupDisplayName(g.name)) +
 '<span class="track-group-count">' + g.items.length + " 筆</span></h3>" +
 (ready
 ? '<p class="track-group-total">總額 <b>' + money(Math.round(g.total)) + "</b></p>"
@@ -4853,9 +4933,9 @@ osc.stop(t + 0.055);
 function initTrackDial(focus) {
 if (trackDialCleanup) { trackDialCleanup(); trackDialCleanup = null; }
 var entries = lastTrackGroups.map(function (g, gi) {
-return { name: g.name, count: g.items.length, elId: "track-group-" + gi };
+return { name: trackGroupDisplayName(g.name), count: g.items.length, elId: "track-group-" + gi };
 }).concat(lastHistoryGroups.map(function (g, gi) {
-return { name: g.name, count: g.items.length, elId: "shipped-history-group-" + gi };
+return { name: trackGroupDisplayName(g.name), count: g.items.length, elId: "shipped-history-group-" + gi };
 }));
 if (entries.length < 2) return;
 var dialItems = entries.map(function (en, gi) {
@@ -4983,8 +5063,10 @@ function scrollToGroup(i) {
 var group = document.getElementById(entries[i].elId);
 if (!group) return;
 programmaticUntil = Date.now() + 800;
-var top = group.getBoundingClientRect().top + window.scrollY - 16;
-window.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? "auto" : "smooth" });
+var top = pageScroll
+? group.getBoundingClientRect().top - pageScroll.getBoundingClientRect().top + pageScroll.scrollTop - 16
+: group.getBoundingClientRect().top - 16;
+if (pageScroll) pageScroll.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? "auto" : "smooth" });
 group.classList.remove("flash");
 void group.offsetWidth;
 group.classList.add("flash");
@@ -5104,7 +5186,7 @@ for (var i = 0; i < count; i++) {
 var group = document.getElementById(entries[i].elId);
 if (group && group.getBoundingClientRect().top <= 120) idx = i;
 }
-if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4)
+if (pageScroll && pageScroll.scrollTop + pageScroll.clientHeight >= pageScroll.scrollHeight - 4)
 idx = count - 1;
 if (idx !== current) {
 current = idx;
@@ -5113,10 +5195,10 @@ animateTo(idx);
 }
 });
 }
-window.addEventListener("scroll", onScroll, { passive: true });
+if (pageScroll) pageScroll.addEventListener("scroll", onScroll, { passive: true });
 window.addEventListener("resize", onScroll, { passive: true });
 trackDialCleanup = function () {
-window.removeEventListener("scroll", onScroll);
+if (pageScroll) pageScroll.removeEventListener("scroll", onScroll);
 window.removeEventListener("resize", onScroll);
 cancelAnimationFrame(animId);
 clearTimeout(transientTimer);
@@ -5948,6 +6030,7 @@ restoreFlipCard();
 modalClosing = false;
 modalRoot.innerHTML = '<div class="overlay" role="dialog" aria-label="' + esc(label) + '">' + html + "</div>";
 document.body.style.overflow = "hidden";
+if (pageScroll) pageScroll.style.overflowY = "hidden";
 var overlay = modalRoot.firstChild;
 overlay.addEventListener("click", function (e) { if (e.target === overlay) closeModal();});
 var closeBtn = overlay.querySelector("[data-close]");
@@ -5987,6 +6070,7 @@ if (finished) return;
 finished = true;
 modalRoot.innerHTML = "";
 document.body.style.overflow = "";
+if (pageScroll) pageScroll.style.overflowY = "";
 restoreFlipCard();
 modalClosing = false;
 }
@@ -6000,6 +6084,7 @@ return;
 }
 modalRoot.innerHTML = "";
 document.body.style.overflow = "";
+if (pageScroll) pageScroll.style.overflowY = "";
 restoreFlipCard();
 }
 document.addEventListener("keydown", function (e) {
@@ -6606,13 +6691,14 @@ var overlay = openModal(
 '<span class="pill orange">不含稅運</span>' +
 '<span class="pill brown">定金 NT$2,000</span>' +
 '<span class="pill deadline">只剩1件</span>' +
+'<span class="pill">賣貨便3月第3週～最後1週出貨</span>' +
 '</p></div>' +
 '<button type="button" class="close-btn" data-close aria-label="關閉商品">✕</button>' +
 '</div>' +
 '<div class="sheet-body">' +
 '<img class="detail-img" src="' + BTS_JAPAN_IMGS["bts-jimin-jersey"] + '" alt="BTS Jimin 日巡球衣商品圖" style="object-fit:contain;background:#fff" />' +
 '<p style="font-size:24px;font-weight:900;color:var(--orange-ink);margin:10px 0 0">NT$2,456<span style="font-size:14px;font-weight:700;color:var(--dim);margin-left:8px">不含稅運</span></p>' +
-'<p style="font-size:14px;line-height:1.8;color:var(--dim);margin:6px 0 0">Jimin 日巡球衣 1件，等待有緣人。定金 NT$2,000，不含稅運。</p>' +
+'<p style="font-size:14px;line-height:1.8;color:var(--dim);margin:6px 0 0">Jimin 日巡球衣 1件，等待有緣人。定金 NT$2,000，不含稅運。<br>賣貨便3月第3週～最後1週出貨。</p>' +
 contactFieldsHtml("bts-jimin") +
 '</div>' +
 '<div class="sheet-foot">' +
@@ -7330,7 +7416,7 @@ requestAnimationFrame(function () { syncNavBubble();});
 ownerView.innerHTML = html;
 ownerView.setAttribute("aria-label", label);
 ownerView.hidden = false;
-window.scrollTo({ top: 0});
+if (pageScroll) pageScroll.scrollTop = 0;
 return ownerView;
 }
 function leaveOwnerPage() {
@@ -7848,7 +7934,7 @@ var page = enterOwnerPage(
 '</form></div>' +
 '</div></div>', "橘毛子商行");
 document.body.classList.add("gate-mode");
-window.scrollTo({ top: 0});
+if (pageScroll) pageScroll.scrollTop = 0;
 page.querySelector("#gate-close").addEventListener("click", leaveOwnerPage);
 initBowPull(page, function () {
 var gate = page.querySelector(".owner-gate");
