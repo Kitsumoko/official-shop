@@ -4854,7 +4854,7 @@ group.sortKey = historyMode ? -sortValue : sortValue;
 group.items.push(o);
 var soon = !historyMode && (shippingNow || trackShipLabel(o) === "即將出貨");
 if (soon) group.soonCount += 1;
-group.total += orderFinal(o);
+if (historyMode || shippingNow || trackShipLabel(o) === "即將出貨" || /CM[0-9]|已登記在其他排/.test(String(o.pickup||""))) group.total += orderFinal(o);
 group.unpaid += orderFinal(o) - o.unit;
 });
 groups.sort(function (a, b) { return a.sortKey - b.sortKey;});
@@ -4896,7 +4896,7 @@ return '<section class="track-group" id="' +
 '<div class="track-group-head"><h3>' + esc(trackGroupDisplayName(g.name)) +
 '<span class="track-group-count">' + g.items.length + " 筆</span></h3>" +
 (ready
-? '<p class="track-group-total">總額 <b>' + money(Math.round(g.total)) + "</b></p>"
+? '<p class="track-group-total">出貨中總額（不含匯款） <b>' + money(Math.round(g.total)) + "</b></p>"
 : historyMode
 ? '<p class="track-group-total shipped-total">已出貨總額 <b>' + money(Math.round(g.total)) + "</b></p>"
 : "") +
