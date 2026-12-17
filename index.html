@@ -4886,7 +4886,7 @@ Math.round(o.paid).toLocaleString("en-US") + "</span>" +
 ? '<span class="track-status ' + st.cls + '">' + st.text + "</span>"
 : "") +
 (showFinal
-? '<span class="track-final">' + Math.round(orderFinal(o)).toLocaleString("en-US") + "</span>"
+? '<span class="track-final">' + ((historyMode || isTrackShippingNow(o, hits) || trackShipLabel(o) === "即將出貨") ? Math.round(orderFinal(o)).toLocaleString("en-US") : "尚未抵台") + "</span>"
 : "") +
 "</div>";
 }).join("");
