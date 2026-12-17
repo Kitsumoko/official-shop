@@ -4727,12 +4727,15 @@ return { text: "未購買", cls: "pending" };
 「對外寄出時間」欄的值分群對齊、標題寫對外寄出時間，
 無論是不是購買歷史；主結果寄出時間舊到新排、歷史新到舊排。
 同一組裡有即將出貨的品項，該組顯示最終金額，
-即將出貨總額跟未付只加即將出貨那幾筆。
+總額等於該區塊全部列最終金額合計，出貨中區塊也一樣
+（Yang 2026-12-17更正，2026/12三筆1877、2591、1834
+總額要寫6302，不能只加即將出貨那一筆1877）；
+各區塊只寫總額，不寫即將出貨、也不寫未付多少。
 出貨中自己一個區塊寫在最上面（Yang 2026-12-17），
 再來才是照對外寄出時間分的即將賣貨便出貨等區塊；
 出貨中區塊其他格式內容一樣，只改標題，
-總額寫出貨中總額、未付照一樣算，不寫711欄位內容；
-歷史總額寫已出貨總額，不寫未付。Excel 單價欄本身已是乘過
+總額一樣只寫總額，不寫711欄位內容；
+歷史總額寫已出貨總額。Excel 單價欄本身已是乘過
 數量後的金額（Yang 2026-12-15），顯示跟未付計算都直接用單價、
 不要再乘數量 */
 function trackResultsHtml(hits, historyMode) {
@@ -4757,10 +4760,8 @@ group.sortKey = historyMode ? -sortValue : sortValue;
 group.items.push(o);
 var soon = !historyMode && (shippingNow || trackShipLabel(o) === "即將出貨");
 if (soon) group.soonCount += 1;
-if (historyMode || soon) {
 group.total += orderFinal(o);
 group.unpaid += orderFinal(o) - o.unit;
-}
 });
 groups.sort(function (a, b) { return a.sortKey - b.sortKey;});
 if (historyMode) lastHistoryGroups = groups;
@@ -4801,9 +4802,7 @@ return '<section class="track-group" id="' +
 '<div class="track-group-head"><h3>' + esc(g.name) +
 '<span class="track-group-count">' + g.items.length + " 筆</span></h3>" +
 (ready
-? '<p class="track-group-total">' + (g.shippingNow ? "出貨中總額" : "即將出貨總額") +
-' <b>' + money(Math.round(g.total)) + "</b>" +
-'<span class="unpaid">未付 <b>' + money(Math.max(0, Math.round(g.unpaid))) + "</b></span></p>"
+? '<p class="track-group-total">總額 <b>' + money(Math.round(g.total)) + "</b></p>"
 : historyMode
 ? '<p class="track-group-total shipped-total">已出貨總額 <b>' + money(Math.round(g.total)) + "</b></p>"
 : "") +
