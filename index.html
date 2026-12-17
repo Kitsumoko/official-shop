@@ -385,7 +385,7 @@ color: #96608a;
 /* 查訂單：原本的設計是乾淨的淺紫藍底，沒有首頁插圖、標題、頁尾和
 浮標按鈕；查我的訂單、匿名／信箱／查詢同一排、蝴蝶結說明，
 橘子閃光貨運車掉落堆疊在底部導覽上方 */
-#drop-canvas { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0.9;}
+#drop-canvas { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0.9;}
 body.track-mode { background: var(--peach);}
 body.track-mode .bg-art,
 body.track-mode header.shop,
@@ -1366,7 +1366,7 @@ color: #96608a;
 /* 查訂單：原本的設計是乾淨的淺紫藍底，沒有首頁插圖、標題、頁尾和
 浮標按鈕；查我的訂單、匿名／信箱／查詢同一排、蝴蝶結說明，
 橘子閃光貨運車掉落堆疊在底部導覽上方 */
-#drop-canvas { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0.9;}
+#drop-canvas { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0.9;}
 body.track-mode { background: var(--peach);}
 body.track-mode .bg-art,
 body.track-mode header.shop,
@@ -5562,7 +5562,7 @@ if (dt <= 0) return;
 東西不會堆在輸入框跟鍵盤上方。只看可視高度有沒有被鍵盤吃掉，
 輸入框還在焦點、鍵盤已收起時照樣掉（開啟晃動後不能反而沒掉落） */
 var vvH = window.visualViewport ? window.visualViewport.height : H;
-if (baseH - vvH > 140 || (isTyping() && baseH - vvH > 40)) {
+if (isTyping() && baseH - vvH > 140) {
 canvas.style.opacity = "0";
 return;
 }
