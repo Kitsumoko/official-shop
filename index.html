@@ -2576,6 +2576,16 @@ body { padding-bottom: 0; }
 html.rail-open .page-scroll { overflow: hidden; }
 /* 查我的訂單、首頁橘毛子商行標題改深藍色，跟主體淺紫藍色系同一家（Yang 2026-12-17） */
 .track-head h2, header.shop h1 { color: #2c4a73; }
+/* 後台底選單下面要有底（Yang 2026-12-17）：跟其他頁面一樣的淺紫藍
+   #CCD6EB 不透明整條墊在底欄後面、接到畫面最下面，後台內容捲動時
+   不再從底欄下面和兩邊透出來；只墊後台頁，其他頁面不動 */
+body.owner-mode:not(.gate-mode) .bottom-nav::before {
+  content: "";
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: -1;
+  height: calc(78px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+  background: #CCD6EB;
+  pointer-events: none;
+}
 </style>
 </head>
 <body>
