@@ -7,6 +7,7 @@
 <meta name="color-scheme" content="light" />
 <meta name="description" content="LINE官方帳號@367gitns" />
 <meta property="og:type" content="website" />
+<!-- 連結預覽標題跟底欄一樣（Yang 2026-12-17）：預購下單用此頁／shop.html，查訂單用 track.html，交易說明用 terms.html；#track、#terms 跟首頁共用同一份預覽標題，分不開 -->
 <meta property="og:title" content="橘毛子 ｜ 預購下單" />
 <meta property="og:description" content="LINE官方帳號@367gitns" />
 <meta property="og:url" content="https://kitsumoko.github.io/official-shop/#shop" />
@@ -410,10 +411,6 @@ font-family: "Zen Maru Gothic", "Noto Sans TC", sans-serif;
 .track-logo {
 width: 72px; height: auto; display: block; margin: 0 0 8px;
 filter: drop-shadow(0 2px 6px rgba(124,45,71,0.18));
-}
-.motion-btn {
-border: 0; border-radius: 9999px; background: var(--cream); color: var(--ink);
-padding: 6px 14px; font-size: 14px; font-weight: 900; min-height: 36px; margin-top: 16px;
 }
 .track-form {
 margin-top: clamp(18px, 3vw, 28px); display: flex; flex-wrap: nowrap;
@@ -1395,10 +1392,6 @@ font-family: "Zen Maru Gothic", "Noto Sans TC", sans-serif;
 .track-logo {
 width: 72px; height: auto; display: block; margin: 0 0 8px;
 filter: drop-shadow(0 2px 6px rgba(124,45,71,0.18));
-}
-.motion-btn {
-border: 0; border-radius: 9999px; background: var(--cream); color: var(--ink);
-padding: 6px 14px; font-size: 14px; font-weight: 900; min-height: 36px; margin-top: 16px;
 }
 .track-form {
 margin-top: clamp(18px, 3vw, 28px); display: flex; flex-wrap: nowrap;
@@ -2687,7 +2680,6 @@ animation: none;
 <div class="track-results" id="track-results" hidden></div>
 <button type="button" class="shipped-history-btn" id="shipped-history-btn" aria-expanded="false" aria-controls="shipped-history-panel" hidden>已出貨歷史<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
 <div class="shipped-history-panel" id="shipped-history-panel" hidden></div>
-<button type="button" class="motion-btn" id="motion-btn" hidden>🍊 開啟晃動感應</button>
 </div>
 </section>
 
@@ -3586,7 +3578,7 @@ function showTab(which) {
 var prevTab = lastTab;
 lastTab = which;
 /* 三頁標題與預覽子標題（Yang 2026-12-17） */
-var PAGE_TITLES = { shop: "橘毛子 ｜ 預購下單", track: "橘毛子 ｜查訂單", terms: "橘毛子｜交易說明" };
+var PAGE_TITLES = { shop: "橘毛子 ｜ 預購下單", track: "橘毛子 ｜ 查訂單", terms: "橘毛子 ｜ 交易說明" };
 var pageTitle = PAGE_TITLES[which];
 if (pageTitle) {
 document.title = pageTitle;
@@ -3633,7 +3625,7 @@ if (which === "track") startDrops();
 else stopDrops();
 }
 document.getElementById("tab-shop").addEventListener("click", function () { showTab("shop");});
-document.getElementById("tab-track").addEventListener("click", function () { showTab("track");});
+document.getElementById("tab-track").addEventListener("click", function () { enableMotion(true); showTab("track");});
 document.getElementById("tab-terms").addEventListener("click", function () { showTab("terms");});
 /* 交易說明膠囊分段：點了滑到那一段 */
 document.querySelectorAll("[data-terms-target]").forEach(function (btn) {
@@ -5247,13 +5239,16 @@ shippedHistoryBtn.hidden = true;
 var motionOn = !(window.DeviceOrientationEvent &&
 typeof window.DeviceOrientationEvent.requestPermission === "function");
 var sensorSeen = false;
-var motionBtn = document.getElementById("motion-btn");
-/* 按鈕留到真的收到感應資料才藏：有些手機瀏覽器沒有
-requestPermission 卻也不送感應事件，以前會誤判已開啟、
-把按鈕藏起來，橘子就只能直直往下掉、傾斜手機也不動 */
-motionBtn.hidden = !(window.matchMedia &&
-window.matchMedia("(pointer: coarse)").matches);
-motionBtn.addEventListener("click", function () {
+var motionAsked = false;
+var motionAsking = false;
+/* 點查訂單就直接開啟晃動感應，不用再多點一顆按鈕選擇
+（Yang 2026-12-17）。iPhone 第一次還是會跳系統允許，允許後
+就直接感應；用 #track 連結直接進來、沒點到查訂單的，
+在查訂單頁第一次點按時補開啟。被拒絕後不一直重跳，
+再點一次查訂單才再問 */
+function enableMotion(force) {
+if (sensorSeen || motionAsking) return;
+if (motionAsked && !force) return;
 var reqs = [];
 function ask(ctor) {
 if (!ctor || typeof ctor.requestPermission !== "function") return;
@@ -5263,8 +5258,12 @@ reqs.push(Promise.resolve(ctor.requestPermission()).catch(function () { return "
 }
 ask(window.DeviceOrientationEvent);
 ask(window.DeviceMotionEvent);
+if (reqs.length === 0) { motionOn = true; return; }
+motionAsked = true;
+motionAsking = true;
 Promise.all(reqs).then(function (rs) {
-if (rs.length === 0 || rs.indexOf("granted") !== -1) {
+motionAsking = false;
+if (rs.indexOf("granted") !== -1) {
 motionOn = true;
 /* 開啟晃動後掉落要馬上回來，不要因為輸入框還在焦點就一直藏著 */
 startDrops();
@@ -5272,7 +5271,8 @@ var c = document.getElementById("drop-canvas");
 if (c) c.style.opacity = "";
 }
 });
-});
+}
+trackView.addEventListener("pointerdown", function () { enableMotion(false);});
 var dropState = null;
 /* 第一個表情符號（第一顆橘子）掉到地板的聲音：用 Yang 提供的音效，
 只在它第一次落地時播一次，音效音量再小 60%（0.65 的四成，0.26）。
@@ -5319,7 +5319,7 @@ bodies.forEach(function (b) { b.stillFor = 0; b.quiet = false;});
 function onOrientation(e) {
 if (e.gamma === null || e.beta === null) return;
 /* 事件有進來就代表權限沒問題，不要再被 motionOn 擋住 */
-motionOn = true; sensorSeen = true; motionBtn.hidden = true;
+motionOn = true; sensorSeen = true;
 manualGravity = null;
 var gamma = Math.max(-90, Math.min(90, e.gamma)) * Math.PI / 180;
 var beta = Math.max(-180, Math.min(180, e.beta)) * Math.PI / 180;
@@ -5331,7 +5331,7 @@ gx = nextGx; gy = nextGy;
 }
 function onMotion(e) {
 if (!e.acceleration || e.acceleration.x === null) return;
-motionOn = true; sensorSeen = true; motionBtn.hidden = true;
+motionOn = true; sensorSeen = true;
 shakeX = Math.max(-5200, Math.min(5200, shakeX - e.acceleration.x * 260));
 shakeY = Math.max(-5200, Math.min(5200, shakeY + e.acceleration.y * 260));
 }
