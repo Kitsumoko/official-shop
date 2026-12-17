@@ -3706,7 +3706,7 @@ void viewEl.offsetWidth;
 viewEl.classList.add(enterClass);
 }
 if (which === "track" && prevTab !== "track") loadOrdersCsv(true);
-if (which === "track") startDrops();
+if (which === "track") { stopDrops(); startDrops(); }
 else stopDrops();
 }
 document.getElementById("tab-shop").addEventListener("click", function () { showTab("shop");});
