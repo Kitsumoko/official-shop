@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://kitsumoko.github.io/official-shop/sitemap.xml
