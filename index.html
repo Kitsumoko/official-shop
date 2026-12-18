@@ -2726,7 +2726,7 @@ filter: grayscale(1); opacity: 0.5;
 </span>
 <span class="card-foot">
 <span class="card-price">NT$2,380～6,224</span>
-<span class="card-deadline pill deadline">全款・宅配運費＋NT$80・嘉義市面交免運費</span>
+<span class="card-deadline pill deadline">全款・宅配運費＋NT$80</span>
 </span>
 </button>
 
@@ -8170,9 +8170,8 @@ if (qtyEl) qtyEl.textContent = String(telecaDraft[key]);
 }
 
 /* LE SSERAFIM TELECA 黑白盒：黑盒 NT$2,380、白盒 NT$6,224，
-皆含稅運、無特典、付全款。取貨方式二選一（Yang 2026-12-18）：
-宅配掛號宅配運費另加 NT$80（整筆訂單只收一次），結帳填收件人／電話／地址；
-嘉義市面交不用加宅配運費，也不用填收件資料 */
+皆含稅運、無特典、付全款。只宅配掛號（Yang 2026-12-18）：
+宅配運費另加 NT$80（整筆訂單只收一次），填收件人／電話／地址 */
 function openTeleca() {
 refreshTelecaStock();
 var items = [
@@ -8203,7 +8202,7 @@ var overlay = openModal(
 '<span class="pill orange">含稅運</span>' +
 '<span class="pill brown">無特典</span>' +
 '<span class="pill brown">全款</span>' +
-'<span class="pill">宅配運費＋NT$80・嘉義市面交免運費・預計2027/2月出貨</span>' +
+'<span class="pill">宅配運費＋NT$80・預計2027/2月出貨</span>' +
 '</p></div>' +
 '<button type="button" class="close-btn" data-close aria-label="關閉商品">✕</button>' +
 '</div>' +
@@ -8212,19 +8211,11 @@ var overlay = openModal(
 '<ul id="teleca-items" style="list-style:none;margin:6px 0 0;padding:0">' + itemsHtml + '</ul>' +
 '<p style="font-size:14px;line-height:1.8;font-weight:900;color:#c2510a;margin:10px 0 0">如白盒最終總盒數未滿7盒，會再詢問是否願意以白盒 NT$6,280 購買。</p>' +
 '<p style="font-size:14px;line-height:1.8;font-weight:900;color:#c2510a;margin:6px 0 0">2027年1月28號廠商會回報成功購買的數量（配貨數量目前還無法確定），如數量不足屆時會再通知並退費。</p>' +
-'<p style="font-size:14px;line-height:1.8;color:var(--dim);margin:12px 0 0">黑盒、白盒皆付全款。宅配掛號寄出，運費另加 NT$80/單。請填收件人、電話、地址；嘉義市面交不用加宅配運費。</p>' +
+'<p style="font-size:14px;line-height:1.8;color:var(--dim);margin:12px 0 0">黑盒、白盒皆付全款。宅配掛號寄出，運費另加 NT$80/單。請填收件人、電話、地址。</p>' +
 '<p style="font-size:14px;line-height:1.8;font-weight:900;color:#c2510a;margin:6px 0 0">無法與其他商品併單</p>' +
-'<p style="margin:14px 0 0;font-size:14px;font-weight:900;color:var(--dim)">取貨方式</p>' +
-'<div class="choice-row" role="group" aria-label="黑白盒取貨方式">' +
-'<button type="button" class="choice" data-teleca-delivery="宅配掛號" aria-pressed="' + (telecaDraft.delivery !== "嘉義市面交") + '" aria-label="宅配掛號，宅配運費另加NT$80">宅配掛號＋NT$80</button>' +
-'<button type="button" class="choice" data-teleca-delivery="嘉義市面交" aria-pressed="' + (telecaDraft.delivery === "嘉義市面交") + '" aria-label="嘉義市面交，不用加宅配運費">嘉義市面交・免宅配運費</button>' +
-'</div>' +
-'<div id="teleca-delivery-fields">' +
-(telecaDraft.delivery === "嘉義市面交"
-? '<p style="font-size:14px;line-height:1.8;color:var(--dim);margin:6px 0 0">嘉義市面交不用加宅配運費，也不用填收件人、電話、地址。</p>'
-: deliveryFieldsHtml(true)) +
-'</div>' +
-/* 備註欄加在宅配資訊下（Yang 2026-12-18）：切換取貨方式不清空，
+'<p style="margin:14px 0 0;font-size:14px;font-weight:900;color:var(--dim)">宅配掛號＋NT$80</p>' +
+'<div id="teleca-delivery-fields">' + deliveryFieldsHtml(true) + '</div>' +
+/* 備註欄加在宅配資訊下（Yang 2026-12-18）：
    備註跟著黑白盒一起進購物車、一起送出訂單 */
 '<div class="field"><label for="teleca-note">備註</label>' +
 '<input class="input" id="teleca-note" aria-label="備註，選填" placeholder="選填" autocomplete="off" value="' + esc(telecaDraft.note || "") + '" /></div>' +
@@ -8243,22 +8234,6 @@ if (input) input.addEventListener("input", function () { syncContactFields(overl
 }
 bindTelecaDeliveryFields();
 overlay.querySelector("#teleca-note").addEventListener("input", function (e) { telecaDraft.note = e.target.value;});
-overlay.querySelectorAll("[data-teleca-delivery]").forEach(function (btn) {
-btn.addEventListener("click", function () {
-syncContactFields(overlay);
-telecaDraft.delivery = btn.getAttribute("data-teleca-delivery");
-overlay.querySelectorAll("[data-teleca-delivery]").forEach(function (b) {
-b.setAttribute("aria-pressed", b === btn ? "true" : "false");
-});
-var fieldsEl = overlay.querySelector("#teleca-delivery-fields");
-if (fieldsEl) {
-fieldsEl.innerHTML = telecaDraft.delivery === "嘉義市面交"
-? '<p style="font-size:14px;line-height:1.8;color:var(--dim);margin:6px 0 0">嘉義市面交不用加宅配運費，也不用填收件人、電話、地址。</p>'
-: deliveryFieldsHtml(true);
-bindTelecaDeliveryFields();
-}
-});
-});
 overlay.querySelectorAll("[data-teleca-qty]").forEach(function (btn) {
 btn.addEventListener("click", function () {
 var key = btn.getAttribute("data-teleca-qty");
@@ -8284,13 +8259,11 @@ overlay.querySelector("#teleca-items"), "start");
 if (cart.some(function (i) { return i.group !== "teleca";}))
 return showOrderError(errEl, "無法與其他商品併單", overlay.querySelector("#teleca-items"), "start");
 errEl.hidden = true;
-var faceToFace = telecaDraft.delivery === "嘉義市面交";
 var cartItems = chosen.map(function (p) {
-return { key: p.key + (faceToFace ? "-chiayi" : ""), group: "teleca", title: p.title,
-variant: faceToFace ? "無特典・嘉義市面交・免宅配運費"
-: "無特典・宅配掛號・宅配運費 NT$80（整筆一次）",
+return { key: p.key, group: "teleca", title: p.title,
+variant: "無特典・宅配掛號・宅配運費 NT$80（整筆一次）",
 price: p.price, deposit: p.price, pickupDeposit: 0, pickupCheck: false,
-fullPay: true, delivery: faceToFace ? "嘉義市面交" : "宅配掛號",
+fullPay: true, delivery: "宅配掛號",
 qty: telecaDraft[p.draftKey], maxQty: 0, limitQty: telecaCap(p.draftKey),
 stockLimit: TELECA_STOCK[p.draftKey], stockKey: "teleca-" + p.draftKey,
 note: telecaDraft.note.trim(), img: p.img };
@@ -8797,8 +8770,7 @@ var btsJapanTotal = cart.filter(function (i) { return i.group === "bts-japan"; }
 var regularDepositDue = cart.reduce(function (s, i) { return s + i.deposit * i.qty;}, 0);
 if (btsJapanTotal > 0) regularDepositDue = Math.max(0, regularDepositDue - 200);
 var hasDepositItem = cart.some(function (i) { return i.deposit > 0;});
-/* TELECA 黑白盒宅配運費 NT$80，整筆訂單只收一次；
-嘉義市面交不用加宅配運費（Yang 2026-12-18） */
+/* TELECA 黑白盒宅配運費 NT$80，整筆訂單只收一次（Yang 2026-12-18） */
 var deliveryFee = cart.some(function (i) { return i.delivery === "宅配掛號";}) ? 80 : 0;
 var perItemPickupDue = cart.reduce(function (s, i) { return s + (i.pickupDeposit || 0) * i.qty;}, 0);
 var needsPickup = !hasDepositItem &&
@@ -8810,7 +8782,6 @@ fullPayTotal: cart.filter(function (i) { return i.fullPay;})
 .reduce(function (s, i) { return s + i.deposit * i.qty;}, 0) + deliveryFee,
 hasFullPay: cart.some(function (i) { return i.fullPay;}),
 hasDelivery: cart.some(function (i) { return i.delivery === "宅配掛號";}),
-hasFaceToFace: cart.some(function (i) { return i.delivery === "嘉義市面交";}),
 depositDue: regularDepositDue + deliveryFee + (hasDepositItem? perItemPickupDue: 0),
 hasDepositItem: hasDepositItem,
 btsJapanTotal: btsJapanTotal,
@@ -8969,8 +8940,7 @@ var overlay = openModal(
 (showRemitNote? '<p class="remit-next-note">匯款資料下一步</p>': "") +
 (t.deliveryFee > 0
 ? '<p class="total-row small" style="margin:0"><span>宅配運費（整筆一次）</span><span>' + money(t.deliveryFee) + '</span></p>'
-: (t.hasFaceToFace
-? '<p class="total-row small" style="margin:0"><span>嘉義市面交</span><span>免宅配運費</span></p>': "")) +
+: "") +
 '<p class="total-row" style="margin:0"><span>總金額</span><span class="amount">' + money(t.total) + '</span></p>' +
 (displayDepositTotal > 0
 ? '<p class="total-row small"><span>' + remitDueLabel(t) + '（應匯）</span><span>' + money(displayDepositTotal) + '</span></p>': "") +
@@ -9116,7 +9086,7 @@ return paid? item.deposit * item.qty + (totals.hasDepositItem
 ? (item.pickupDeposit || 0) * item.qty
 + (isNoDepositPickupItem(item)? 200 * item.qty: 0): 0)): 0;
 });
-/* 宅配運費 NT$80 整筆一次：加在第一件宅配商品的應匯金額上；嘉義市面交不加 */
+/* 宅配運費 NT$80 整筆一次：加在第一件宅配商品的應匯金額上 */
 if (paid && totals.deliveryFee > 0) {
 for (var di = 0; di < cart.length; di++) {
 if (cart[di].delivery !== "宅配掛號") continue;
@@ -9159,7 +9129,7 @@ remitMode: remitRequired? customer.remitMode: "",
 pickupCheck: needsPickup? customer.pickupCheck: "",
 pickupOrderNo: needsPickup && customer.pickupCheck === "myship"? customer.pickupOrderNo.trim(): "",
 pickupRate: needsPickup && customer.pickupCheck === "myship"? customer.pickupOrderNo.trim(): "",
-deliveryMethod: totals.hasDelivery? "宅配掛號": (totals.hasFaceToFace? "嘉義市面交": ""),
+deliveryMethod: totals.hasDelivery? "宅配掛號": "",
 deliveryFee: totals.deliveryFee,
 "宅配運費": totals.deliveryFee,
 recipient: totals.hasDelivery? customer.recipient.trim(): "",
@@ -9172,7 +9142,7 @@ note: [neverPickup? "沒使用過賣貨便"
 : (needsPickup? "賣貨便訂單編號：" + customer.pickupOrderNo.trim(): ""),
 totals.hasDelivery? "宅配運費 NT$80（整筆一次）；宅配掛號：收件人 " + customer.recipient.trim() +
 "／電話 " + customer.phone.trim() + "／地址 " + customer.address.trim()
-: (totals.hasFaceToFace? "嘉義市面交，不用加宅配運費": "")]
+: ""]
 .filter(Boolean).join("；"),
 items: cart.map(function (item, idx) {
 var isTbl = item.group === "tbl" || item.title.indexOf("THEBLACKLABEL") >= 0;
@@ -10587,7 +10557,7 @@ return '<div class="order-list">' +
 '<div class="order-card"><div class="order-name">THEBLACKLABEL X EDITION</div>' +
 '<div class="order-meta">' + esc(tbl.text) + '</div></div>' +
 '<div class="order-card"><div class="order-name">LE SSERAFIM TELECA 黑白盒</div>' +
-'<div class="order-meta">黑盒 NT$2,380 含稅運・白盒 NT$6,224 含稅運・無特典・全款・宅配運費另加 NT$80（整筆一次）・嘉義市面交免宅配運費</div></div>' +
+'<div class="order-meta">黑盒 NT$2,380 含稅運・白盒 NT$6,224 含稅運・無特典・全款・宅配運費另加 NT$80（整筆一次）</div></div>' +
 '<div class="order-card"><div class="order-name">LE SSERAFIM Fim\'s club 吊飾扭蛋</div>' +
 '<div class="order-meta">' + esc(gacha.text) + '</div></div></div>';
 }
