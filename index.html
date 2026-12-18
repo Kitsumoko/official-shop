@@ -9010,6 +9010,25 @@ return '<div class="field">' +
 (depositMismatch? "您填的金額與" + dueLabel + " " + money(depositTotal) + " 不同，請確認！": "") + '</p>' +
 '</div>';
 }
+/* 舊客免取貨率確認（Yang 2026-12-19）：取貨率一定要填，
+只有名字同時出現在銷售清單歷史（已結案，或總表裡「成為購買歷史」
+有值的列）跟總表（IRIS總表、瑄總表）的舊客，可以在賣貨便
+訂單編號欄填「舊客」通過；名字沒出現在銷售清單表裡的，
+填「舊客」不能通過，要照填賣貨便訂單編號 */
+function isOldCustomerName(name) {
+var key = normKey(name);
+if (!key) return false;
+var inTotal = uploadedOrders.concat(xuanOrders).some(function (o) {
+return normKey(o.name) === key;
+});
+if (!inTotal) return false;
+var inHistory = closedOrders.some(function (o) {
+return normKey(o.name) === key;
+}) || uploadedOrders.concat(xuanOrders).some(function (o) {
+return normKey(o.name) === key && String(o.historyMark || "").trim();
+});
+return inHistory;
+}
 function openCart(checkoutVisible) {
 if (checkoutVisible && cart.length > 0 && !checkoutLogged) {
 checkoutLogged = true;
@@ -9018,6 +9037,7 @@ logProductEvent("開始下單", item.title, item.variant, item.qty, item.price *
 });
 }
 var t = cartTotals();
+if (checkoutVisible && t.needsPickup) loadOrdersCsv(false);
 var remitRequired = t.depositDue > 0 || (t.needsPickup && customer.pickupCheck === "never" && t.pickupDepositDue > 0);
 /* 姓名、電子郵件、取貨率與匯款資料都等全部一起下單時才出現（Yang 2026-12-18）：
 先看購物車商品，按下單才進入填寫；直接下單則直接進入填寫 */
@@ -9072,7 +9092,7 @@ checkoutHtml = '<div class="pickup-box">' +
 '<button type="button" class="choice" data-pickup="never" aria-pressed="' + (customer.pickupCheck === "never") + '" aria-label="沒使用過賣貨便">沒使用過賣貨便</button>' +
 '</div>' +
 (customer.pickupCheck === "myship"
-? '<div class="field" style="margin-top:4px"><label for="cart-pickup-no">賣貨便訂單編號<span class="req" aria-hidden="true">＊</span></label>' +
+? '<div class="field" style="margin-top:4px"><p style="margin:0 0 6px;font-size:14px;font-weight:700;line-height:1.7;color:#993955">舊客不需要取貨率確認，請填「舊客」</p><label for="cart-pickup-no">賣貨便訂單編號<span class="req" aria-hidden="true">＊</span></label>' +
 '<input class="input" id="cart-pickup-no" aria-label="賣貨便訂單編號" placeholder="填寫賣貨便訂單編號" autocomplete="off" value="' + esc(customer.pickupOrderNo) + '" /></div>'
 : (t.pickupDepositDue > 0
 ? '<p style="margin:0;color:#993955">無取貨率/取貨率太低；定金為' +
@@ -9199,8 +9219,20 @@ return fail(confirmAmountLabel(now) + "請填數字金額", overlay.querySelecto
 if (remitReq && customer.remitMode === "paid" && customer.depositAmount.trim() &&
 !(Number(customer.depositAmount.replace(/[,，\s]/g, "")) > 0))
 return fail(confirmAmountLabel(now) + "請填實際匯款的金額", overlay.querySelector("#cart-deposit-amount"));
-if (now.needsPickup && customer.pickupCheck === "myship" &&!customer.pickupOrderNo.trim())
-return fail("請填賣貨便訂單編號，或選沒使用過賣貨便", overlay.querySelector("#cart-pickup-no"));
+if (now.needsPickup && customer.pickupCheck !== "myship" && customer.pickupCheck !== "never")
+return fail("請填賣貨便訂單編號，舊客請填「舊客」，或選沒使用過賣貨便", overlay.querySelector(".pickup-box"));
+if (now.needsPickup && customer.pickupCheck === "myship") {
+var pickupVal = customer.pickupOrderNo.trim();
+if (!pickupVal)
+return fail("請填賣貨便訂單編號，舊客請填「舊客」，或選沒使用過賣貨便", overlay.querySelector("#cart-pickup-no"));
+if (pickupVal === "舊客" && !isOldCustomerName(customer.name)) {
+if (!uploadedOrders.length && !closedOrders.length && !xuanOrders.length) {
+loadOrdersCsv(true);
+return fail("舊客資料確認中，請稍後再按一次下單", overlay.querySelector("#cart-pickup-no"));
+}
+return fail("這個名字不在銷售清單歷史與總表裡，不能填「舊客」，請填賣貨便訂單編號", overlay.querySelector("#cart-pickup-no"));
+}
+}
 if (now.hasDelivery &&!customer.recipient.trim())
 return fail("缺收件人，請填宅配掛號收件人", overlay.querySelector("#cart-recipient"));
 if (now.hasDelivery &&!customer.phone.trim())
@@ -9290,7 +9322,14 @@ depositNote: remitRequired && customer.remitMode === "discuss"? "待討論": "",
 remitMode: remitRequired? customer.remitMode: "",
 pickupCheck: needsPickup? customer.pickupCheck: "",
 pickupOrderNo: needsPickup && customer.pickupCheck === "myship"? customer.pickupOrderNo.trim(): "",
-pickupRate: needsPickup && customer.pickupCheck === "myship"? customer.pickupOrderNo.trim(): "",
+/* 取貨率欄一定要填入（Yang 2026-12-19）：填賣貨便訂單編號就送編號、
+舊客送「舊客」、沒使用過賣貨便也寫明，不留空白 */
+pickupRate: needsPickup? (customer.pickupCheck === "myship"
+? customer.pickupOrderNo.trim(): "沒使用過賣貨便"): "",
+"取貨率": needsPickup? (customer.pickupCheck === "myship"
+? customer.pickupOrderNo.trim(): "沒使用過賣貨便"): "",
+"賣貨便訂單編號": needsPickup && customer.pickupCheck === "myship"
+? customer.pickupOrderNo.trim(): "",
 deliveryMethod: totals.hasDelivery? "宅配掛號": "",
 deliveryFee: totals.deliveryFee,
 "宅配運費": totals.deliveryFee,
