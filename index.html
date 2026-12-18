@@ -6741,7 +6741,9 @@ window.localStorage.setItem("jmz-visit-count", String(n));
 sessionVisitCount = n;
 }
 var info = trafficInfo();
-logProductEvent("進站", "來源：" + info.source, info.landing, 1, "", "",
+/* 進站列商品欄空白（Yang 2026-12-19）：事件欄寫進站就好，
+來源已經寫在來源欄，不要再寫進商品欄重複一次 */
+logProductEvent("進站", "", info.landing, 1, "", "",
 { category: "" });
 }
 function logCategoryClick(tag) {
@@ -6773,6 +6775,133 @@ var floatLineLink = document.querySelector(".float-btn.line");
 if (floatLineLink) floatLineLink.addEventListener("click", function () {
 logButtonClick("私訊", "開 LINE 私訊");
 });
+/* 各品項加減點擊數據（Yang 2026-12-19）：所有品項的＋／−每點一次，
+在商品各流程數據記一列，事件分點加號／點減號，數量欄寫1，
+把同一個品項的數量欄加總就是點了幾次。商品跟規格照加入購物車
+那一列的寫法，同一品項在瀏覽、加減、加入購物車、下單都對得起來；
+購物車裡的加減規格後面加（購物車），跟商品頁的加減分開算。
+數量已經到上限或0、點了沒變，也算點一次；售完停用的按鈕點不到，不記。
+下拉選單選了就加一的（扭蛋成員、尺寸、手機型號、大阪款式、客製吊飾款）
+另外記下拉選入品項，不混進點加號次數，不然那些品項的第一個數量看不到。
+用 capture 先記再讓原本的加減跑，購物車減到0整列被刪掉、
+扭蛋減到0那一行消失時，品項名稱還讀得到，不會記到下一列去 */
+function analyticsFindById(list, id) {
+if (!list) return null;
+for (var i = 0; i < list.length; i++) {
+if (list[i].id === id) return list[i];
+}
+return null;
+}
+function tblAnalyticsVariant(size) {
+var artist = (typeof tblDraft !== "undefined" && tblDraft.artists &&
+tblDraft.artists[0]) || "";
+if (size) return (artist || "未選藝人") + " / " + size;
+return artist || "未選藝人";
+}
+function osakaAnalyticsItem(id, variant) {
+if (typeof OSAKA_SECTIONS === "undefined") return null;
+for (var i = 0; i < OSAKA_SECTIONS.length; i++) {
+var section = OSAKA_SECTIONS[i];
+var p = analyticsFindById(section.items, id);
+if (p) return { product: "大阪快閃店 " + section.title + " " + p.name,
+variant: variant || (p.note === "RANDOM" ? "RANDOM" : "") };
+}
+return null;
+}
+function stepperAnalyticsItem(btn) {
+var id, p, row, item;
+if (btn.getAttribute("data-qty") !== null) {
+p = analyticsFindById(typeof TBL_ITEMS !== "undefined" ? TBL_ITEMS : null,
+btn.getAttribute("data-qty"));
+if (p) return { product: p.full, variant: tblAnalyticsVariant("") };
+} else if (btn.getAttribute("data-size-qty") !== null) {
+p = analyticsFindById(typeof TBL_ITEMS !== "undefined" ? TBL_ITEMS : null,
+btn.getAttribute("data-size-qty"));
+if (p) return { product: p.full,
+variant: tblAnalyticsVariant(btn.getAttribute("data-size-variant") || "") };
+} else if (btn.getAttribute("data-row") !== null) {
+return { product: "LE SSERAFIM Fim's club 吊飾扭蛋",
+variant: btn.getAttribute("data-row") || "" };
+} else if (btn.getAttribute("data-bts-qty") !== null) {
+p = analyticsFindById(typeof BTS_JAPAN_ITEMS !== "undefined" ? BTS_JAPAN_ITEMS : null,
+btn.getAttribute("data-bts-qty"));
+if (p) return { product: "BTS 日巡周邊 " + p.name,
+variant: btn.getAttribute("data-bts-variant") ||
+(p.note === "隨機" ? "隨機" : "") };
+} else if (btn.getAttribute("data-nj-qty") !== null) {
+p = analyticsFindById(typeof BTS_NJ_ITEMS !== "undefined" ? BTS_NJ_ITEMS : null,
+btn.getAttribute("data-nj-qty"));
+if (p) return { product: "BTS WORLD TOUR 'ARIRANG' IN NEW JERSEY " + p.name,
+variant: btn.getAttribute("data-nj-variant") || "" };
+} else if (btn.getAttribute("data-rose-qty") !== null) {
+return { product: "ROSÉ rosie two years poster edition 特別寫真（EVERLINE通路）",
+variant: "EVERLINE預購特典：未公開自拍小卡 1 張" };
+} else if (btn.getAttribute("data-teleca-qty") !== null) {
+id = btn.getAttribute("data-teleca-qty");
+return { product: id === "white" ? "LE SSERAFIM TELECA 白盒" : "LE SSERAFIM TELECA 黑盒",
+variant: "無特典・宅配掛號・宅配運費 NT$80（整筆一次）" };
+} else if (btn.getAttribute("data-wildflower-row") !== null) {
+row = typeof wildflowerDraft !== "undefined" ?
+wildflowerDraft.rows[Number(btn.getAttribute("data-wildflower-row"))] : null;
+return { product: "Wildflower x Rosé 聯名手機殼",
+variant: row ? row.model : "" };
+} else if (btn.getAttribute("data-keyholder-qty") !== null) {
+var box = btn.closest ? btn.closest("[data-keyholder-rows]") : null;
+var key = box ? box.getAttribute("data-keyholder-rows") : "";
+row = (typeof osakaDraft !== "undefined" && osakaDraft.keyholder[key]) ?
+osakaDraft.keyholder[key].rows[Number(btn.getAttribute("data-keyholder-qty"))] : null;
+return { product: "大阪快閃店 客製吊飾" + (key === "mini" ? "小" : "大"),
+variant: row ? row.design : "" };
+} else if (btn.getAttribute("data-osaka-row-qty") !== null) {
+item = osakaAnalyticsItem(btn.getAttribute("data-osaka-row-qty"),
+btn.getAttribute("data-osaka-variant") || "");
+if (item) return item;
+} else if (btn.getAttribute("data-osaka-qty") !== null) {
+item = osakaAnalyticsItem(btn.getAttribute("data-osaka-qty"),
+btn.getAttribute("data-osaka-variant") || "");
+if (item) return item;
+} else if (btn.getAttribute("data-cart-qty") !== null) {
+item = typeof cart !== "undefined" ?
+cart[Number(btn.getAttribute("data-cart-qty"))] : null;
+if (item) return { product: item.title,
+variant: item.variant ? item.variant + "（購物車）" : "購物車" };
+}
+/* 之後新增的品項還沒接上名稱時，先用按鈕的無障礙標籤記，
+不會漏掉點擊次數 */
+var label = (btn.getAttribute("aria-label") || "")
+.replace(/^(增加|減少) /, "").replace(/ 數量$/, "");
+return { product: label, variant: "" };
+}
+document.addEventListener("click", function (e) {
+var btn = e.target && e.target.closest ?
+e.target.closest("button[data-step]") : null;
+if (!btn || btn.disabled) return;
+var item = stepperAnalyticsItem(btn);
+logProductEvent(Number(btn.getAttribute("data-step")) > 0 ? "點加號" : "點減號",
+item.product, item.variant, 1, "", "");
+}, true);
+document.addEventListener("change", function (e) {
+var sel = e.target;
+if (!sel || !sel.getAttribute || !sel.value) return;
+var v = sel.value, p, item;
+if (sel.id === "gacha-member") {
+logProductEvent("下拉選入品項", "LE SSERAFIM Fim's club 吊飾扭蛋", v, 1, "", "");
+} else if (sel.getAttribute("data-size") !== null) {
+p = analyticsFindById(typeof TBL_ITEMS !== "undefined" ? TBL_ITEMS : null,
+sel.getAttribute("data-size"));
+if (p) logProductEvent("下拉選入品項", p.full, tblAnalyticsVariant(v), 1, "", "");
+} else if (sel.id === "wildflower-model") {
+logProductEvent("下拉選入品項", "Wildflower x Rosé 聯名手機殼", v, 1, "", "");
+} else if (sel.getAttribute("data-osaka-select") !== null) {
+item = osakaAnalyticsItem(sel.getAttribute("data-osaka-select"), v);
+if (item) logProductEvent("下拉選入品項", item.product, item.variant, 1, "", "");
+} else if (sel.getAttribute("data-osaka-keyholder-design") !== null) {
+logProductEvent("下拉選入品項",
+"大阪快閃店 客製吊飾" +
+(sel.getAttribute("data-osaka-keyholder-design") === "mini" ? "小" : "大"),
+v, 1, "", "");
+}
+}, true);
 /* 後台蝴蝶結追蹤（Yang 2026-12-18）：有沒有人點進後台的蝴蝶結、
 有沒有拉開蝴蝶結按橘毛子商行、按字順序是什麼、是否有成功
 進入後台，都寫進商品各流程數據。點蝴蝶結、拉開、每一字先各
