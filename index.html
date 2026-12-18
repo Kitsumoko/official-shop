@@ -2732,7 +2732,7 @@ body.owner-mode:not(.gate-mode) .bottom-nav::before {
 </span>
 <span class="card-foot">
 <span class="card-price">NT$1,184 起</span>
-<span class="card-deadline pill deadline">售完為止</span>
+<span class="card-deadline pill deadline">定金 NT$500／件</span>
 </span>
 </button>
 
@@ -7288,9 +7288,7 @@ var overlay = openModal(
 '<p class="pill-row">' +
 '<span class="pill pink">韓國／日本</span>' +
 '<span class="pill orange">不含稅運</span>' +
-'<span class="pill brown">不用定金</span>' +
-'<span class="pill deadline">售完為止</span>' +
-'<span class="pill">賣貨便取貨率確認</span>' +
+'<span class="pill brown">定金 NT$500／件</span>' +
 '</p></div>' +
 '<button type="button" class="close-btn" data-close aria-label="關閉商品">✕</button>' +
 '</div>' +
@@ -7300,7 +7298,7 @@ var overlay = openModal(
 '<p style="font-size:14px;line-height:1.8;color:var(--dim);margin:6px 0 0">數位代碼版，無實體光碟，於 Weverse 觀看。</p>' +
 '<p style="font-size:14px;line-height:1.8;color:var(--dim);margin:10px 0 0">團體版約 324 分鐘，含外盒、116 頁寫真書、摺疊海報、城市吊飾組與數位代碼組。</p>' +
 '<p style="font-size:14px;line-height:1.8;color:var(--dim);margin:10px 0 0">成員版約 84 分鐘，含外盒、明信片 3 張與數位代碼組，可選成員。</p>' +
-'<p style="font-size:14px;line-height:1.8;color:var(--dim);margin:10px 0 0"><span style="color:#e4002b;font-weight:900">日韓只差在特典跟價格</span>，價格皆不含稅運，請看清楚版本再選。售完為止，成員售完狀況以官方為準。</p>' +
+'<p style="font-size:14px;line-height:1.8;color:var(--dim);margin:10px 0 0"><span style="color:#e4002b;font-weight:900">日韓只差在特典跟價格</span>，價格皆不含稅運，請看清楚版本再選。成員售完狀況以官方為準。</p>' +
 '<ul id="bts-nj-items" style="list-style:none;margin:6px 0 0;padding:0">' + itemsHtml + '</ul>' +
 '<h3 style="font-size:18px;font-weight:900;margin:22px 0 0">韓國特典規則</h3>' +
 '<p style="font-size:14px;line-height:1.8;color:var(--dim);margin:6px 0 0">買韓國團體版：未公開照片票卡 7 張 1 組＋Logo 備忘錄 1 個。<br>買韓國成員版：Logo 備忘錄 1 個。<br>韓國團體版＋成員版一起買（SET）：未公開照片票卡 7 張 1 組＋Logo 備忘錄 2 個＋所選成員的未公開拍立得照片 1 張。<br>特典僅限特典期間內於 Weverse Global 購買，期間後購買不提供特典。</p>' +
@@ -7356,8 +7354,8 @@ var q = btsNjDraft.qtys[p.id][variant];
 if (q <= 0) return;
 items.push({ key: p.id + "-" + variant, group: "bts-nj",
 title: "BTS WORLD TOUR 'ARIRANG' IN NEW JERSEY " + p.name,
-variant: variant, price: p.price, deposit: 0, pickupDeposit: 0,
-pickupCheck: true, qty: q, maxQty: 0, note: p.note, img: p.img });
+variant: variant, price: p.price, deposit: 500, pickupDeposit: 0,
+pickupCheck: false, qty: q, maxQty: 0, note: p.note, img: p.img });
 });
 });
 if (items.length === 0) return showOrderError(errEl, "先把想要的商品數量加起來", overlay.querySelector("#bts-nj-items"), "start");
