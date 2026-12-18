@@ -3166,7 +3166,6 @@ function unlockShopAudio() {
 if (!ensureShopAudio()) return;
 loadShopSound("press");
 loadShopSound("pop");
-loadShopSound("drop");
 }
 /* 按下（或按鍵盤）的當下就解鎖，不要等放開；先預抓音檔位元組，
 第一次點按時只要解碼，放開時就播得出來 */
@@ -3175,7 +3174,6 @@ document.addEventListener("touchstart", unlockShopAudio, { capture: true, passiv
 document.addEventListener("keydown", unlockShopAudio, true);
 fetchShopSoundBytes("press");
 fetchShopSoundBytes("pop");
-fetchShopSoundBytes("drop");
 function synthShopSound(key, ac) {
 var tones = {
 press: [660, 440, 0.07, "triangle", 0.1],
@@ -5637,22 +5635,9 @@ if (c) c.style.opacity = "";
 }
 trackView.addEventListener("pointerdown", function () { enableMotion(false);});
 var dropState = null;
-/* 第一個表情符號（第一顆橘子）掉到地板的聲音：用 Yang 提供的音效，
-只在它第一次落地時播一次，音效音量再小 60%（0.65 的四成，0.26）。
-進查訂單頁是點按觸發的，這時先建好並喚醒 AudioContext、預解碼，
-落地時才播得出來，不會被瀏覽器擋住。 */
-function ensureDropAudio() {
-var ac = ensureShopAudio();
-if (ac) loadShopSound("drop");
-return ac;
-}
-function playFirstDrop() {
-/* 表情符號掉下來不要有聲音（Yang 2026-12-19）：落地不播聲 */
-}
+/* 表情符號掉下來不要有聲音（Yang 2026-12-19）：落地不播聲、撞擊不震動，掉落全程靜音 */
 function startDrops() {
 if (dropState) return;
-ensureDropAudio();
-var firstDropPlayed = false;
 var canvas = document.getElementById("drop-canvas");
 var ctx = canvas.getContext("2d");
 if (!ctx) return;
@@ -5724,42 +5709,11 @@ trackView.addEventListener("pointerdown", onDragDown);
 trackView.addEventListener("pointermove", onDragMove);
 trackView.addEventListener("pointerup", onDragEnd);
 trackView.addEventListener("pointercancel", onDragEnd);
-/* 撞擊震動：Android 用 vibrate，iPhone 用隱藏 switch 開關觸感 */
-var hapticLabel = document.createElement("label");
-hapticLabel.setAttribute("aria-hidden", "true");
-hapticLabel.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;";
-var hapticInput = document.createElement("input");
-hapticInput.type = "checkbox";
-hapticInput.setAttribute("switch", "");
-hapticInput.tabIndex = -1;
-hapticLabel.appendChild(hapticInput);
-document.body.appendChild(hapticLabel);
-var canVibrate = typeof navigator.vibrate === "function";
+/* 撞擊不觸發任何聲音或震動（Yang 2026-12-19）：iPhone 隱藏 switch 震動會發出喀噠聲，一併拿掉 */
+function registerImpacts() {}
 function isTyping() {
 var el = document.activeElement;
 return el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT");
-}
-var lastHitAt = 0, pendingCount = 0, pendingStrength = 0;
-function registerImpacts(impacts, now) {
-impacts.forEach(function (speed) {
-if (speed < 95) return;
-pendingCount += 1;
-pendingStrength = Math.max(pendingStrength, speed);
-});
-if (pendingCount === 0 || now - lastHitAt < 90) return;
-var n = Math.max(1, Math.min(5, pendingCount));
-var dur = Math.round(Math.min(55, 14 + pendingStrength / 14));
-pendingCount = 0; pendingStrength = 0; lastHitAt = now;
-if (document.visibilityState !== "visible") return;
-if (canVibrate) {
-var pattern = [];
-for (var i = 0; i < n; i++) { if (i > 0) pattern.push(45); pattern.push(dur);}
-try { navigator.vibrate(pattern);} catch (err) {}
-} else if (!isTyping()) {
-for (var j = 0; j < n; j++) {
-setTimeout(function () { if (!isTyping()) { try { hapticLabel.click();} catch (err) {}}}, j * 85);
-}
-}
 }
 var raf = 0, prev = performance.now();
 function step(now) {
@@ -5856,9 +5810,6 @@ b.va *= 0.25;
 if (b.y > floor - b.r) {
 b.y = floor - b.r;
 if (b.vy > 0) {
-if (b.first && !b.landed && !firstDropPlayed) { firstDropPlayed = true; playFirstDrop(); }
-/* impacts 只觸發撞擊震動（registerImpacts），本身沒有聲音，
-所以第一顆落地只有上面這個新音效，不會跟原聲疊在一起 */
 if (!b.quiet) impacts.push(b.landed ? b.vy : Math.max(b.vy, 240));
 var floorVy = b.vy;
 /* 落地那一下才壓扁，貼著地板停著不要一直壓（同上） */
@@ -5937,8 +5888,6 @@ trackView.removeEventListener("pointerdown", onDragDown);
 trackView.removeEventListener("pointermove", onDragMove);
 trackView.removeEventListener("pointerup", onDragEnd);
 trackView.removeEventListener("pointercancel", onDragEnd);
-if (canVibrate) { try { navigator.vibrate(0);} catch (err) {}}
-hapticLabel.remove();
 canvas.hidden = true;
 }};
 }
