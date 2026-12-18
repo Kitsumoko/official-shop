@@ -1052,11 +1052,6 @@ filter: drop-shadow(0 3px 4px rgba(153,57,85,0.28));
 animation: none; pointer-events: none; filter: none; opacity: 0;
 transition: opacity 0.3s ease;
 }
-.owner-gate .gate-bow.bow-retie { animation: bow-retie 0.55s cubic-bezier(0.3,1.35,0.4,1) both; }
-@keyframes bow-retie {
-from { opacity: 0; transform: translateY(-14px) scale(0.7); }
-to { opacity: 1; transform: translateY(0) scale(1); }
-}
 /* 橘毛子商行直排（Yang 2026-12-17）：橘、毛、子、商、行由上到下，
 不用框，只有字浮在水面上，只浮現一次。密碼改成照順序
 點這五個字，點對的字亮起來，點錯就默默重來、不提醒 */
@@ -2037,11 +2032,6 @@ filter: drop-shadow(0 3px 4px rgba(153,57,85,0.28));
 animation: none; pointer-events: none; filter: none; opacity: 0;
 transition: opacity 0.3s ease;
 }
-.owner-gate .gate-bow.bow-retie { animation: bow-retie 0.55s cubic-bezier(0.3,1.35,0.4,1) both; }
-@keyframes bow-retie {
-from { opacity: 0; transform: translateY(-14px) scale(0.7); }
-to { opacity: 1; transform: translateY(0) scale(1); }
-}
 /* 橘毛子商行直排（Yang 2026-12-17）：橘、毛、子、商、行由上到下，
 不用框，只有字浮在水面上，只浮現一次。密碼改成照順序
 點這五個字，點對的字亮起來，點錯就默默重來、不提醒 */
@@ -2089,7 +2079,7 @@ text-shadow: 0 1px 0 rgba(255,255,255,0.95), 0 0 10px rgba(255,255,255,0.95),
 }
 @media (prefers-reduced-motion: reduce) {
 .owner-gate, .owner-gate .gate-bow, .owner-gate .gate-bow.bow-untied,
-.owner-gate .gate-bow.bow-retie, .owner-gate.bow-open .gate-word { animation: none;}
+.owner-gate.bow-open .gate-word { animation: none;}
 .gate-char, .gate-surface { transition: none;}
 }
 body.gate-mode #gate-close {
@@ -2106,51 +2096,7 @@ inset 3px 3px 7px rgba(174,118,166,0.4),
 inset -3px -3px 7px rgba(255,255,255,0.9);
 }
 .gate-error { text-align: center; text-shadow: 0 1px 0 rgba(233,236,245,0.92), 0 0 14px rgba(233,236,245,0.9);}
-/* 點滿七下跳出的圓（Yang 2026-12-17）：圓在畫面正中心彈出來，
-第二道密碼打在圓裡面，打對才進後台；點圓外面
-就收起圓、重新點字 */
-.gate-circle-wrap {
-position: fixed; inset: 0; z-index: 35;
-display: flex; align-items: center; justify-content: center;
-pointer-events: auto;
-}
-.gate-circle-wrap[hidden] { display: none;}
-.gate-circle {
-position: relative; margin: 0;
-width: min(30vw, 118px); aspect-ratio: 1; border-radius: 50%;
-display: flex; align-items: center; justify-content: center;
-background: radial-gradient(circle at 32% 28%, rgba(255,255,255,0.94),
-rgba(233,236,245,0.8) 58%, rgba(204,214,235,0.74));
-/* 圓不要框（Yang 2026-12-17）：不畫邊框、不用內圈框線陰影，
-只留圓本身跟外面的柔和影子 */
-border: 0; outline: none;
-box-shadow: 0 18px 44px rgba(124,45,71,0.28);
-backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-animation: gate-circle-pop 0.5s cubic-bezier(0.3,1.45,0.4,1) both;
-}
-@keyframes gate-circle-pop {
-0% { opacity: 0; transform: scale(0.35);}
-62% { opacity: 1; transform: scale(1.07);}
-100% { opacity: 1; transform: scale(1);}
-}
-.gate-circle.shake { animation: gate-circle-shake 0.42s ease both;}
-@keyframes gate-circle-shake {
-0%, 100% { transform: translateX(0);}
-20% { transform: translateX(-9px);}
-40% { transform: translateX(8px);}
-60% { transform: translateX(-6px);}
-80% { transform: translateX(5px);}
-}
-.gate-circle-input {
-width: 80%; border: 0; border-radius: 0;
-background: transparent; text-align: center;
-font-size: 18px; font-weight: 900; letter-spacing: 0.04em;
-color: var(--pink-deep); padding: 4px 1px 6px; outline: none;
--webkit-appearance: none; appearance: none;
-}
-@media (prefers-reduced-motion: reduce) {
-.gate-circle, .gate-circle.shake { animation: none;}
-}
+
 /* 後台資料頁：照原本空間後台的順序，總業績卡、已收定金、
 本月營收與稅金、訂單查詢／批次集運／商品分頁 */
 body.owner-mode .owner-page {
@@ -2945,8 +2891,9 @@ LINE 官方帳號 <a href="https://lin.ee/wtnLMEJ" target="_blank" rel="noreferr
 <button type="button" class="tag-rail-dot" id="tag-rail-dot" aria-label="上下滑動切換主題">↕</button>
 </div>
 
+<!-- 右上角蝴蝶結照之前那一個（Yang 2026-12-19）：跟裡面同一條手繪空心緞帶、方結、燕尾尾巴 -->
 <button type="button" class="owner-btn" id="owner-btn" aria-label="橘毛子商行">
-<svg class="bow" aria-hidden="true" viewBox="0 0 40 44" width="34" height="38"><path fill="#993955" d="M18 12C12 3 3 1 2 7c-.8 5 4 9 10 7l6-2Zm4 0c6-9 15-11 16-5 .8 5-4 9-10 7l-6-2Z"/><path fill="#993955" opacity="0.8" d="M16.5 14c-2.5 8-5.5 16-9 24l5.5-2.2L17 40c.8-8 1.2-16 .8-24l-1.3-2Z"/><path fill="#993955" opacity="0.8" d="M23.5 14c2.5 8 5.5 16 9 24L27 35.8 23 40c-.8-8-1.2-16-.8-24l1.3-2Z"/><circle cx="20" cy="12" r="3.4" fill="#7c2d47"/></svg>
+<svg aria-hidden="true" viewBox="0 0 64 70" width="40" height="44"><path d="M16.1 68.8L16.9 65.8L17.8 62.7L18.7 59.5L19.7 56.2L20.8 52.9L21.9 49.5L23.1 46.1L24.4 42.7L25.6 39.4L26.9 36.0L28.3 32.7L29.6 29.4L30.9 26.3L32.3 23.2L33.6 20.2L34.7 17.8L36.3 16.1L38.3 14.3L40.3 12.8L42.2 11.5L44.2 10.4L46.1 9.6L47.9 9.0L49.6 8.6L51.2 8.4L52.7 8.4L54.0 8.5L55.1 8.8L56.0 9.2L56.7 9.7L57.2 10.3L57.5 10.6L57.5 10.7L57.4 11.0L57.2 11.4L56.8 12.0L56.0 12.6L54.9 13.2L53.5 13.8L51.8 14.3L49.9 14.7L47.8 15.0L45.6 15.1L43.2 15.1L40.8 14.9L38.3 14.5L35.7 13.8L33.7 13.3L32.1 11.5L29.8 9.4L27.4 7.6L25.0 6.0L22.6 4.7L20.2 3.6L17.8 2.8L15.5 2.3L13.2 2.0L11.0 2.0L8.8 2.2L6.8 2.8L4.9 3.6L3.2 4.8L1.8 6.3L0.5 8.4L0.1 10.8L0.5 13.0L1.4 14.9L2.8 16.5L4.4 17.9L6.3 18.9L8.3 19.8L10.6 20.5L13.0 21.1L15.6 21.4L18.3 21.5L21.1 21.5L24.0 21.2L27.0 20.7L30.1 20.0L30.6 18.9L30.1 20.0L31.1 22.8L32.1 25.7L33.1 28.6L34.0 31.5L34.9 34.4L35.7 37.4L36.5 40.4L37.3 43.5L38.0 46.5L38.7 49.5L39.4 52.5L40.1 55.6L40.7 58.6L41.3 61.6L41.9 64.6L44.3 60.5L48.1 63.4L47.6 60.4L47.0 57.3L46.3 54.3L45.7 51.2L45.0 48.1L44.3 45.0L43.5 41.9L42.7 38.8L41.9 35.7L41.0 32.7L40.1 29.6L39.2 26.6L38.2 23.6L37.2 20.6L36.1 17.7L33.4 13.1L28.3 13.8L25.7 14.5L23.2 14.9L20.8 15.1L18.4 15.1L16.2 15.0L14.1 14.7L12.2 14.3L10.5 13.8L9.1 13.2L8.0 12.6L7.2 12.0L6.8 11.4L6.6 11.0L6.5 10.7L6.5 10.6L6.8 10.3L7.3 9.7L8.0 9.2L8.9 8.8L10.0 8.5L11.3 8.4L12.8 8.4L14.4 8.6L16.1 9.0L17.9 9.6L19.8 10.4L21.8 11.5L23.7 12.8L25.7 14.3L27.7 16.1L30.3 18.7L33.9 20.0L37.0 20.7L40.0 21.2L42.9 21.5L45.7 21.5L48.4 21.4L51.0 21.1L53.4 20.5L55.7 19.8L57.7 18.9L59.6 17.9L61.2 16.5L62.6 14.9L63.5 13.0L63.9 10.8L63.5 8.4L62.2 6.3L60.8 4.8L59.1 3.6L57.2 2.8L55.2 2.2L53.0 2.0L50.8 2.0L48.5 2.3L46.2 2.8L43.8 3.6L41.4 4.7L39.0 6.0L36.6 7.6L34.2 9.4L31.9 11.5L29.3 14.2L27.8 17.6L26.4 20.6L25.0 23.7L23.7 27.0L22.3 30.3L21.0 33.7L19.7 37.1L18.4 40.5L17.1 44.0L15.9 47.4L14.7 50.9L13.6 54.3L12.6 57.6L11.6 60.9L10.7 64.1L9.9 67.2L14.0 64.5Z" fill="none" fill-rule="nonzero" stroke="#993955" stroke-width="2.5" stroke-linejoin="round"/><rect x="28.6" y="11.9" width="6.8" height="8.2" rx="1.6" fill="none" stroke="#993955" stroke-width="2.4"/></svg>
 </button>
 
 <div class="float-actions" id="float-actions">
@@ -5426,7 +5373,7 @@ render(current);
 syncVisibility();
 }
 /* 店主入口（Yang 2026-12-19）：查訂單只有電子郵件格打對那串字才進後台，
-匿名格打了不算；不用按查詢，蝴蝶結入口已拿掉，這是唯一入口。
+匿名格打了不算；不用按查詢，蝴蝶結不能進到後台，這是唯一入口。
 字本身不寫進程式，只比對雜湊；進去前先清掉格子，也不記進查詢紀錄 */
 var OWNER_TRACK_HASH = 2323017061;
 function tryOwnerFromTrack() {
@@ -6789,14 +6736,14 @@ logProductEvent("點分類", "分類：" + label, "", 1, "", "", { category: lab
 /* 按鈕點擊數據（Yang 2026-12-18）：歡迎私訊尚未上傳的商品、購物車、
 私訊、購買流程、預購下單、查訂單、交易說明，每點一次在
 商品各流程數據記一列，事件寫點＋按鈕名，商品欄寫按鈕名，
-數量1就是點一次；規格欄寫點的時候在哪個分頁，
+數量1就是點一次；規格欄寫點之前在哪個分頁（Yang 2026-12-19 改文案，記的是點下去之前停留的那一頁），
 購物車另外寫車裡幾件、金額欄寫車裡總額。
 底欄拖曳放開也是走分頁的 click，一樣只記一次；
 直接開連結進站不算點按鈕，進站那列的進站頁面已經有寫 */
 function logButtonClick(name, detail, amount) {
 var from = TAB_LABELS[sessionTab] || "預購下單";
 logProductEvent("點" + name, name,
-(detail ? detail + "；" : "") + "點的時候在" + from + "頁",
+(detail ? detail + "；" : "") + "點之前在" + from + "頁",
 1, amount == null ? "" : amount, "");
 }
 var welcomeMsgLink = document.querySelector(".welcome-msg a");
@@ -9620,8 +9567,10 @@ overlay.querySelector("#terms-agree").addEventListener("click", function () {
 submitOrder(overlay);
 });
 }
-/* 店主入口：拉開粉色蝴蝶結，照順序點橘毛子商行五個字，過了才進後台整頁。
-這是公開靜態頁，點字順序只比對雜湊值、把後台藏起來，不是伺服器端驗證。 */
+/* 蝴蝶結照之前那一個（Yang 2026-12-19）：長相跟功能都一樣，拉開後
+緞帶繞橘毛子商行一圈飛走、字浮現、照順序點字會亮；只有一點不同，
+蝴蝶結不能進到後台，也不會出現密碼圓。進後台只有查訂單電子郵件格
+打對那串字。這是公開靜態頁，點字順序只比對雜湊值，不是伺服器端驗證。 */
 var PUBLIC_URL = "https://kitsumoko.github.io/jumaozi-shop/";
 /* 蝴蝶結裡面是整頁：後台頁換掉整個畫面，不跳小卡 */
 var ownerUnlocked = false;
@@ -9659,13 +9608,9 @@ document.addEventListener("keydown", function (e) {
 if (e.key === "Escape" && !ownerView.hidden) leaveOwnerPage();
 });
 /* 點字順序的每一截雜湊（Yang 2026-12-17）：點對一字亮一字，
-七字順序全對就直接進後台、不用再打密碼；順序不對點滿七下
-跳出一個圓，圓裡打對第二道密碼就自動進後台，不用再按確認
-（Yang 2026-12-17 回報打對了沒自動進去）。第二道密碼不分
-大小寫比對，手機鍵盤自動大寫或全形字都不會卡住；
-密碼本身不寫在程式裡，只比對雜湊 */
+跟之前一樣；但順序全對也不進後台、不跳密碼圓（Yang 2026-12-19），
+順序本身不寫在程式裡，只比對雜湊 */
 var OWNER_GATE_HASHES = [204797, 6785912, 223962707, 3095836927, 3378392613, 4112797205, 2578344965];
-var OWNER_CIRCLE_HASH = 3630560922;
 function pinHash(s) {
 var h = 5381;
 for (var i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0;
@@ -9829,13 +9774,8 @@ var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: r
 /* 橘毛子商行先浮現，緞帶才繞著它飛（Yang 2026-12-17） */
 if (onUntie) setTimeout(onUntie, reduced ? 0 : 140);
 if (reduced) {
+/* 解開就飛走、不再自己綁回去，跟之前一樣（Yang 2026-12-19） */
 bow.classList.add("bow-untied");
-setTimeout(function () {
-bow.classList.remove("bow-untied");
-bow.classList.add("bow-retie");
-renderParts(null);
-setTimeout(function () { bow.classList.remove("bow-retie"); untied = false; }, 600);
-}, 500);
 return;
 }
 /* 抽掉之後整條緞帶交給物理模擬（Yang 2026-12-17）：不是固定
@@ -10019,14 +9959,9 @@ if (finished) return;
 finished = true;
 if (fallFrame) { cancelAnimationFrame(fallFrame); fallFrame = null; }
 layer.remove();
-bow.style.visibility = "";
-if (page.isConnected) {
-renderParts(null);
-bow.classList.add("bow-retie");
-setTimeout(function () { bow.classList.remove("bow-retie"); untied = false; }, 600);
-} else {
-bow.remove();
-}
+/* 緞帶繞完飛走就不回來、不自己綁回去，跟之前一樣（Yang 2026-12-19）；
+蝴蝶結留在原位隱形，橘毛子商行才不會跳位 */
+if (!page.isConnected) bow.remove();
 }
 function frame(now) {
 if (!page.isConnected) {
@@ -10164,115 +10099,30 @@ var page = enterOwnerPage(
 '<button type="button" class="gate-char" data-char="行">行</button>' +
 '</div>' +
 '</div>' +
-/* 點滿七下跳出的圓（Yang 2026-12-17）：第二道密碼打在圓裡 */
-'<div class="gate-circle-wrap" id="gate-circle-wrap" hidden>' +
-'<form class="gate-circle" id="gate-circle-form">' +
-'<input class="gate-circle-input" id="gate-circle-input" type="text" ' +
-'aria-label="密碼" maxlength="12" ' +
-'autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" />' +
-'</form></div>' +
 '</div></div>', "橘毛子商行");
 document.body.classList.add("gate-mode");
 if (pageScroll) pageScroll.scrollTop = 0;
 page.querySelector("#gate-close").addEventListener("click", leaveOwnerPage);
-/* 解開三次蝴蝶結才能出現打密碼的圓（Yang 2026-12-19）：
-蝴蝶結解開後會自己綁回去，數解開次數；點滿七下但還沒
-解滿三次先記著，第三次一解開就跳出圓 */
-var untieCount = 0;
-var circlePending = false;
+/* 拉開蝴蝶結，橘毛子商行浮現，跟之前一樣（Yang 2026-12-19） */
 initBowPull(page, function () {
-untieCount++;
 var gate = page.querySelector(".owner-gate");
 if (gate) gate.classList.add("bow-open");
-if (circlePending && untieCount >= 3) {
-circlePending = false;
-showCircle();
-}
 });
-/* 點字開門（Yang 2026-12-17）：照順序點對就亮起來，點錯全部
+/* 點字跟之前一樣（Yang 2026-12-17）：照順序點對就亮起來，點錯全部
 暗回去默默重來、不提醒，點錯的那一字如果正好是順序的第一個
-就從它重新開始算。七字順序全對直接進後台、不用再打密碼；
-順序不對點滿七下（任何字都算）跳出一個圓，
-圓裡一打對第二道密碼就自動進後台，不用按確認 */
+就從它重新開始算。但按字不能進到後台，也不會出現密碼圓
+（Yang 2026-12-19）；只有查訂單電子郵件格打對那串字才進後台 */
 var tapped = "";
-var tapCount = 0;
-var circleEntered = false;
 var chars = page.querySelectorAll(".gate-char");
-var circleWrap = page.querySelector("#gate-circle-wrap");
-var circleForm = page.querySelector("#gate-circle-form");
-var circleInput = page.querySelector("#gate-circle-input");
 function clearLit() {
 chars.forEach(function (c) { c.classList.remove("lit"); });
 }
-function resetGate() {
-tapped = "";
-tapCount = 0;
-clearLit();
-}
-function hideCircle() {
-circleWrap.hidden = true;
-circleInput.value = "";
-circleForm.classList.remove("shake");
-untieCount = 0;
-circlePending = false;
-resetGate();
-}
-function showCircle() {
-if (typeof noteGateCircleShown === "function") noteGateCircleShown();
-circleInput.value = "";
-circleWrap.hidden = false;
-circleInput.focus({ preventScroll: true });
-}
-function shakeCircle(after) {
-circleForm.classList.remove("shake");
-void circleForm.offsetWidth;
-circleForm.classList.add("shake");
-setTimeout(function () {
-circleForm.classList.remove("shake");
-circleInput.value = "";
-if (after) after();
-else circleInput.focus({ preventScroll: true });
-}, 450);
-}
-/* 圓裡的密碼先整理再比對（Yang 2026-12-17）：去掉前後空白、
-全形英數換半形、英文字母不分大小寫，手機鍵盤自動大寫、
-切換輸入法打出全形字，都照樣打對就自動進 */
-function circleValue() {
-return circleInput.value
-.replace(/[！-～]/g, function (c) {
-return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
-})
-.replace(/　/g, " ")
-.trim()
-.toLowerCase();
-}
-function tryCircle() {
-/* 圓裡打什麼都不進後台（Yang 2026-12-19），只有查訂單電子郵件格
-打對那串字才進；這裡只搖一搖、清空 */
-return false;
-}
-function checkCircle() {
-if (tryCircle()) return;
-if (circleValue().length >= 8) shakeCircle(null);
-}
-circleInput.addEventListener("input", checkCircle);
-circleInput.addEventListener("keyup", checkCircle);
-circleInput.addEventListener("change", checkCircle);
-circleInput.addEventListener("compositionend", checkCircle);
-circleForm.addEventListener("submit", function (e) {
-e.preventDefault();
-if (!tryCircle()) shakeCircle(null);
-});
-circleWrap.addEventListener("click", function (e) {
-if (e.target === circleWrap) hideCircle();
-});
 chars.forEach(function (btn) {
 btn.addEventListener("click", function () {
-if (!circleWrap.hidden) return;
 if (typeof noteGateCharTap === "function") noteGateCharTap(btn.getAttribute("data-char"));
-tapCount++;
 var next = tapped + btn.getAttribute("data-char");
-if (pinHash(next) === OWNER_GATE_HASHES[next.length - 1]) {
+if (next.length <= OWNER_GATE_HASHES.length &&
+pinHash(next) === OWNER_GATE_HASHES[next.length - 1]) {
 tapped = next;
 btn.classList.add("lit");
 } else {
@@ -10284,13 +10134,6 @@ btn.classList.add("lit");
 } else {
 tapped = "";
 }
-}
-/* 按字不能進後台（Yang 2026-12-19）：順序全對也只是亮著，
-點滿七下照舊跳圓，圓裡打什麼都不進；只有查訂單電子郵件格
-打對那串字才進後台 */
-if (tapCount >= OWNER_GATE_HASHES.length) {
-if (untieCount >= 3) showCircle();
-else circlePending = true;
 }
 });
 });
@@ -11137,8 +10980,8 @@ if (!typing) renderData();
 renderData();
 loadOrdersCsv(true).then(renderData);
 }
-/* 蝴蝶結入口拿掉（Yang 2026-12-19）：後台之後自己放一個網頁，
-官網不再放後台入口，誰都點不進後台 */
+/* 蝴蝶結放回右上角、長相功能照之前那一個（Yang 2026-12-19），
+但蝴蝶結不能進到後台、不出現密碼圓；進後台只有查訂單電子郵件格 */
 
 /* 公開頁一開就即時讀資料，之後每 5 分鐘再讀一次；進查訂單、後台與
 按「更新官網資料」也即時重讀，不用舊快取。打字時不重畫後台，鍵盤優先 */
