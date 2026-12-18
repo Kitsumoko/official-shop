@@ -650,7 +650,7 @@ display: flex; align-items: center; justify-content: center;
 }
 .success-body h2 { margin: 0; font-size: 24px; font-weight: 900;}
 .success-actions { display: grid; gap: 10px; margin-top: 20px;}
-/* 成功下單（Yang 2026-12-16）：按同意後，交易說明卡本身立刻像液體
+/* 成功喊單（Yang 2026-12-16）：按同意後，交易說明卡本身立刻像液體
 一樣縮成圓形等結果，不另跳一張；成功才在圓裡打勾，周圍出現白色小閃光。
 背景跟其他跳出字卡一樣是白色透明霧面，不變深 */
 .overlay.order-success-overlay {
@@ -1635,7 +1635,7 @@ display: flex; align-items: center; justify-content: center;
 }
 .success-body h2 { margin: 0; font-size: 24px; font-weight: 900;}
 .success-actions { display: grid; gap: 10px; margin-top: 20px;}
-/* 成功下單（Yang 2026-12-16）：按同意後，交易說明卡本身立刻像液體
+/* 成功喊單（Yang 2026-12-16）：按同意後，交易說明卡本身立刻像液體
 一樣縮成圓形等結果，不另跳一張；成功才在圓裡打勾，周圍出現白色小閃光。
 背景跟其他跳出字卡一樣是白色透明霧面，不變深 */
 .overlay.order-success-overlay {
@@ -6547,7 +6547,7 @@ overlay.querySelector("#success-continue").addEventListener("click", continueToS
 overlay.querySelector("#success-checkout").addEventListener("click", function () { openCart(false);});
 }
 
-/* 下單完成：只顯示成功下單，不複製訂單訊息、不開 LINE 私訊貼上
+/* 下單完成：只顯示成功喊單，不複製訂單訊息、不開 LINE 私訊貼上
 （Yang 2026-12-15：任何商品都不需要此動作）。
 按同意當下，交易說明卡本身立刻像液體一樣縮成圓形等 Apps Script 回覆，
 不另跳一張、也不讓同意鍵停在原地等（Yang 2026-12-16）；
@@ -6602,7 +6602,7 @@ overlay.appendChild(sparks);
 var stage = document.createElement("div");
 stage.className = "order-success-stage";
 stage.style.top = (cy1 + orbSize / 2 + 24) + "px";
-stage.innerHTML = '<h2 class="order-success-text">成功下單</h2>';
+stage.innerHTML = '<h2 class="order-success-text">成功喊單</h2>';
 overlay.appendChild(stage);
 /* 同一張卡固定在原位開始縮：內容融掉、底色轉成酒紅液體，中心滑到畫面中央 */
 sheet.classList.add("liquid-orb");
@@ -6682,7 +6682,7 @@ morph.sheet.style.transform = "scale(1, 1)";
 morph.sheet.classList.add("is-checked");
 morph.sparks.classList.add("is-on");
 morph.stage.classList.add("is-on");
-morph.overlay.setAttribute("aria-label", "成功下單");
+morph.overlay.setAttribute("aria-label", "成功喊單");
 morph.overlay.setAttribute("aria-busy", "false");
 if (orderMorph === morph) orderMorph = null;
 /* 打勾停1秒自動關閉，沒有叉叉（Yang 2026-12-16）：
@@ -8295,8 +8295,8 @@ document.getElementById("open-cart").addEventListener("click", function () { ope
 
 /* 下單送出：交易說明按同意就把購物車訂單 POST 到 Apps Script，
 同時交易說明卡本身立刻縮成圓等回覆，不停在同意鍵等；
-回傳 ok 是 true 才打勾顯示成功下單並清空購物車；失敗保留購物車，
-同一張卡展開回交易說明顯示錯誤，不顯示成功下單 */
+回傳 ok 是 true 才打勾顯示成功喊單並清空購物車；失敗保留購物車，
+同一張卡展開回交易說明顯示錯誤，不顯示成功喊單 */
 var ORDER_ENDPOINT = "https://script.google.com/macros/s/AKfycby5Y6ynpy0syTPuOg1S5iP3Cl9FAxh5Mt6YOnnUWZNApIp4OqhUZ3TMIwvVttx3zn3qZA/exec";
 var orderSubmitting = false;
 function buildOrderPayload() {
@@ -8424,7 +8424,7 @@ var morph = null;
 try { morph = startOrderMorph(overlay); } catch (e) { morph = null; }
 request.then(function () {
 cart.forEach(function (item) {
-logProductEvent("成功下單", item.title, item.variant, item.qty, item.price * item.qty, "");
+logProductEvent("成功喊單", item.title, item.variant, item.qty, item.price * item.qty, "");
 });
 checkoutLogged = false;
 cart = [];
@@ -8432,7 +8432,7 @@ refreshCartCount();
 if (morph) finishOrderMorph(morph);
 else {
 orderSubmitting = false;
-var successOverlay = showSuccess("成功下單");
+var successOverlay = showSuccess("成功喊單");
 setTimeout(function () {
 if (modalRoot.firstChild === successOverlay) closeModal();
 }, 1000);
@@ -8452,7 +8452,7 @@ else showOrderError();
 });
 }
 
-/* 交易說明 → 成功下單。
+/* 交易說明 → 成功喊單。
 顯示跟交易說明頁同一套設計、標題一樣是交易說明（Yang 2026-12-15）；
 內容照原本下單時跳出的說明，改交易說明頁時這邊也要一起改 */
 function openTerms() {
