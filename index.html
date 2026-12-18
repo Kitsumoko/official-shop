@@ -3103,7 +3103,7 @@ var gachaDraft = { rows: [], maxQty: "", note: ""};
 var roseDraft = { qty: 1 };
 var btsJapanDraft = { sels: {}, qtys: {} };
 var btsNjDraft = { qtys: {} };
-var telecaDraft = { black: 0, white: 0, delivery: "宅配掛號" };
+var telecaDraft = { black: 0, white: 0, delivery: "宅配掛號", note: "" };
 var wildflowerDraft = { rows: [] };
 var osakaDraft = { qtys: {}, keyholder: { mini: { rows: [] }, regular: { rows: [] } } };
 var WILDFLOWER_MODELS = [
@@ -3907,9 +3907,9 @@ if (which === "track" && prevTab !== "track") loadOrdersCsv(true);
 if (which === "track") startDrops();
 else stopDrops();
 }
-document.getElementById("tab-shop").addEventListener("click", function () { showTab("shop");});
-document.getElementById("tab-track").addEventListener("click", function () { enableMotion(true); showTab("track");});
-document.getElementById("tab-terms").addEventListener("click", function () { showTab("terms");});
+document.getElementById("tab-shop").addEventListener("click", function () { if (typeof logButtonClick === "function") logButtonClick("預購下單"); showTab("shop");});
+document.getElementById("tab-track").addEventListener("click", function () { if (typeof logButtonClick === "function") logButtonClick("查訂單"); enableMotion(true); showTab("track");});
+document.getElementById("tab-terms").addEventListener("click", function () { if (typeof logButtonClick === "function") logButtonClick("交易說明"); showTab("terms");});
 /* 交易說明膠囊分段：點了滑到那一段 */
 document.querySelectorAll("[data-terms-target]").forEach(function (btn) {
 btn.addEventListener("click", function () {
@@ -6752,6 +6752,27 @@ lastCategoryLog = { tag: tag, at: now };
 var label = categoryLabel(tag);
 logProductEvent("點分類", "分類：" + label, "", 1, "", "", { category: label });
 }
+/* 按鈕點擊數據（Yang 2026-12-18）：歡迎私訊尚未上傳的商品、購物車、
+私訊、購買流程、預購下單、查訂單、交易說明，每點一次在
+商品各流程數據記一列，事件寫點＋按鈕名，商品欄寫按鈕名，
+數量1就是點一次；規格欄寫點的時候在哪個分頁，
+購物車另外寫車裡幾件、金額欄寫車裡總額。
+底欄拖曳放開也是走分頁的 click，一樣只記一次；
+直接開連結進站不算點按鈕，進站那列的進站頁面已經有寫 */
+function logButtonClick(name, detail, amount) {
+var from = TAB_LABELS[sessionTab] || "預購下單";
+logProductEvent("點" + name, name,
+(detail ? detail + "；" : "") + "點的時候在" + from + "頁",
+1, amount == null ? "" : amount, "");
+}
+var welcomeMsgLink = document.querySelector(".welcome-msg a");
+if (welcomeMsgLink) welcomeMsgLink.addEventListener("click", function () {
+logButtonClick("歡迎私訊尚未上傳的商品", "開 LINE 私訊");
+});
+var floatLineLink = document.querySelector(".float-btn.line");
+if (floatLineLink) floatLineLink.addEventListener("click", function () {
+logButtonClick("私訊", "開 LINE 私訊");
+});
 /* 後台蝴蝶結追蹤（Yang 2026-12-18）：有沒有人點進後台的蝴蝶結、
 有沒有拉開蝴蝶結按橘毛子商行、按字順序是什麼、是否有成功
 進入後台，都寫進商品各流程數據。點蝴蝶結、拉開、每一字先各
@@ -7021,7 +7042,7 @@ logProductEvent("加入購物車", item.title, item.variant, item.qty, item.pric
 items.forEach(function (item) {
 var found = null;
 cart.forEach(function (c) { if (c.key === item.key) found = c;});
-if (found) { found.qty = Math.min(item.limitQty || 99, found.qty + item.qty); if (item.maxQty) found.maxQty = item.maxQty; if (item.limitQty) found.limitQty = item.limitQty;}
+if (found) { found.qty = Math.min(item.limitQty || 99, found.qty + item.qty); if (item.maxQty) found.maxQty = item.maxQty; if (item.limitQty) found.limitQty = item.limitQty; if (item.note) found.note = item.note;}
 else cart.push(item);
 });
 refreshCartCount();
@@ -8191,7 +8212,7 @@ var overlay = openModal(
 '<ul id="teleca-items" style="list-style:none;margin:6px 0 0;padding:0">' + itemsHtml + '</ul>' +
 '<p style="font-size:14px;line-height:1.8;font-weight:900;color:#c2510a;margin:10px 0 0">如白盒最終總盒數未滿7盒，會再詢問是否願意以白盒 NT$6,280 購買。</p>' +
 '<p style="font-size:14px;line-height:1.8;font-weight:900;color:#c2510a;margin:6px 0 0">2027年1月28號廠商會回報成功購買的數量（配貨數量目前還無法確定），如數量不足屆時會再通知並退費。</p>' +
-'<p style="font-size:14px;line-height:1.8;color:var(--dim);margin:12px 0 0">黑盒、白盒皆付全款。宅配掛號寄出，宅配運費另加 NT$80，整筆訂單只收一次，請填收件人、電話、地址；嘉義市面交不用加宅配運費。</p>' +
+'<p style="font-size:14px;line-height:1.8;color:var(--dim);margin:12px 0 0">黑盒、白盒皆付全款。宅配掛號寄出，運費另加 NT$80/單。請填收件人、電話、地址；嘉義市面交不用加宅配運費。</p>' +
 '<p style="font-size:14px;line-height:1.8;font-weight:900;color:#c2510a;margin:6px 0 0">無法與其他商品併單</p>' +
 '<p style="margin:14px 0 0;font-size:14px;font-weight:900;color:var(--dim)">取貨方式</p>' +
 '<div class="choice-row" role="group" aria-label="黑白盒取貨方式">' +
@@ -8203,6 +8224,10 @@ var overlay = openModal(
 ? '<p style="font-size:14px;line-height:1.8;color:var(--dim);margin:6px 0 0">嘉義市面交不用加宅配運費，也不用填收件人、電話、地址。</p>'
 : deliveryFieldsHtml(true)) +
 '</div>' +
+/* 備註欄加在宅配資訊下（Yang 2026-12-18）：切換取貨方式不清空，
+   備註跟著黑白盒一起進購物車、一起送出訂單 */
+'<div class="field"><label for="teleca-note">備註</label>' +
+'<input class="input" id="teleca-note" aria-label="備註，選填" placeholder="選填" autocomplete="off" value="' + esc(telecaDraft.note || "") + '" /></div>' +
 '</div>' +
 '<div class="sheet-foot">' +
 '<p class="error order-error" id="teleca-error" role="alert" hidden></p>' +
@@ -8217,6 +8242,7 @@ if (input) input.addEventListener("input", function () { syncContactFields(overl
 });
 }
 bindTelecaDeliveryFields();
+overlay.querySelector("#teleca-note").addEventListener("input", function (e) { telecaDraft.note = e.target.value;});
 overlay.querySelectorAll("[data-teleca-delivery]").forEach(function (btn) {
 btn.addEventListener("click", function () {
 syncContactFields(overlay);
@@ -8242,6 +8268,8 @@ btn.parentNode.querySelector(".qty").textContent = String(telecaDraft[key]);
 });
 function submit() {
 syncContactFields(overlay);
+var noteInput = overlay.querySelector("#teleca-note");
+if (noteInput) telecaDraft.note = noteInput.value;
 var errEl = overlay.querySelector("#teleca-error");
 var chosen = items.filter(function (p) { return telecaDraft[p.draftKey] > 0; });
 if (chosen.length === 0) return showOrderError(errEl, "請選擇黑白盒數量", overlay.querySelector("#teleca-items"), "start");
@@ -8265,9 +8293,9 @@ price: p.price, deposit: p.price, pickupDeposit: 0, pickupCheck: false,
 fullPay: true, delivery: faceToFace ? "嘉義市面交" : "宅配掛號",
 qty: telecaDraft[p.draftKey], maxQty: 0, limitQty: telecaCap(p.draftKey),
 stockLimit: TELECA_STOCK[p.draftKey], stockKey: "teleca-" + p.draftKey,
-note: "", img: p.img };
+note: telecaDraft.note.trim(), img: p.img };
 });
-telecaDraft = { black: 0, white: 0, delivery: "宅配掛號" };
+telecaDraft = { black: 0, white: 0, delivery: "宅配掛號", note: "" };
 addToCart(cartItems, "order");
 }
 overlay.querySelector("#teleca-order").addEventListener("click", submit);
@@ -8699,6 +8727,7 @@ openProductEntry(card.getAttribute("data-entry"), card);
 
 /* 購買流程 */
 document.getElementById("open-flow").addEventListener("click", function () {
+if (typeof logButtonClick === "function") logButtonClick("購買流程");
 openModal(
 '<div class="cookie-card">' +
 '<div style="display:flex;align-items:center;justify-content:space-between">' +
@@ -9052,7 +9081,14 @@ registerVisitorIdentity(customer.name, customer.email);
 openTerms();
 });
 }
-document.getElementById("open-cart").addEventListener("click", function () { openCart(false);});
+document.getElementById("open-cart").addEventListener("click", function () {
+if (typeof logButtonClick === "function") {
+var cartQty = cart.reduce(function (s, i) { return s + i.qty; }, 0);
+var cartAmount = cart.reduce(function (s, i) { return s + i.price * i.qty; }, 0);
+logButtonClick("購物車", "車裡" + cartQty + "件", cartAmount);
+}
+openCart(false);
+});
 
 /* 下單送出：交易說明按同意就把購物車訂單 POST 到 Apps Script，
 同時交易說明卡本身立刻縮成圓，變圓就馬上打勾顯示成功喊單、
