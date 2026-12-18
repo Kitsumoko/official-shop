@@ -9011,21 +9011,25 @@ return '<div class="field">' +
 '</div>';
 }
 /* 舊客免取貨率確認（Yang 2026-12-19）：取貨率一定要填，
-只有名字同時出現在銷售清單歷史（已結案，或總表裡「成為購買歷史」
-有值的列）跟總表（IRIS總表、瑄總表）的舊客，可以在賣貨便
-訂單編號欄填「舊客」通過；名字沒出現在銷售清單表裡的，
+名字出現在銷售清單歷史（已結案，或總表裡「成為購買歷史」
+有值的列）或總表（IRIS總表、瑄總表）任一邊的舊客，可以在
+賣貨便訂單編號欄填「舊客」通過，例如只在總表出現的
+「（沒有人）」也要能填；兩邊都沒有這個名字的，
 填「舊客」不能通過，要照填賣貨便訂單編號 */
 function isOldCustomerName(name) {
-var key = normKey(name);
+function oldKey(s) {
+return normKey(s).replace(/（/g, "(").replace(/）/g, ")");
+}
+var key = oldKey(name);
 if (!key) return false;
 var inTotal = uploadedOrders.concat(xuanOrders).some(function (o) {
-return normKey(o.name) === key;
+return oldKey(o.name) === key;
 });
-if (!inTotal) return false;
+if (inTotal) return true;
 var inHistory = closedOrders.some(function (o) {
-return normKey(o.name) === key;
+return oldKey(o.name) === key;
 }) || uploadedOrders.concat(xuanOrders).some(function (o) {
-return normKey(o.name) === key && String(o.historyMark || "").trim();
+return oldKey(o.name) === key && String(o.historyMark || "").trim();
 });
 return inHistory;
 }
