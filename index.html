@@ -758,7 +758,8 @@ filter: drop-shadow(0 1px 2px rgba(255,255,255,0.95)) drop-shadow(0 2px 3px rgba
 .owner-links .big-btn { justify-content: space-between; font-size: 16px;}
 .owner-note { font-size: 14px; font-weight: 700; color: var(--dim); line-height: 1.8; margin: 12px 0 0;}
 /* 後台是整頁，不是跳出的小卡：進去後換掉整個畫面，
-首頁插圖、標題、頁尾、浮標、底部導覽和蝴蝶結都不在 */
+首頁插圖、標題、頁尾、浮標和蝴蝶結都不在；下面的選單
+（預購下單／查訂單／交易說明）照樣固定在最下面（Yang 2026-12-19） */
 body.owner-mode { padding-bottom: calc(96px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));}
 body.owner-mode .bg-art,
 body.owner-mode .snow-layer,
@@ -1738,7 +1739,8 @@ filter: drop-shadow(0 1px 2px rgba(255,255,255,0.95)) drop-shadow(0 2px 3px rgba
 .owner-links .big-btn { justify-content: space-between; font-size: 16px;}
 .owner-note { font-size: 14px; font-weight: 700; color: var(--dim); line-height: 1.8; margin: 12px 0 0;}
 /* 後台是整頁，不是跳出的小卡：進去後換掉整個畫面，
-首頁插圖、標題、頁尾、浮標、底部導覽和蝴蝶結都不在 */
+首頁插圖、標題、頁尾、浮標和蝴蝶結都不在；下面的選單
+（預購下單／查訂單／交易說明）照樣固定在最下面（Yang 2026-12-19） */
 body.owner-mode { padding-bottom: calc(96px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));}
 body.owner-mode .bg-art,
 body.owner-mode .snow-layer,
@@ -2572,6 +2574,14 @@ body.owner-mode:not(.gate-mode) .bottom-nav::before {
   background: #CCD6EB;
   pointer-events: none;
 }
+/* 後台出現時也要有下面的選單（Yang 2026-12-19）：後台整頁換掉
+   畫面時，預購下單／查訂單／交易說明一樣固定在最下面、看得到
+   也點得到，後台內容在選單上面捲，不被後台整頁蓋掉 */
+body.owner-mode .bottom-nav {
+  display: flex; visibility: visible; opacity: 1;
+  pointer-events: auto; z-index: 40;
+}
+body.owner-mode .bottom-nav a { pointer-events: auto; }
 /* 商品頁不要沉在下面（Yang 2026-12-18）：手機版彈窗原本貼底對齊，
    內容短的商品（像 Wildflower 只有一個選項）整張就沉到畫面下半部，
    上面空一大片霧面。商品頁改成拉滿可用高度：標題貼上、按鈕貼下，
@@ -5382,6 +5392,12 @@ if (pinHash(el.value.trim()) !== OWNER_TRACK_HASH) return false;
 el.value = "";
 el.blur();
 ownerUnlocked = true;
+/* 成功進入後台也要記錄顯示（Yang 2026-12-19）：在商品各流程數據
+   記一列，商品欄直接寫成功進入後台，打的那串字不記進去 */
+if (typeof logProductEvent === "function") {
+logProductEvent("成功進入後台", "成功進入後台",
+"進入方式：查訂單電子郵件格", 1, "", "", { category: "後台入口" });
+}
 openOwnerPanel();
 return true;
 }
