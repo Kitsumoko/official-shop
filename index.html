@@ -2567,40 +2567,17 @@ z-index 1 又排在掉落畫布後面，整個蓋住畫布；畫布拉到 2，
 .keyholder-row .field { margin-top: 8px; }
 .keyholder-top { display: flex; align-items: center; gap: 8px; }
 .keyholder-top .multi-name { flex: 1; min-width: 0; font-weight: 900; font-size: 14px; overflow-wrap: anywhere; }
-body.owner-mode:not(.gate-mode) .owner-nav::before {
+body.owner-mode:not(.gate-mode) .bottom-nav::before {
   content: "";
   position: fixed; left: 0; right: 0; bottom: 0; z-index: -1;
   height: calc(78px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
   background: #CCD6EB;
   pointer-events: none;
 }
-/* 後台選單改回昨天那一條（Yang 2026-12-19）：成功進入後台，
-   下面出現的是後台自己的選單（總業績／訂單查詢／批次集運／
-   商品／鎖上），固定在最下面，不再是前台的預購下單／查訂單／
-   交易說明；後台內容在選單上面捲。還沒進後台（蝴蝶結頁）
-   跟前台頁面維持原本的前台底欄 */
-.owner-nav { display: none; }
-body.owner-mode:not(.gate-mode) .bottom-nav { display: none !important; }
-body.owner-mode:not(.gate-mode) .owner-nav {
-  position: fixed; z-index: 45; left: 16px; right: 16px;
-  bottom: calc(8px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
-  max-width: 640px; margin: 0 auto;
-  background: var(--cream);
-  border: 1px solid #CCD6EB; border-radius: 26px;
-  box-shadow: 0 16px 36px rgba(124,45,71,0.3);
-  padding: 10px 8px 8px;
-  display: flex; gap: 4px;
-  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-}
-.owner-nav button {
-  flex: 1; border: 0; border-radius: 18px; background: transparent;
-  color: #96608a; font-weight: 900; font-size: 12px; line-height: 1.25;
-  display: flex; flex-direction: column; align-items: center; gap: 3px;
-  padding: 6px 0 4px; min-height: 0; cursor: pointer;
-}
-.owner-nav button svg { width: 20px; height: 20px; }
-.owner-nav button[aria-selected="true"] { color: var(--ink); }
-.owner-nav button[aria-selected="true"] svg { color: var(--peach); }
+/* 底欄第四個「後台管理」（Yang 2026-12-19）：原本三個變四個，
+   多一個後台管理圖示標籤；只有成功進去後台才顯示，
+   其他人沒進後台看不到第四個，前台跟蝴蝶結頁都維持三個 */
+.bottom-nav #tab-owner[hidden] { display: none !important; }
 /* 商品頁不要沉在下面（Yang 2026-12-18）：手機版彈窗原本貼底對齊，
    內容短的商品（像 Wildflower 只有一個選項）整張就沉到畫面下半部，
    上面空一大片霧面。商品頁改成拉滿可用高度：標題貼上、按鈕貼下，
@@ -2955,32 +2932,12 @@ LINE 官方帳號 <a href="https://lin.ee/wtnLMEJ" target="_blank" rel="noreferr
 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h6"/></svg>
 交易說明
 </a>
+<button type="button" id="tab-owner" aria-selected="false" hidden>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>
+後台管理
+</button>
 </nav>
 
-<!-- 後台選單（Yang 2026-12-19 改回昨天）：成功進入後台才出現，
-固定在最下面，取代前台底欄；點了切到後台對應那一區 -->
-<nav class="owner-nav" id="owner-nav" aria-label="後台選單">
-<button type="button" data-owner-nav="top" aria-selected="true">
-<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 14l4-4 3 3 5-6"/></svg>
-總業績
-</button>
-<button type="button" data-owner-nav="orders" aria-selected="false">
-<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></svg>
-訂單查詢
-</button>
-<button type="button" data-owner-nav="batches" aria-selected="false">
-<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
-批次集運
-</button>
-<button type="button" data-owner-nav="products" aria-selected="false">
-<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
-商品
-</button>
-<button type="button" data-owner-nav="lock" aria-selected="false">
-<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-鎖上
-</button>
-</nav>
 
 <div id="modal-root"></div>
 
@@ -3888,6 +3845,15 @@ document.body.classList.toggle("terms-mode", which === "terms");
 document.getElementById("tab-shop").setAttribute("aria-selected", which === "shop"? "true": "false");
 document.getElementById("tab-track").setAttribute("aria-selected", which === "track"? "true": "false");
 document.getElementById("tab-terms").setAttribute("aria-selected", which === "terms"? "true": "false");
+/* 後台管理圖示（Yang 2026-12-19）：成功進過後台就留在底欄，
+切到預購下單／查訂單／交易說明都不消失，按鎖上也不消失，
+除非重刷網頁才消失。ownerTabShown 只放記憶體、不存手機，
+所以重刷一定回到三個，其他人沒進後台永遠看不到第四個 */
+var ownerTabEl = document.getElementById("tab-owner");
+if (ownerTabEl) {
+ownerTabEl.hidden = !(typeof ownerTabShown !== "undefined" && ownerTabShown);
+ownerTabEl.setAttribute("aria-selected", "false");
+}
 if (typeof syncNavBubble === "function") syncNavBubble();
 if (pageScroll) pageScroll.scrollTop = 0;
 /* 新頁面從底欄泡泡滑去的方向滑入 */
@@ -3905,6 +3871,23 @@ else stopDrops();
 document.getElementById("tab-shop").addEventListener("click", function () { if (typeof logButtonClick === "function") logButtonClick("預購下單"); showTab("shop");});
 document.getElementById("tab-track").addEventListener("click", function () { if (typeof logButtonClick === "function") logButtonClick("查訂單"); enableMotion(true); showTab("track");});
 document.getElementById("tab-terms").addEventListener("click", function () { if (typeof logButtonClick === "function") logButtonClick("交易說明"); showTab("terms");});
+/* 底欄第四個後台管理（Yang 2026-12-19）：切畫面不消失，
+除非重刷網頁才消失。在前台點它直接回後台；在後台點它回最上面；
+按過鎖上圖示還在，點它去查訂單頁重新打那串字才進得去。
+拖曳放開也是點它，同一套。沒成功進過後台圖示藏著看不到 */
+document.getElementById("tab-owner").addEventListener("click", function () {
+if (typeof ownerTabShown === "undefined" || !ownerTabShown) return;
+if (typeof ownerUnlocked === "undefined" || !ownerUnlocked) {
+showTab("track");
+return;
+}
+if (!ownerView.hidden && document.body.classList.contains("owner-mode") &&
+!document.body.classList.contains("gate-mode")) {
+if (pageScroll) pageScroll.scrollTo({ top: 0, behavior: "smooth" });
+} else if (typeof openOwnerPanel === "function") {
+openOwnerPanel();
+}
+});
 /* 交易說明膠囊分段：點了滑到那一段 */
 document.querySelectorAll("[data-terms-target]").forEach(function (btn) {
 btn.addEventListener("click", function () {
@@ -3942,7 +3925,7 @@ var navBgPath = bottomNav.querySelector(".nav-bg-path");
 /* 底欄跟浮標在捲動區外面獨立固定（Yang 2026-12-17）：
    整頁橡皮筋下拉已關掉，底欄不再需要任何位移補償 */
 var navTabEls = [document.getElementById("tab-shop"), document.getElementById("tab-track"),
-document.getElementById("tab-terms")];
+document.getElementById("tab-terms"), document.getElementById("tab-owner")];
 var navDragging = false;
 function visibleNavTabs() {
 return navTabEls.filter(function (t) { return !t.hidden;});
@@ -5433,6 +5416,10 @@ if (pinHash(el.value.trim()) !== OWNER_TRACK_HASH) return false;
 el.value = "";
 el.blur();
 ownerUnlocked = true;
+/* 成功進後台就是 Yang 本人：這支手機永久辨識成在大阪的Iris（0），
+之後每一列紀錄都送編號0，舊的13／14／15代碼不再出現、
+號碼釋出給其他人（Yang 2026-12-19） */
+if (typeof markOwnerVisitor === "function") markOwnerVisitor();
 /* 成功進入後台也要記錄顯示（Yang 2026-12-19）：在商品各流程數據
    記一列，商品欄直接寫成功進入後台，打的那串字不記進去 */
 if (typeof logProductEvent === "function") {
@@ -6503,19 +6490,62 @@ var visitorNameCache = null;
 /* 訪客名稱（Yang 2026-12-18）：有查詢訂單的訪客，直接以查詢名字
 登記成訪客名稱，存在這支手機裡，之後每一列紀錄都帶著；
 訪客編號欄寫名字加數字括號，例如 Kevin’s（2），
-沒查詢過的只寫數字。數字照訪客編號代碼排，不因改名換號 */
+沒查詢過的只寫數字。數字照訪客編號代碼排，不因改名換號。
+Yang 本人固定編號0（Yang 2026-12-19）：原本訪客13、14、15
+（其中14曾寫（沒有人）（14））都是 Yang，之後自動辨識成
+在大阪的Iris（0），13、14、15釋出給其他人用。
+辨認方式：這支手機存的訪客名稱是在大阪的Iris／在大阪的IRIS／
+（沒有人），或成功進過後台，或用在大阪的Iris查訂單／下單，
+就永久標記成主人，訪客編號代碼改送 V-OWNER-0、名稱送
+在大阪的Iris，接收端看到 V-OWNER-0 直接寫在大阪的Iris（0）、
+不占順序號；舊代碼不再出現，13、14、15的對照刪掉後
+號碼就給其他新訪客。標記後 Yang 再查別人的名字（例如查 Jere）
+也不會被改名成客人，訪客名稱一直是在大阪的Iris */
+var OWNER_VISITOR_NAME = "在大阪的Iris";
+var OWNER_VISITOR_ID = "V-OWNER-0";
+function isOwnerVisitorName(name) {
+var n = String(name || "").trim().replace(/\s+/g, "").toLowerCase();
+return n === "在大阪的iris" || n === "（沒有人）" || n === "(沒有人)";
+}
+function ownerVisitorMarked() {
+try {
+if (window.localStorage.getItem("jmz-owner-visitor") === "0") return true;
+if (visitorNameCache === null) {
+visitorNameCache = window.localStorage.getItem("jmz-visitor-name") || "";
+}
+} catch (e) {}
+return isOwnerVisitorName(visitorNameCache);
+}
+function markOwnerVisitor() {
+visitorNameCache = OWNER_VISITOR_NAME;
+visitorIdCache = OWNER_VISITOR_ID;
+try {
+window.localStorage.setItem("jmz-owner-visitor", "0");
+window.localStorage.setItem("jmz-visitor-name", OWNER_VISITOR_NAME);
+window.localStorage.setItem("jmz-visitor-id", OWNER_VISITOR_ID);
+} catch (e) {}
+return OWNER_VISITOR_NAME;
+}
 function visitorName() {
-if (visitorNameCache !== null) return visitorNameCache;
+if (visitorNameCache !== null) {
+if (ownerVisitorMarked() && visitorNameCache !== OWNER_VISITOR_NAME) {
+return markOwnerVisitor();
+}
+return visitorNameCache;
+}
 try {
 visitorNameCache = window.localStorage.getItem("jmz-visitor-name") || "";
 } catch (e) { visitorNameCache = ""; }
+if (ownerVisitorMarked()) return markOwnerVisitor();
 return visitorNameCache;
 }
 function registerVisitorName(name) {
 name = String(name || "").trim();
-if (!name) return;
+if (!name) return visitorName();
+if (isOwnerVisitorName(name) || ownerVisitorMarked()) return markOwnerVisitor();
 visitorNameCache = name;
 try { window.localStorage.setItem("jmz-visitor-name", name); } catch (e) {}
+return name;
 }
 /* 有填信箱也要辨認主人是誰（Yang 2026-12-18）：信箱對到查詢名字
 或下單名字，訪客名稱一樣寫名字（數字）。名字跟信箱一起出現時
@@ -6544,6 +6574,9 @@ function registerVisitorIdentity(name, email) {
 name = String(name || "").trim();
 email = String(email || "").trim();
 if (!name && email) name = nameForEmail(email);
+/* Yang 本人編號0：用在大阪的Iris／（沒有人）查或下單就標記主人；
+已經是主人的裝置查客人名字也不改名、不把客人信箱記成主人對應 */
+if (isOwnerVisitorName(name) || ownerVisitorMarked()) return markOwnerVisitor();
 if (name) {
 registerVisitorName(name);
 if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -6557,6 +6590,9 @@ window.localStorage.setItem("jmz-visitor-email-names", JSON.stringify(map));
 return name || visitorName();
 }
 function visitorId() {
+/* Yang 本人固定送 V-OWNER-0（編號0），舊的13／14／15代碼不再出現，
+那三個號碼釋出給其他人用 */
+if (ownerVisitorMarked()) { markOwnerVisitor(); return OWNER_VISITOR_ID; }
 if (visitorIdCache) return visitorIdCache;
 try {
 var saved = window.localStorage.getItem("jmz-visitor-id");
@@ -6735,6 +6771,7 @@ var q = qty == null ? "" : qty;
 var a = amount == null ? "" : amount;
 var d = dwellSeconds == null ? "" : dwellSeconds;
 var vname = visitorName();
+var vnumber = vid === OWNER_VISITOR_ID ? 0 : "";
 var ex = extra || {};
 var info = trafficInfo();
 var cat = ex.category !== undefined ? ex.category : currentCategoryLabel();
@@ -6746,6 +6783,7 @@ queueAnalytics("商品各流程數據", {
 "事件時間": t, "時間": t, "商品": p, "商品名稱": p, "規格": v,
 "事件": eventName, "事件名稱": eventName, "數量": q, "金額": a,
 "單次停留秒數": d, "停留秒數": d, "訪客編號": vid, "訪客名稱": vname,
+"訪客序號": vnumber,
 "分類": cat, "來源": info.source, "來源網址": info.sourceUrl,
 "進站頁面": info.landing, "是否新訪客": isNew, "第幾次進站": visitNo,
 "查訂單次數": lookupNo, "環境": env,
@@ -6753,7 +6791,7 @@ eventTime: t, time: t, timestamp: t, product: p, productName: p, title: p,
 variant: v, spec: v, option: v, event: eventName, eventName: eventName,
 type: eventName, qty: q, quantity: q, amount: a, total: a,
 dwellSeconds: d, dwell: d, staySeconds: d, seconds: d,
-visitorId: vid, visitor: vid, visitorName: vname,
+visitorId: vid, visitor: vid, visitorName: vname, visitorNumber: vnumber,
 category: cat, source: info.source, referrer: info.sourceUrl,
 landingPage: info.landing, isNewVisitor: isNew, visitCount: visitNo,
 lookupCount: lookupNo, environment: env, sessionId: sessionId()
@@ -7048,12 +7086,15 @@ var c = p.count == null ? "" : p.count;
 var dwell = Math.max(1, Math.round((Date.now() - p.startedAt) / 1000));
 var historyText = p.clickedHistory ? "有" : "沒有";
 var dialText = p.usedDial ? "有" : "沒有";
-var vname = p.visitorName || p.name || visitorName();
+var vname = vid === OWNER_VISITOR_ID ? OWNER_VISITOR_NAME :
+(p.visitorName || p.name || visitorName());
+var vnumber = vid === OWNER_VISITOR_ID ? 0 : "";
 var info = trafficInfo();
 var env = analyticsEnv();
 queueAnalytics("訂單查詢紀錄", {
 "查詢時間": p.time, "時間": p.time, "匿名": p.name, "電子郵件": p.email,
 "有沒有找到": foundText, "找到筆數": c, "訪客編號": vid, "訪客名稱": vname,
+"訪客序號": vnumber,
 "查詢停留秒數": dwell, "停留秒數": dwell,
 "有沒有點已出貨歷史": historyText,
 "有沒有用左側滑輪查詢月份": dialText,
@@ -7063,6 +7104,7 @@ queueAnalytics("訂單查詢紀錄", {
 "進站頁面": info.landing, "環境": env,
 queryTime: p.time, time: p.time, timestamp: p.time, name: p.name, email: p.email,
 found: foundText, count: c, visitorId: vid, visitor: vid, visitorName: vname,
+visitorNumber: vnumber,
 dwellSeconds: dwell, clickedShippedHistory: historyText, usedTrackDial: dialText,
 sessionLookupCount: p.sessionLookupCount, totalLookupCount: p.totalLookupCount,
 lookupCount: p.sessionLookupCount, source: info.source,
@@ -9631,6 +9673,9 @@ submitOrder(overlay);
 var PUBLIC_URL = "https://kitsumoko.github.io/jumaozi-shop/";
 /* 蝴蝶結裡面是整頁：後台頁換掉整個畫面，不跳小卡 */
 var ownerUnlocked = false;
+/* 後台圖示顯示旗標（Yang 2026-12-19）：成功進後台就亮著，
+切畫面、按鎖上都不消失，除非重刷網頁；只放記憶體不存手機 */
+var ownerTabShown = false;
 function enterOwnerPage(html, label) {
 if (typeof noteTabSwitch === "function") noteTabSwitch("owner");
 closeModal();
@@ -9642,15 +9687,19 @@ termsView.hidden = true;
 document.getElementById("tab-shop").setAttribute("aria-selected", "false");
 document.getElementById("tab-track").setAttribute("aria-selected", "false");
 document.getElementById("tab-terms").setAttribute("aria-selected", "false");
+var gateOwnerTab = document.getElementById("tab-owner");
+/* 切畫面不消失（Yang 2026-12-19）：進過後台，蝴蝶結頁也留著第四個，
+除非重刷網頁才消失；沒進過後台照樣藏著。
+進後台面板時 openOwnerPanel 再把它設成選到 */
+if (gateOwnerTab) { gateOwnerTab.hidden = !ownerTabShown; gateOwnerTab.setAttribute("aria-selected", "false"); }
 if (typeof syncNavBubble === "function") syncNavBubble();
 document.body.classList.remove("track-mode");
 document.body.classList.remove("terms-mode");
 document.body.classList.remove("gate-mode");
 document.body.classList.add("owner-mode");
-/* 成功進入後台時下面的後台選單要出現、固定在最下面
-   （Yang 2026-12-19 改回昨天）：後台選單由 CSS 在後台頁顯示、
-   前台底欄在後台頁藏起來；這裡只把前台底欄叫回最外層，
-   蝴蝶結頁跟離開後台時照樣看得到前台底欄 */
+/* 底欄叫回最外層（Yang 2026-12-19）：成功進後台時底欄
+   三個變四個、多後台管理圖示（在 openOwnerPanel 顯示）；
+   蝴蝶結頁跟離開後台時照樣只有原本三個 */
 if (typeof bottomNav !== "undefined" && bottomNav) {
 bottomNav.hidden = false;
 bottomNav.style.display = "";
@@ -10207,6 +10256,7 @@ tapped = "";
 });
 }
 function openOwnerPanel() {
+ownerTabShown = true;
 var overlay = enterOwnerPage(
 '<div class="owner-inner">' +
 '<h2 class="owner-title">後台管理</h2>' +
@@ -10214,46 +10264,24 @@ var overlay = enterOwnerPage(
 '<button type="button" class="big-btn soft owner-lock" id="owner-lock">鎖上</button>' +
 '</div>', "橘毛子商行後台");
 overlay.querySelector("#owner-lock").addEventListener("click", function () {
+/* 鎖上只鎖後台，底欄圖示不消失（Yang 2026-12-19 除非重刷才消失）；
+鎖上後點圖示去查訂單頁重新打那串字 */
 ownerUnlocked = false;
 leaveOwnerPage();
 });
-/* 後台選單（Yang 2026-12-19 改回昨天）：一進後台就出現、固定
-在最下面。總業績回後台最上面；訂單查詢／批次集運／商品切到
-後台那一區並捲過去；鎖上離開後台。頁面裡原本的分頁照舊，
-兩邊選到的狀態一起對齊 */
-var ownerNav = document.getElementById("owner-nav");
-function syncOwnerNav(key) {
-if (!ownerNav) return;
-ownerNav.querySelectorAll("[data-owner-nav]").forEach(function (b) {
-b.setAttribute("aria-selected", b.getAttribute("data-owner-nav") === key ? "true" : "false");
-});
+/* 底欄第四個「後台管理」（Yang 2026-12-19）：成功進去後台
+才顯示，底欄原本三個變四個，後台管理是選到的那一個；
+切到前台分頁、按鎖上都不消失，點它回後台、在後台點它回最上面
+（點擊在分頁綁定那邊同一套處理）；除非重刷網頁才消失，
+其他人沒進後台看不到第四個 */
+var ownerTab = document.getElementById("tab-owner");
+if (ownerTab) {
+ownerTab.hidden = false;
+ownerTab.setAttribute("aria-selected", "true");
+if (typeof syncNavBubble === "function") {
+requestAnimationFrame(function () { syncNavBubble();});
 }
-syncOwnerNav("top");
-if (ownerNav) {
-ownerNav.querySelectorAll("[data-owner-nav]").forEach(function (btn) {
-btn.onclick = function () {
-var key = btn.getAttribute("data-owner-nav");
-if (key === "lock") {
-ownerUnlocked = false;
-leaveOwnerPage();
-return;
 }
-syncOwnerNav(key);
-if (key === "top") {
-if (pageScroll) pageScroll.scrollTo({ top: 0, behavior: "smooth" });
-return;
-}
-var tabBtn = overlay.querySelector('[data-admin-tab="' + key + '"]');
-if (tabBtn && tabBtn.getAttribute("aria-selected") !== "true") tabBtn.click();
-var tabs = overlay.querySelector(".admin-tabs");
-if (tabs) tabs.scrollIntoView({ behavior: "smooth", block: "start" });
-};
-});
-}
-overlay.addEventListener("click", function (e) {
-var t = e.target.closest ? e.target.closest("[data-admin-tab]") : null;
-if (t) syncOwnerNav(t.getAttribute("data-admin-tab"));
-});
 var dataEl = overlay.querySelector("#owner-data");
 var state = {
 tab: "orders",
