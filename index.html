@@ -518,10 +518,12 @@ padding: 6px 12px; font-weight: 700; min-height: 40px;
 .bts-variant-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 1px 0; }
 #bts-japan-items .stepper button { min-height: 30px; }
 .bts-variant-name { font-weight: 800; }
-/* BTS 日巡品項跟標題不同色：品項藍色（Yang 2026-12-16）；
+/* BTS 日巡跟其他商品同一套配色（Yang 2026-12-18）：品項標題和品相名
+跟其他商品一樣酒紅色，金額顯眼的灰藍，不要藍色標題；
 品項字大3號：11px -> 14px（Yang 2026-12-16） */
 #bts-japan-items .item-name, #bts-japan-items .item-price, #bts-japan-items .bts-variant-name { font-size: 14px; }
-#bts-japan-items .item-name, #bts-japan-items .bts-variant-name { color: #2e63b8; }
+#bts-japan-items .item-name, #bts-japan-items .bts-variant-name { color: var(--ink); }
+#bts-japan-items .item-price { color: #3e6fa3; }
 .stepper { display: inline-flex; align-items: center; gap: 2px;}
 /* 加減不要圈圈（Yang 2026-12-16）：只留 − ＋，無底色無邊框 */
 .stepper button {
@@ -1501,10 +1503,12 @@ padding: 6px 12px; font-weight: 700; min-height: 40px;
 .bts-variant-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 1px 0; }
 #bts-japan-items .stepper button { min-height: 30px; }
 .bts-variant-name { font-weight: 800; }
-/* BTS 日巡品項跟標題不同色：品項藍色（Yang 2026-12-16）；
+/* BTS 日巡跟其他商品同一套配色（Yang 2026-12-18）：品項標題和品相名
+跟其他商品一樣酒紅色，金額顯眼的灰藍，不要藍色標題；
 品項字大3號：11px -> 14px（Yang 2026-12-16） */
 #bts-japan-items .item-name, #bts-japan-items .item-price, #bts-japan-items .bts-variant-name { font-size: 14px; }
-#bts-japan-items .item-name, #bts-japan-items .bts-variant-name { color: #2e63b8; }
+#bts-japan-items .item-name, #bts-japan-items .bts-variant-name { color: var(--ink); }
+#bts-japan-items .item-price { color: #3e6fa3; }
 .stepper { display: inline-flex; align-items: center; gap: 2px;}
 /* 加減不要圈圈（Yang 2026-12-16）：只留 − ＋，無底色無邊框 */
 .stepper button {
@@ -2631,6 +2635,11 @@ body.owner-mode:not(.gate-mode) .bottom-nav::before {
   .overlay.product-overlay { align-items: stretch; }
   .overlay.product-overlay .sheet-body { flex: 1 1 auto; min-height: 0; }
 }
+/* 無法併單提醒跟成功加入購物車的標題改小一點、不要上下兩行
+   （Yang 2026-12-18）：字級跟著螢幕寬縮放，最長那句在手機上也一行放得下 */
+.success-body h2.notice-title { font-size: clamp(13px, 4.3vw, 19px); white-space: nowrap; }
+/* 無法併單那句一行後會伸到右上角 X 下面，標題往下挪到 X 下面再置中 */
+.success-body h2.notice-title-standalone { margin-top: 20px; }
 </style>
 </head>
 <body>
@@ -5864,6 +5873,8 @@ var modalRoot = document.getElementById("modal-root");
    商品頁本體只淡入，不整張縮放，所以不會露出空白 */
 var pendingFlip = null;
 var activeFlip = null;
+var lastProductCard = null;
+var lastProductEntry = null;
 var modalClosing = false;
 function reducedMotion() {
 return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -6160,6 +6171,10 @@ if (closeBtn) closeBtn.addEventListener("click", closeModal);
 startProductView(label);
 var flip = pendingFlip;
 pendingFlip = null;
+if (flip && flip.card) {
+lastProductCard = flip.card;
+lastProductEntry = flip.card.getAttribute("data-entry");
+}
 /* 從商品卡展開的才是商品頁，標記起來讓手機版拉滿高度（Yang 2026-12-18） */
 if (flip) overlay.classList.add("product-overlay");
 var sheet = overlay.querySelector(".sheet");
@@ -6406,18 +6421,36 @@ document.addEventListener("visibilitychange", function () {
 if (document.visibilityState === "hidden") flushAnalytics(true);
 });
 
+function openProductEntry(entry, card) {
+pendingFlip = card ? { card: card } : null;
+if (entry === "tbl") openTbl();
+else if (entry === "bts-jimin") openBtsJimin();
+else if (entry === "bts-japan") openBtsJapan();
+else if (entry === "rose-everline") openRoseEverline();
+else if (entry === "teleca") openTeleca();
+else if (entry === "wildflower-rose") openWildflowerRose();
+else if (entry === "osaka-popup") openOsakaPopup();
+else openGacha();
+}
+/* 繼續選購回到剛剛選的商品卡，不要回首頁（Yang 2026-12-18） */
+function continueToSelectedProduct() {
+if (lastProductCard && lastProductCard.isConnected) {
+openProductEntry(lastProductEntry, lastProductCard);
+} else closeModal();
+}
+
 /* 黑白盒只能單獨下單、無法與其他商品併單（Yang 2026-12-18）：
 購物車已有黑白盒時不能再放其他商品，已有其他商品時黑白盒也不能進來 */
 function showTelecaStandaloneNotice() {
 var overlay = openModal(
 '<div class="sheet"><div class="success-body">' +
 '<button type="button" class="close-btn success-close" data-close aria-label="關閉">✕</button>' +
-'<h2>購物車中，有無法併單的商品，請先結帳。</h2>' +
+'<h2 class="notice-title notice-title-standalone">購物車中，有無法併單的商品，請先結帳。</h2>' +
 '<div class="success-actions">' +
 '<button type="button" class="big-btn soft" id="standalone-continue">繼續選購</button>' +
 '<button type="button" class="big-btn" id="standalone-cart" data-sound="message-pop">去購物車下單</button>' +
 '</div></div></div>', "購物車中，有無法併單的商品，請先結帳。");
-overlay.querySelector("#standalone-continue").addEventListener("click", closeModal);
+overlay.querySelector("#standalone-continue").addEventListener("click", continueToSelectedProduct);
 overlay.querySelector("#standalone-cart").addEventListener("click", function () { openCart(false);});
 }
 function addToCart(items, mode) {
@@ -6446,12 +6479,12 @@ if (mode === "order") openCart(true);
 else showCartSuccess();
 }
 
-function showSuccess(text, extraHtml) {
+function showSuccess(text, extraHtml, titleClass) {
 return openModal(
 '<div class="sheet"><div class="success-body">' +
 '<button type="button" class="close-btn success-close" data-close aria-label="關閉">✕</button>' +
 '<div class="success-check" aria-hidden="true">✓</div>' +
-'<h2>' + esc(text) + '</h2>' +
+'<h2' + (titleClass ? ' class="' + titleClass + '"' : "") + '>' + esc(text) + '</h2>' +
 (extraHtml || "") +
 '</div></div>', text);
 }
@@ -6463,8 +6496,8 @@ var overlay = showSuccess("成功加入購物車",
 '<div class="success-actions">' +
 '<button type="button" class="big-btn soft" id="success-continue">繼續選購</button>' +
 '<button type="button" class="big-btn" id="success-checkout" data-sound="message-pop">去購物車下單</button>' +
-'</div>');
-overlay.querySelector("#success-continue").addEventListener("click", closeModal);
+'</div>', "notice-title");
+overlay.querySelector("#success-continue").addEventListener("click", continueToSelectedProduct);
 overlay.querySelector("#success-checkout").addEventListener("click", function () { openCart(false);});
 }
 
@@ -7715,15 +7748,7 @@ overlay.querySelector("#osaka-popup-order").addEventListener("click", function (
 
 document.querySelectorAll(".sticker-card").forEach(function (card) {
 card.addEventListener("click", function () {
-pendingFlip = { card: card };
-if (card.getAttribute("data-entry") === "tbl") openTbl();
-else if (card.getAttribute("data-entry") === "bts-jimin") openBtsJimin();
-else if (card.getAttribute("data-entry") === "bts-japan") openBtsJapan();
-else if (card.getAttribute("data-entry") === "rose-everline") openRoseEverline();
-else if (card.getAttribute("data-entry") === "teleca") openTeleca();
-else if (card.getAttribute("data-entry") === "wildflower-rose") openWildflowerRose();
-else if (card.getAttribute("data-entry") === "osaka-popup") openOsakaPopup();
-else openGacha();
+openProductEntry(card.getAttribute("data-entry"), card);
 });
 });
 
