@@ -6583,27 +6583,47 @@ sessionIdCache = "S-" + Date.now().toString(36) + "-" +
 Math.floor(Math.random() * 46656).toString(36);
 return sessionIdCache;
 }
-/* 從哪裡進來：連結有帶 utm_source 就用它（例如 ?utm_source=threads），
-不然看上一頁網址認 Threads／LINE／Instagram／Facebook／Google；
-都沒有就是直接進站或 App 內開啟（LINE、Threads 內建瀏覽器常不給上一頁） */
+/* 從哪裡進來（Yang 2026-12-19 加 App 內開啟辨認）：
+先認實際開啟的 App，LINE／Facebook／Threads 分開記，
+複製別人的連結（例如帶 utm_source=line）到臉書 App 打開，
+來源改記 Facebook App內開啟，不會算錯成 LINE；
+原始 utm 標記留來源網址欄對照。
+不在這三個 App 裡開啟，才看連結的 utm_source，
+再看上一頁網址認 Threads／LINE／Instagram／Facebook／Google；
+都沒有就是直接進站或 App 內開啟 */
+function inAppSource() {
+var ua = "";
+try { ua = navigator.userAgent || ""; } catch (e) {}
+if (/\bLine\/[\d.]/i.test(ua) || /\bLIFF\b/i.test(ua)) return "LINE";
+if (/Barcelona|Threads/i.test(ua)) return "Threads";
+if (/FBAN|FBAV|FB_IAB|FBIOS|FB4A/i.test(ua)) return "Facebook";
+return "";
+}
 function trafficInfo() {
 if (trafficInfoCache) return trafficInfoCache;
-var source = "", sourceUrl = "";
+var source = "", sourceUrl = "", utmText = "";
 try {
 var params = new URLSearchParams(location.search || "");
 var utm = (params.get("utm_source") || "").trim();
 var medium = (params.get("utm_medium") || "").trim();
 var campaign = (params.get("utm_campaign") || "").trim();
 if (utm) {
-source = utm;
-sourceUrl = "utm_source=" + utm +
+var utmLabels = { line: "LINE", facebook: "Facebook", fb: "Facebook",
+threads: "Threads", instagram: "Instagram", ig: "Instagram" };
+source = utmLabels[utm.toLowerCase()] || utm;
+utmText = "utm_source=" + utm +
 (medium ? "&utm_medium=" + medium : "") +
 (campaign ? "&utm_campaign=" + campaign : "");
+sourceUrl = utmText;
 }
 } catch (e) {}
 var ref = "";
 try { ref = document.referrer || ""; } catch (e) {}
-if (!source && ref) {
+var app = inAppSource();
+if (app) {
+source = app + " App內開啟";
+sourceUrl = utmText || ref;
+} else if (!source && ref) {
 var host = "";
 try { host = new URL(ref).hostname.toLowerCase(); } catch (e) {}
 if (/threads\.(net|com)$/.test(host)) source = "Threads";
