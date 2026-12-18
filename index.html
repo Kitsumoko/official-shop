@@ -9230,7 +9230,7 @@ if (!uploadedOrders.length && !closedOrders.length && !xuanOrders.length) {
 loadOrdersCsv(true);
 return fail("舊客資料確認中，請稍後再按一次下單", overlay.querySelector("#cart-pickup-no"));
 }
-return fail("這個名字不在銷售清單歷史與總表裡，不能填「舊客」，請填賣貨便訂單編號", overlay.querySelector("#cart-pickup-no"));
+return fail("這個名字無交易紀錄，不能填「舊客」，請填賣貨便訂單編號", overlay.querySelector("#cart-pickup-no"));
 }
 }
 if (now.hasDelivery &&!customer.recipient.trim())
