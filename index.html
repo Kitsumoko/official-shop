@@ -6381,7 +6381,13 @@ return '<span class="stepper">' +
 訂單查詢紀錄＋商品各流程數據，不碰銷售清單。
 送到跟下單同一個 Apps Script，用 action=analytics 分流，
 接收端認這個 action 後寫進官網紀錄那份表；先在空間試。
-瀏覽在離開商品視窗時送出，單次停留秒數一起寫同一列 */
+瀏覽在離開商品視窗時送出，單次停留秒數一起寫同一列。
+每列都帶訪客編號：存在這支手機的瀏覽器裡，同一支手機同一個編號，
+看編號就知道是不是同一個人（換瀏覽器或無痕會是新編號）。
+之前表上只有時間、商品跟事件空白、數量金額停留都是0，
+是送出的欄位名跟接收端對不上；現在同一欄用中文標題、英文名、
+別名一起送，還附 headers 跟照欄位順序排的 values，
+接收端用哪一種寫法都讀得到，不再寫成空白跟0 */
 var ANALYTICS_PRODUCT_LABELS = {
 "THEBLACKLABEL X EDITION": true,
 "LE SSERAFIM Fim's club 吊飾扭蛋": true,
@@ -6397,13 +6403,35 @@ var analyticsQueue = [];
 var analyticsTimer = null;
 var productView = null;
 var checkoutLogged = false;
+var ANALYTICS_PRODUCT_HEADERS = ["事件時間", "商品", "規格", "事件", "數量", "金額", "單次停留秒數", "訪客編號"];
+var ANALYTICS_LOOKUP_HEADERS = ["查詢時間", "匿名", "電子郵件", "有沒有找到", "找到筆數", "訪客編號"];
+var visitorIdCache = "";
+function visitorId() {
+if (visitorIdCache) return visitorIdCache;
+try {
+var saved = window.localStorage.getItem("jmz-visitor-id");
+if (saved) { visitorIdCache = saved; return saved; }
+} catch (e) {}
+var chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+var code = "";
+try {
+var buf = new Uint32Array(6);
+window.crypto.getRandomValues(buf);
+for (var i = 0; i < 6; i++) code += chars[buf[i] % chars.length];
+} catch (e) {
+for (var j = 0; j < 6; j++) code += chars[Math.floor(Math.random() * chars.length)];
+}
+visitorIdCache = "V-" + code;
+try { window.localStorage.setItem("jmz-visitor-id", visitorIdCache); } catch (e) {}
+return visitorIdCache;
+}
 function analyticsNow() {
 try {
 return new Date().toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false });
 } catch (e) { return new Date().toISOString(); }
 }
-function queueAnalytics(sheet, row) {
-analyticsQueue.push({ sheet: sheet, row: row });
+function queueAnalytics(sheet, row, headers, values) {
+analyticsQueue.push({ sheet: sheet, row: row, headers: headers, values: values });
 if (analyticsTimer) clearTimeout(analyticsTimer);
 analyticsTimer = setTimeout(function () { flushAnalytics(false); }, 600);
 }
@@ -6413,11 +6441,13 @@ var queued = analyticsQueue;
 analyticsQueue = [];
 var bySheet = {};
 queued.forEach(function (entry) {
-if (!bySheet[entry.sheet]) bySheet[entry.sheet] = [];
-bySheet[entry.sheet].push(entry.row);
+if (!bySheet[entry.sheet]) bySheet[entry.sheet] = { headers: entry.headers, rows: [], values: [] };
+bySheet[entry.sheet].rows.push(entry.row);
+bySheet[entry.sheet].values.push(entry.values);
 });
 Object.keys(bySheet).forEach(function (sheet) {
-var body = JSON.stringify({ action: "analytics", sheet: sheet, rows: bySheet[sheet] });
+var body = JSON.stringify({ action: "analytics", sheet: sheet,
+headers: bySheet[sheet].headers, rows: bySheet[sheet].rows, values: bySheet[sheet].values });
 try {
 if (useBeacon && navigator.sendBeacon) {
 navigator.sendBeacon(ORDER_ENDPOINT, new Blob([body], { type: "text/plain;charset=utf-8" }));
@@ -6430,25 +6460,34 @@ headers: { "Content-Type": "text/plain;charset=utf-8" }, body: body })
 });
 }
 function logProductEvent(eventName, product, variant, qty, amount, dwellSeconds) {
+var t = analyticsNow();
+var vid = visitorId();
+var p = product || "", v = variant || "";
+var q = qty == null ? "" : qty;
+var a = amount == null ? "" : amount;
+var d = dwellSeconds == null ? "" : dwellSeconds;
 queueAnalytics("商品各流程數據", {
-"事件時間": analyticsNow(), "商品": product || "", "規格": variant || "",
-"事件": eventName, "數量": qty == null ? "" : qty,
-"金額": amount == null ? "" : amount,
-"單次停留秒數": dwellSeconds == null ? "" : dwellSeconds,
-eventTime: analyticsNow(), product: product || "", variant: variant || "",
-event: eventName, qty: qty == null ? "" : qty,
-amount: amount == null ? "" : amount,
-dwellSeconds: dwellSeconds == null ? "" : dwellSeconds
-});
+"事件時間": t, "時間": t, "商品": p, "商品名稱": p, "規格": v,
+"事件": eventName, "事件名稱": eventName, "數量": q, "金額": a,
+"單次停留秒數": d, "停留秒數": d, "訪客編號": vid,
+eventTime: t, time: t, timestamp: t, product: p, productName: p, title: p,
+variant: v, spec: v, option: v, event: eventName, eventName: eventName,
+type: eventName, qty: q, quantity: q, amount: a, total: a,
+dwellSeconds: d, dwell: d, staySeconds: d, seconds: d,
+visitorId: vid, visitor: vid
+}, ANALYTICS_PRODUCT_HEADERS, [t, p, v, eventName, q, a, d, vid]);
 }
 function logLookup(name, email, found, count) {
 var foundText = found === true ? "有" : (found === false ? "沒有" : String(found));
+var t = analyticsNow();
+var vid = visitorId();
+var c = count == null ? "" : count;
 queueAnalytics("訂單查詢紀錄", {
-"查詢時間": analyticsNow(), "匿名": name || "", "電子郵件": email || "",
-"有沒有找到": foundText, "找到筆數": count == null ? "" : count,
-queryTime: analyticsNow(), name: name || "", email: email || "",
-found: foundText, count: count == null ? "" : count
-});
+"查詢時間": t, "時間": t, "匿名": name || "", "電子郵件": email || "",
+"有沒有找到": foundText, "找到筆數": c, "訪客編號": vid,
+queryTime: t, time: t, timestamp: t, name: name || "", email: email || "",
+found: foundText, count: c, visitorId: vid, visitor: vid
+}, ANALYTICS_LOOKUP_HEADERS, [t, name || "", email || "", foundText, c, vid]);
 }
 function startProductView(label) {
 if (ANALYTICS_PRODUCT_LABELS[label]) {
@@ -6457,7 +6496,8 @@ productView = { name: label, startedAt: Date.now() };
 }
 function finalizeProductView() {
 if (!productView) return;
-var dwell = Math.round((Date.now() - productView.startedAt) / 1000);
+/* 有打開看過就至少1秒，不要出現0秒（Yang 2026-12-18） */
+var dwell = Math.max(1, Math.round((Date.now() - productView.startedAt) / 1000));
 logProductEvent("瀏覽", productView.name, "", "", "", dwell);
 productView = null;
 }
