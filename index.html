@@ -9836,7 +9836,7 @@ var stats = [
 hint: "日 " + readyCount("JP") + " 批・韓 " + readyCount("KR") + " 批・美 " + readyCount("US") + " 批",
 rows: [] },
 { label: "即將賣貨便出貨", value: soon.length, hint: "待出貨裡的即將出貨", rows: soon },
-{ label: "已出未領", value: shippedUnpickedCount,
+{ label: "3日未領", value: shippedUnpickedCount,
 hint: "單・最終金額總額 " + money(Math.round(shippedUnpickedTotal)), rows: shippedUnpicked }
 ];
 var revenueMonth = state.revenueMonth && monthOptions.indexOf(state.revenueMonth) !== -1
