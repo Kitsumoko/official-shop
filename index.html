@@ -2975,17 +2975,10 @@ LINE 官方帳號 <a href="https://lin.ee/wtnLMEJ" target="_blank" rel="noreferr
 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h6"/></svg>
 交易說明
 </a>
-<button type="button" id="tab-owner" aria-selected="false" hidden>
-<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/></svg>
-後台管理
-</button>
 </nav>
 
 <div id="modal-root"></div>
 
-<button type="button" class="owner-btn" id="owner-btn" aria-label="店主入口">
-<svg width="42" height="49" viewBox="0 0 64 74" aria-hidden="true"><g fill="none" stroke="#993955" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M29.5 18C24 32 17 50 10.5 68l6.5-4.5L21 69c3-17 6.5-34 10.5-49.5Z"/><path d="M34.5 18c4.5 13 8.5 28 12 44l-6-4-3.5 5.5C34.5 49 32.5 33 32.5 19.5Z"/><path d="M31 15C23 5.5 7 3 3.5 9.5 1 15.5 13 20.5 31 18Z"/><path d="M29.5 14.8C23 8 11 6.5 7.5 10.5 6 14.5 15 17.5 29.5 16.8"/><path d="M33 15C41 5.5 57 3 60.5 9.5 63 15.5 51 20.5 33 18Z"/><path d="M34.5 14.8C41 8 53 6.5 56.5 10.5 58 14.5 49 17.5 34.5 16.8"/></g><rect x="28.8" y="12.2" width="6.4" height="7.6" rx="1.6" fill="#fff" stroke="#993955" stroke-width="2.4"/></svg>
-</button>
 
 <script>
 /* 內容捲動區（Yang 2026-12-17）：整頁不捲、只有這區捲，
@@ -3893,7 +3886,6 @@ document.body.classList.toggle("terms-mode", which === "terms");
 document.getElementById("tab-shop").setAttribute("aria-selected", which === "shop"? "true": "false");
 document.getElementById("tab-track").setAttribute("aria-selected", which === "track"? "true": "false");
 document.getElementById("tab-terms").setAttribute("aria-selected", which === "terms"? "true": "false");
-document.getElementById("tab-owner").setAttribute("aria-selected", "false");
 if (typeof syncNavBubble === "function") syncNavBubble();
 if (pageScroll) pageScroll.scrollTop = 0;
 /* 新頁面從底欄泡泡滑去的方向滑入 */
@@ -3948,8 +3940,7 @@ var navBgPath = bottomNav.querySelector(".nav-bg-path");
 /* 底欄跟浮標在捲動區外面獨立固定（Yang 2026-12-17）：
    整頁橡皮筋下拉已關掉，底欄不再需要任何位移補償 */
 var navTabEls = [document.getElementById("tab-shop"), document.getElementById("tab-track"),
-document.getElementById("tab-terms"),
-document.getElementById("tab-owner")];
+document.getElementById("tab-terms")];
 var navDragging = false;
 function visibleNavTabs() {
 return navTabEls.filter(function (t) { return !t.hidden;});
@@ -9625,9 +9616,6 @@ termsView.hidden = true;
 document.getElementById("tab-shop").setAttribute("aria-selected", "false");
 document.getElementById("tab-track").setAttribute("aria-selected", "false");
 document.getElementById("tab-terms").setAttribute("aria-selected", "false");
-var ownerTab = document.getElementById("tab-owner");
-ownerTab.hidden = !ownerUnlocked;
-ownerTab.setAttribute("aria-selected", ownerUnlocked ? "true" : "false");
 if (typeof syncNavBubble === "function") syncNavBubble();
 document.body.classList.remove("track-mode");
 document.body.classList.remove("terms-mode");
@@ -9657,7 +9645,7 @@ if (e.key === "Escape" && !ownerView.hidden) leaveOwnerPage();
 大小寫比對，手機鍵盤自動大寫或全形字都不會卡住；
 密碼本身不寫在程式裡，只比對雜湊 */
 var OWNER_GATE_HASHES = [204797, 6785912, 223962707, 3095836927, 3378392613, 4112797205, 2578344965];
-var OWNER_CIRCLE_HASH = 689358827;
+var OWNER_CIRCLE_HASH = 3630560922;
 function pinHash(s) {
 var h = 5381;
 for (var i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0;
@@ -10164,10 +10152,19 @@ var page = enterOwnerPage(
 document.body.classList.add("gate-mode");
 if (pageScroll) pageScroll.scrollTop = 0;
 page.querySelector("#gate-close").addEventListener("click", leaveOwnerPage);
+/* 解開三次蝴蝶結才能出現打密碼的圓（Yang 2026-12-19）：
+蝴蝶結解開後會自己綁回去，數解開次數；點滿七下但還沒
+解滿三次先記著，第三次一解開就跳出圓 */
+var untieCount = 0;
+var circlePending = false;
 initBowPull(page, function () {
+untieCount++;
 var gate = page.querySelector(".owner-gate");
-if (!gate || gate.classList.contains("bow-open")) return;
-gate.classList.add("bow-open");
+if (gate) gate.classList.add("bow-open");
+if (circlePending && untieCount >= 3) {
+circlePending = false;
+showCircle();
+}
 });
 /* 點字開門（Yang 2026-12-17）：照順序點對就亮起來，點錯全部
 暗回去默默重來、不提醒，點錯的那一字如果正好是順序的第一個
@@ -10193,6 +10190,8 @@ function hideCircle() {
 circleWrap.hidden = true;
 circleInput.value = "";
 circleForm.classList.remove("shake");
+untieCount = 0;
+circlePending = false;
 resetGate();
 }
 function showCircle() {
@@ -10235,7 +10234,7 @@ return true;
 }
 function checkCircle() {
 if (tryCircle()) return;
-if (circleValue().length >= 6) shakeCircle(null);
+if (circleValue().length >= 8) shakeCircle(null);
 }
 circleInput.addEventListener("input", checkCircle);
 circleInput.addEventListener("keyup", checkCircle);
@@ -10277,7 +10276,10 @@ ownerUnlocked = true;
 openOwnerPanel();
 return;
 }
-if (tapCount >= OWNER_GATE_HASHES.length) showCircle();
+if (tapCount >= OWNER_GATE_HASHES.length) {
+if (untieCount >= 3) showCircle();
+else circlePending = true;
+}
 });
 });
 }
@@ -10290,7 +10292,6 @@ var overlay = enterOwnerPage(
 '</div>', "橘毛子商行後台");
 overlay.querySelector("#owner-lock").addEventListener("click", function () {
 ownerUnlocked = false;
-document.getElementById("tab-owner").hidden = true;
 leaveOwnerPage();
 });
 var dataEl = overlay.querySelector("#owner-data");
@@ -11124,13 +11125,8 @@ if (!typing) renderData();
 renderData();
 loadOrdersCsv(true).then(renderData);
 }
-document.getElementById("owner-btn").addEventListener("click", function () {
-showPasswordGate("點右上角蝴蝶結");
-});
-document.getElementById("tab-owner").addEventListener("click", function () {
-if (ownerUnlocked) openOwnerPanel();
-else showPasswordGate("點後台管理分頁");
-});
+/* 蝴蝶結入口拿掉（Yang 2026-12-19）：後台之後自己放一個網頁，
+官網不再放後台入口，誰都點不進後台 */
 
 /* 公開頁一開就即時讀資料，之後每 5 分鐘再讀一次；進查訂單、後台與
 按「更新官網資料」也即時重讀，不用舊快取。打字時不重畫後台，鍵盤優先 */
