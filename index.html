@@ -2578,8 +2578,14 @@ body.owner-mode:not(.gate-mode) .bottom-nav::before {
    畫面時，預購下單／查訂單／交易說明一樣固定在最下面、看得到
    也點得到，後台內容在選單上面捲，不被後台整頁蓋掉 */
 body.owner-mode .bottom-nav {
-  display: flex; visibility: visible; opacity: 1;
-  pointer-events: auto; z-index: 40;
+  position: fixed !important;
+  left: 16px; right: 16px;
+  bottom: calc(8px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))) !important;
+  display: flex !important; visibility: visible !important; opacity: 1 !important;
+  transform: none !important;
+  background: var(--cream) !important;
+  border: 1px solid #CCD6EB !important;
+  pointer-events: auto; z-index: 45;
 }
 body.owner-mode .bottom-nav a { pointer-events: auto; }
 /* 商品頁不要沉在下面（Yang 2026-12-18）：手機版彈窗原本貼底對齊，
@@ -9606,9 +9612,19 @@ document.body.classList.remove("track-mode");
 document.body.classList.remove("terms-mode");
 document.body.classList.remove("gate-mode");
 document.body.classList.add("owner-mode");
+/* 成功進入後台時下面的選單要出現、固定在最下面（Yang 2026-12-19）：
+   進後台當下就把底欄叫回來掛在 body 最外層，不被後台整頁蓋掉，
+   滑後台內容時選單不跟著捲走 */
+if (typeof bottomNav !== "undefined" && bottomNav) {
+bottomNav.hidden = false;
+bottomNav.style.display = "";
+bottomNav.style.visibility = "";
+bottomNav.style.opacity = "";
+if (bottomNav.parentNode !== document.body) document.body.appendChild(bottomNav);
+}
 /* 後台底欄變寬：等寬度定下來再對一次泡泡跟凹口的位置 */
 if (typeof syncNavBubble === "function") {
-requestAnimationFrame(function () { syncNavBubble();});
+requestAnimationFrame(function () { syncNavBubble(true);});
 }
 ownerView.innerHTML = html;
 ownerView.setAttribute("aria-label", label);
