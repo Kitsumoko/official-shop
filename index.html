@@ -2117,8 +2117,9 @@ border-radius: 24px; padding: 16px 18px; margin-top: 14px;
 box-shadow: 0 8px 22px rgba(124,45,71,0.08);
 }
 .admin-card h3 { margin: 0; font-size: 16px; font-weight: 900; color: #4a6a8a;}
-/* 最新google sheet、更新官網資料、歷史總業績三顆同一行
-（Yang 2026-12-16）：手機不換行，字級照寬度縮，文字不擠壓截斷 */
+/* 最新google sheet、歷史總業績兩顆同一行（Yang 2026-12-19：
+更新官網資料搬到後台管理長按子圈圈，按鈕刪掉、更新時間留著）：
+手機不換行，字級照寬度縮，文字不擠壓截斷 */
 .sheet-btns { display: flex; flex-wrap: nowrap; gap: 6px; margin-top: 10px;}
 .sheet-btn {
 display: inline-flex; align-items: center; justify-content: center;
@@ -2223,20 +2224,66 @@ font-size: 14px; min-height: 0;
 .meter-fill.over { background: #d92d20;}
 .meter-cap { font-weight: 900; color: var(--dim);}
 /* 今日網站統計（Yang 2026-12-19）：放在本月營收與稅金卡下面、
-訂單查詢／批次集運／商品分頁上面；進站與查訂單都寫人數＋次數，
+訂單查詢／批次集運／商品分頁上面；進站、查訂單、下單三個並排，
+都寫人數＋次數，字小一點才塞得下手機寬度，
 下面接來源統計與點選商品前五名，手機不左右滑 */
 .today-stats-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px;}
 .today-stats-date { font-size: 13px; font-weight: 900; color: var(--dim); white-space: nowrap;}
 .today-stats-msg { margin: 10px 0 2px; font-size: 14px; font-weight: 700; color: var(--dim); line-height: 1.65;}
-.today-stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px;}
+.today-stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 12px;}
 .today-stat-main {
 background: rgba(255,255,255,0.62); border: 1px solid var(--border);
-border-radius: 16px; padding: 12px 14px; min-width: 0;
+border-radius: 16px; padding: 10px 6px; min-width: 0; text-align: center;
 }
-.today-stat-label { font-size: 14px; font-weight: 900; color: #4a6a8a;}
+.today-stat-label { font-size: 12.5px; font-weight: 900; color: #4a6a8a; white-space: nowrap;}
 .today-stat-value {
-margin-top: 3px; font-size: clamp(20px, 5.4vw, 26px); font-weight: 900;
+margin-top: 3px; font-size: clamp(12.5px, 3.6vw, 16px); font-weight: 900;
+letter-spacing: -0.02em;
 color: var(--pine); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+/* 下單格點進去滑出今日下單明細（Yang 2026-12-19）：
+買了什麼、數量、總金額；面板在三格下面往下滑出、再點收起 */
+button.today-stat-main { font: inherit; cursor: pointer; width: 100%;}
+.today-stat-chev {
+display: inline-block; margin-left: 3px; font-size: 10px; color: var(--dim);
+transition: transform 0.25s ease;
+}
+button.today-stat-main[aria-expanded="true"] .today-stat-chev { transform: rotate(180deg);}
+.today-orders-detail {
+display: grid; grid-template-rows: 0fr; opacity: 0;
+transition: grid-template-rows 0.32s ease, opacity 0.32s ease, margin-top 0.32s ease;
+}
+.today-orders-detail.open { grid-template-rows: 1fr; opacity: 1; margin-top: 8px;}
+.today-orders-inner { overflow: hidden; min-height: 0;}
+.today-orders-box {
+background: rgba(255,255,255,0.62); border: 1px solid var(--border);
+border-radius: 16px; padding: 8px 12px;
+}
+.today-orders-row {
+display: flex; align-items: baseline; gap: 10px; padding: 6px 0;
+border-bottom: 1px solid var(--border);
+font-size: 13px; font-weight: 700; line-height: 1.55;
+}
+.today-orders-row:last-child { border-bottom: 0;}
+.today-orders-name { flex: 1; min-width: 0; overflow-wrap: anywhere;}
+.today-orders-qty {
+flex-shrink: 0; color: #4a6a8a; font-weight: 900;
+font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.today-orders-amount {
+flex-shrink: 0; min-width: 4.6em; text-align: right;
+color: #993955; font-weight: 900;
+font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.today-orders-total {
+display: flex; align-items: baseline; gap: 10px; padding: 8px 0 4px;
+border-top: 1px solid var(--border);
+font-size: 13.5px; font-weight: 900; color: var(--pine);
+}
+.today-orders-total .today-orders-amount { color: var(--pine);}
+.today-orders-empty { margin: 4px 0; font-size: 13px; font-weight: 700; color: var(--dim);}
+@media (prefers-reduced-motion: reduce) {
+.today-orders-detail, .today-stat-chev { transition: none;}
 }
 .today-stats-section { margin-top: 16px;}
 .today-stats-section h4 { margin: 0 0 4px; font-size: 15px; font-weight: 900; color: #4a6a8a;}
@@ -2643,9 +2690,10 @@ body.owner-mode:not(.gate-mode) .bottom-nav::before {
    多一個後台管理圖示標籤；只有成功進去後台才顯示，
    其他人沒進後台看不到第四個，前台跟蝴蝶結頁都維持三個 */
 .bottom-nav #tab-owner[hidden] { display: none !important; }
-/* 後台管理長按子圈圈（Yang 2026-12-19）：照參考圖扇形跑出兩顆，
+/* 後台管理長按子圈圈（Yang 2026-12-19）：照參考圖扇形跑出三顆，
    顏色照主題：跟底欄泡泡同一個深玫瑰底、淺紫藍圖示、奶油白圈邊。
-   資料圖示跳今日網站統計，調整圖示跳篩選或查詢欄位 */
+   資料圖示跳今日網站統計，更新圖示更新官網資料（原本總業績卡
+   那顆按鈕刪掉，更新時間留著），調整圖示跳篩選或查詢欄位 */
 #tab-owner { touch-action: none; }
 .owner-quick { position: fixed; z-index: 41; width: 0; height: 0; }
 .owner-quick-btn {
@@ -2661,12 +2709,31 @@ transition: transform 0.38s cubic-bezier(0.3,1.45,0.4,1), opacity 0.2s ease, bac
 }
 .owner-quick-btn svg { width: 23px; height: 23px; }
 .owner-quick.open .owner-quick-btn { opacity: 1; pointer-events: auto; }
-.owner-quick.open .owner-quick-stats { transform: translate(calc(-50% - 70px), calc(-50% - 58px)) scale(1); }
-.owner-quick.open .owner-quick-filter {
-transform: translate(calc(-50% - 8px), calc(-50% - 90px)) scale(1);
+.owner-quick.open .owner-quick-stats { transform: translate(calc(-50% - 99px), calc(-50% - 36px)) scale(1); }
+.owner-quick.open .owner-quick-refresh {
+transform: translate(calc(-50% - 60px), calc(-50% - 86px)) scale(1);
 transition-delay: 0.045s, 0.045s, 0s;
 }
+.owner-quick.open .owner-quick-filter {
+transform: translate(-50%, calc(-50% - 105px)) scale(1);
+transition-delay: 0.09s, 0.09s, 0s;
+}
 .owner-quick-btn:active { background: var(--pine-deep); }
+/* 長按後手指直接滑到子圈圈就去（Yang 2026-12-19）：滑到的那顆放大變色 */
+.owner-quick.open .owner-quick-stats.slide-hover {
+background: var(--pine-deep);
+transform: translate(calc(-50% - 99px), calc(-50% - 36px)) scale(1.18);
+}
+.owner-quick.open .owner-quick-refresh.slide-hover {
+background: var(--pine-deep);
+transform: translate(calc(-50% - 60px), calc(-50% - 86px)) scale(1.18);
+transition-delay: 0s;
+}
+.owner-quick.open .owner-quick-filter.slide-hover {
+background: var(--pine-deep);
+transform: translate(-50%, calc(-50% - 105px)) scale(1.18);
+transition-delay: 0s;
+}
 #today-stats-card { scroll-margin-top: 16px; }
 /* 跳到篩選時上面那排訂單查詢／批次集運／商品也一起看得到 */
 #owner-filter-anchor { scroll-margin-top: 78px; }
@@ -3054,9 +3121,12 @@ LINE 官方帳號 <a href="https://lin.ee/wtnLMEJ" target="_blank" rel="noreferr
 </button>
 </nav>
 
-<div class="owner-quick" id="owner-quick" role="group" aria-label="後台快速跳轉" aria-hidden="true">
+<div class="owner-quick" id="owner-quick" role="group" aria-label="後台快速功能" aria-hidden="true">
 <button type="button" class="owner-quick-btn owner-quick-stats" tabindex="-1" aria-label="跳到今日網站統計">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>
+</button>
+<button type="button" class="owner-quick-btn owner-quick-refresh" tabindex="-1" aria-label="更新官網資料">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
 </button>
 <button type="button" class="owner-quick-btn owner-quick-filter" tabindex="-1" aria-label="跳到篩選或查詢欄位">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8M18 8h2M4 16h2M12 16h8"/><circle cx="15" cy="8" r="2.4"/><circle cx="9" cy="16" r="2.4"/></svg>
@@ -4368,6 +4438,8 @@ return best;
 }
 var navDrag = null;
 var navSuppressClick = false;
+/* 長按子圈圈滑動中：底欄拖泡泡跟放開切分頁都先停，不要跟滑去子圈圈打架 */
+var ownerQuickSliding = false;
 bottomNav.addEventListener("dragstart", function (e) { e.preventDefault();});
 bottomNav.addEventListener("click", function (e) {
 if (navSuppressClick && e.detail > 0) {
@@ -4388,6 +4460,7 @@ if (navDrag) return;
 navDrag = { id: e.pointerId, startX: e.clientX, moved: false };
 });
 bottomNav.addEventListener("pointermove", function (e) {
+if (ownerQuickSliding) return;
 if (!navDrag || e.pointerId !== navDrag.id) return;
 if (!navDrag.moved && Math.abs(e.clientX - navDrag.startX) < 8) return;
 if (!navDrag.moved) {
@@ -4422,6 +4495,16 @@ function endNavDrag(e, activate) {
 if (!navDrag || e.pointerId !== navDrag.id) return;
 var moved = navDrag.moved;
 navDrag = null;
+if (ownerQuickSliding) {
+navDragging = false;
+navDragTargetX = null;
+bottomNav.classList.remove("dragging");
+navTabEls.forEach(function (t) { t.classList.remove("nav-preview");});
+navSuppressClick = true;
+setTimeout(function () { navSuppressClick = false;}, 400);
+syncNavBubble();
+return;
+}
 if (!moved) return;
 navDragging = false;
 navDragTargetX = null;
@@ -4447,16 +4530,22 @@ requestAnimationFrame(function () { syncNavBubble(true);});
 window.addEventListener("load", function () { syncNavBubble(true);});
 
 /* 後台管理長按子圈圈（Yang 2026-12-19）：長按底欄「後台管理」
-   扇形跑出兩顆子圈圈，資料圖示跳到今日網站統計、調整圖示跳到
-   篩選或查詢欄位。短按照原本（回後台／回最上面），拖曳照原本
-   拖泡泡；只有成功進過後台、還沒鎖上才跑得出來。子圈圈開著時
-   點外面、點後台管理本身、捲頁面都會收起來 */
+   扇形跑出三顆子圈圈，資料圖示跳到今日網站統計、更新圖示更新
+   官網資料、調整圖示跳到篩選或查詢欄位。長按後手指不用放開，
+   直接滑到子圈圈就去
+   （Yang 2026-12-19），滑到的那顆放大變色；放開沒滑到任何一顆
+   就留著子圈圈，照原本點一下也可以。短按照原本（回後台／回
+   最上面），拖曳照原本拖泡泡；只有成功進過後台、還沒鎖上才
+   跑得出來。子圈圈開著時點外面、點後台管理本身、捲頁面
+   都會收起來 */
 (function initOwnerQuick() {
 var ownerTab = document.getElementById("tab-owner");
 var quick = document.getElementById("owner-quick");
 if (!ownerTab || !quick) return;
 var statsBtn = quick.querySelector(".owner-quick-stats");
+var refreshBtn = quick.querySelector(".owner-quick-refresh");
 var filterBtn = quick.querySelector(".owner-quick-filter");
+var quickBtns = [statsBtn, refreshBtn, filterBtn];
 var pressTimer = null;
 var press = null;
 var longPressed = false;
@@ -4468,10 +4557,13 @@ quick.style.top = (r.top - 4) + "px";
 }
 function setQuick(open) {
 if (open) positionQuick();
+if (!open) quickBtns.forEach(function (b) {
+if (b) b.classList.remove("slide-hover");
+});
 quick.classList.toggle("open", open);
 quick.setAttribute("aria-hidden", open ? "false" : "true");
 ownerTab.setAttribute("aria-expanded", open ? "true" : "false");
-[statsBtn, filterBtn].forEach(function (b) { if (b) b.tabIndex = open ? 0 : -1; });
+quickBtns.forEach(function (b) { if (b) b.tabIndex = open ? 0 : -1; });
 }
 function canQuick() {
 return typeof ownerTabShown !== "undefined" && ownerTabShown &&
@@ -4497,6 +4589,7 @@ pressTimer = setTimeout(function () {
 pressTimer = null;
 if (!canQuick()) return;
 longPressed = true;
+ownerQuickSliding = true;
 setQuick(true);
 navSuppressClick = true;
 if (navigator.vibrate) { try { navigator.vibrate(12); } catch (err) { /* 震不動就算了 */ } }
@@ -4505,13 +4598,35 @@ if (navigator.vibrate) { try { navigator.vibrate(12); } catch (err) { /* 震不�
 document.addEventListener("pointermove", function (e) {
 if (!press || e.pointerId !== press.id) return;
 var dist = Math.max(Math.abs(e.clientX - press.x), Math.abs(e.clientY - press.y));
-if (dist > 10) clearPressTimer();
-if (dist > 28 && longPressed && quickOpen()) setQuick(false);
+if (dist > 10 && !longPressed) clearPressTimer();
+/* 長按後手指直接滑到子圈圈就去：照子圈圈最後停的位置判定
+（資料圖示在中心左99上36、更新圖示左60上86、調整圖示正上方105），
+滑進圈圈範圍就放大變色並直接執行，不用放開再點一次 */
+if (longPressed && quickOpen()) {
+var qx = parseFloat(quick.style.left) || 0;
+var qy = parseFloat(quick.style.top) || 0;
+var targets = [
+{ kind: "refresh", btn: refreshBtn, x: qx - 60, y: qy - 86 },
+{ kind: "stats", btn: statsBtn, x: qx - 99, y: qy - 36 },
+{ kind: "filter", btn: filterBtn, x: qx, y: qy - 105 }
+];
+for (var i = 0; i < targets.length; i++) {
+var t = targets[i];
+var dx = e.clientX - t.x, dy = e.clientY - t.y;
+if (dx * dx + dy * dy <= 34 * 34) {
+if (t.btn) t.btn.classList.add("slide-hover");
+if (navigator.vibrate) { try { navigator.vibrate(12); } catch (err) { /* 震不動就算了 */ } }
+jump(t.kind);
+return;
+}
+}
+}
 }, { passive: true });
 function endPress(e) {
 if (!press || e.pointerId !== press.id) return;
 press = null;
 clearPressTimer();
+ownerQuickSliding = false;
 if (longPressed) {
 longPressed = false;
 setTimeout(function () { navSuppressClick = false; }, 400);
@@ -4537,6 +4652,14 @@ window.addEventListener("resize", function () { if (quickOpen()) positionQuick()
 function jump(kind) {
 setQuick(false);
 if (!canQuick()) return;
+if (kind === "refresh") {
+/* 更新官網資料（Yang 2026-12-19）：原本總業績卡的按鈕搬到這顆
+   子圈圈，留在原地更新、不跳頁；更新中與更新時間照原本顯示在
+   總業績卡。後台還沒開過就直接重讀資料 */
+if (typeof ownerRefreshData === "function" && ownerRefreshData) ownerRefreshData();
+else if (typeof loadOrdersCsv === "function") loadOrdersCsv(true);
+return;
+}
 var inOwner = !ownerView.hidden && document.body.classList.contains("owner-mode") &&
 !document.body.classList.contains("gate-mode");
 if (!inOwner && typeof openOwnerPanel === "function") openOwnerPanel();
@@ -4559,6 +4682,7 @@ if (tries < 40) setTimeout(tryScroll, 150);
 })();
 }
 if (statsBtn) statsBtn.addEventListener("click", function () { jump("stats"); });
+if (refreshBtn) refreshBtn.addEventListener("click", function () { jump("refresh"); });
 if (filterBtn) filterBtn.addEventListener("click", function () { jump("filter"); });
 })();
 
@@ -4586,6 +4710,7 @@ var ordersLoadPromise = null;
 var ordersLoaded = false;
 var ordersLoadFailed = false;
 var ownerRerender = null;
+var ownerRefreshData = null;
 function normKey(s) {
 return String(s == null ? "" : s).replace(/[\s　🔗🇹🇼🇯🇵🇰🇷🇺🇸]/g, "").toLowerCase();
 }
@@ -10691,6 +10816,7 @@ showHistory: false,
 showAsset: false,
 sheetMsg: "",
 todayStats: null,
+todayOrdersOpen: false,
 todayStatsStatus: "idle",
 todayStatsLoadedAt: 0,
 todayStatsAttemptAt: 0
@@ -11178,15 +11304,29 @@ return '<div class="order-list">' +
 讀 action=todayStats（接收端版本 25 部署的名稱，不要寫成
 analyticsSummary，那個名稱接收端不認，只會回「官網下單接收正常」），
 不把統計塞進客人每次載入的 action=data。
-接收端照 Asia/Taipei 今天彙總，而且不算 Yang 本人在大阪的Iris：
+接收端照 Asia/Taipei 今天彙總，全部都不算 Yang 本人
+（Yang 2026-12-19：進站人數跟查訂單都不能算我、
+統計表來源全部都不能算我）：彙總前先扣掉在大阪的Iris（0）／
+V-OWNER-0／是否主人寫「是」的列，進站人數與次數、查訂單人數
+與次數、下單人數與次數與明細、來源統計、點選商品前五名
+每一項都一樣不算 Yang。
 今日進站人數＝商品各流程數據事件「進站」的不同訪客編號數、
 次數＝進站列數；查訂單人數＝訂單查詢紀錄的不同訪客編號數、
-次數＝查詢列數；來源統計＝進站列照來源欄分組的次數（附人數）；
+次數＝查詢列數；下單人數＝今日成功下單的不同訪客編號數、
+次數＝今日成功下單單數（Yang 2026-12-19 再增加，三個並排）；
+點下單格滑出明細，不寫對方名稱，照商品加總數量與金額，
+最下面合計總數量與總金額（Yang 2026-12-19）；
+來源統計＝進站列照來源欄分組的次數（附人數）；
 點選商品前五名＝事件「瀏覽」照商品欄分組的次數前五名。回傳格式：
 { ok:true, date:"2026/12/19", visits:{people,count},
-orderLookups:{people,count}, sources:[{name,count,people}],
+orderLookups:{people,count},
+orders:{people,count,details:[{name,variant,qty,amount}]},
+sources:[{name,count,people}],
 topProducts:[{name,count,people}] }
-連不上或格式不對時畫面寫今日統計尚未連上，
+details 的 amount 是該品項總金額（單價乘數量），
+接收端照品項加總或一筆一列都可以，前端會再照商品加總。
+接收端還沒回傳 orders 時下單那格寫「— 人・— 次」，
+不拿 0 假裝沒人下單；連不上或格式不對時畫面寫今日統計尚未連上，
 不拿 0 或這支手機的紀錄假裝全站數字 */
 function taipeiDateKey() {
 try {
@@ -11239,6 +11379,52 @@ return b.count - a.count || a.name.localeCompare(b.name, "zh-Hant");
 });
 return isProduct ? items.slice(0, 5) : items;
 }
+/* 今日下單明細：不寫對方名稱，同一商品同一規格加總數量與金額 */
+function todayOrderDetails(root, orders) {
+var raw = root.orderDetails || root.todayOrders || root.orderItems ||
+orders.details || orders.items || orders.list ||
+(Array.isArray(root.orders) ? root.orders : null);
+if (!Array.isArray(raw)) return null;
+var flat = [];
+raw.forEach(function (entry) {
+if (!entry || typeof entry !== "object") return;
+if (Array.isArray(entry.items) && entry.items.length) {
+entry.items.forEach(function (item) {
+if (item && typeof item === "object") flat.push(item);
+});
+} else {
+flat.push(entry);
+}
+});
+var grouped = {}, order = [];
+flat.forEach(function (item) {
+var name = String(item.name || item.product || item.title ||
+item.item || item.productName || "").trim();
+if (!name) return;
+var variant = String(item.variant || item.spec || item.option ||
+item.specification || "").trim();
+var qty = todayStatsNumber([item.qty, item.quantity, item.count]);
+var amount = todayStatsNumber([item.amount, item.total, item.subtotal,
+item.lineTotal, item.totalAmount]);
+if (amount == null) {
+var unit = todayStatsNumber([item.unitPrice, item.price]);
+if (unit != null && qty != null) amount = unit * qty;
+}
+var key = name + "\u0000" + variant;
+if (!grouped[key]) {
+grouped[key] = { name: name, variant: variant, qty: 0, amount: 0,
+hasQty: false, hasAmount: false };
+order.push(grouped[key]);
+}
+if (qty != null) { grouped[key].qty += qty; grouped[key].hasQty = true; }
+if (amount != null) { grouped[key].amount += amount; grouped[key].hasAmount = true; }
+});
+order.sort(function (a, b) {
+return b.amount - a.amount || b.qty - a.qty ||
+a.name.localeCompare(b.name, "zh-Hant");
+});
+return order;
+}
 function normalizeTodayStats(payload) {
 if (!payload || payload.ok !== true) return null;
 var root = payload.stats || payload.todayStats || payload.summary || payload;
@@ -11254,6 +11440,15 @@ var lookupPeople = todayStatsNumber([root.lookupPeople, root.lookupVisitors,
 lookups.people, lookups.visitors, lookups.unique]);
 var lookupCount = todayStatsNumber([root.lookupCount, root.lookupsCount,
 lookups.count, lookups.total, lookups.times]);
+var ordersRaw = root.orders || root.orderStats || root.placedOrders ||
+root.successOrders || root.checkouts;
+var orders = ordersRaw && typeof ordersRaw === "object" ? ordersRaw : {};
+var orderPeople = todayStatsNumber([root.orderPeople, root.placedOrderPeople,
+root.successOrderPeople, root.checkoutPeople,
+orders.people, orders.visitors, orders.unique, orders.buyers]);
+var orderCount = todayStatsNumber([root.orderCount, root.ordersCount,
+root.placedOrderCount, root.successOrderCount, root.checkoutCount,
+orders.count, orders.total, orders.times]);
 if (visitPeople == null || visitCount == null ||
 lookupPeople == null || lookupCount == null) return null;
 return {
@@ -11262,6 +11457,9 @@ visitPeople: visitPeople,
 visitCount: visitCount,
 lookupPeople: lookupPeople,
 lookupCount: lookupCount,
+orderPeople: orderPeople,
+orderCount: orderCount,
+orderDetails: todayOrderDetails(root, orders),
 sources: todayStatsList(root.sources || root.sourceStats || root.trafficSources, false),
 topProducts: todayStatsList(root.topProducts || root.productRanking ||
 root.topClickedProducts || root.products, true)
@@ -11272,6 +11470,16 @@ if (!dataEl.isConnected) return;
 var card = dataEl.querySelector("#today-stats-card");
 if (card) card.outerHTML = todayStatsHtml();
 }
+/* 下單格點開／收起明細：用委派綁在 dataEl 上，
+統計卡被 outerHTML 換掉重畫也不會失效，開著的狀態記在 state */
+dataEl.addEventListener("click", function (e) {
+var btn = e.target.closest ? e.target.closest("#today-orders-btn") : null;
+if (!btn) return;
+state.todayOrdersOpen = !state.todayOrdersOpen;
+btn.setAttribute("aria-expanded", state.todayOrdersOpen ? "true" : "false");
+var panel = dataEl.querySelector("#today-orders-detail");
+if (panel) panel.classList.toggle("open", state.todayOrdersOpen);
+});
 function ensureTodayStats(force) {
 if (state.todayStatsStatus === "loading") return;
 var now = Date.now();
@@ -11376,6 +11584,37 @@ return '<div class="today-chart" role="img" aria-label="點選商品前五名：
 '<div class="today-bars">' + cols + '</div>' +
 '<div class="today-chart-labels">' + labels + '</div></div>';
 }
+function todayOrdersDetailHtml(stats) {
+var details = stats.orderDetails;
+var body;
+if (!details) {
+body = '<p class="today-orders-empty">今日下單明細尚未連上</p>';
+} else if (!details.length) {
+body = '<p class="today-orders-empty">' +
+(stats.orderCount === 0 ? "今日還沒有人下單" : "今日下單明細尚未連上") + '</p>';
+} else {
+var totalQty = 0, totalAmount = 0, allQty = true, allAmount = true;
+var rows = details.map(function (item) {
+if (item.hasQty) totalQty += item.qty; else allQty = false;
+if (item.hasAmount) totalAmount += item.amount; else allAmount = false;
+return '<div class="today-orders-row">' +
+'<span class="today-orders-name">' + esc(item.name) +
+(item.variant ? "（" + esc(item.variant) + "）" : "") + '</span>' +
+'<span class="today-orders-qty">' +
+(item.hasQty ? "× " + item.qty : "—") + '</span>' +
+'<span class="today-orders-amount">' +
+(item.hasAmount ? money(item.amount) : "—") + '</span></div>';
+}).join("");
+body = rows +
+'<div class="today-orders-total"><span class="today-orders-name">合計</span>' +
+'<span class="today-orders-qty">' + (allQty ? "× " + totalQty : "—") + '</span>' +
+'<span class="today-orders-amount">' +
+(allAmount ? money(totalAmount) : "—") + '</span></div>';
+}
+return '<div class="today-orders-detail' + (state.todayOrdersOpen ? " open" : "") +
+'" id="today-orders-detail"><div class="today-orders-inner">' +
+'<div class="today-orders-box">' + body + '</div></div></div>';
+}
 function todayStatsHtml() {
 var stats = state.todayStats;
 var dateKey = stats && stats.date ? stats.date : taipeiDateKey();
@@ -11399,7 +11638,15 @@ return '<div class="admin-card" id="today-stats-card">' + head +
 '<div class="today-stat-value">' + stats.visitPeople + ' 人・' + stats.visitCount + ' 次</div></div>' +
 '<div class="today-stat-main"><div class="today-stat-label">查訂單</div>' +
 '<div class="today-stat-value">' + stats.lookupPeople + ' 人・' + stats.lookupCount + ' 次</div></div>' +
+'<button type="button" class="today-stat-main" id="today-orders-btn" ' +
+'aria-expanded="' + (state.todayOrdersOpen ? "true" : "false") +
+'" aria-controls="today-orders-detail" aria-label="下單，點開看今日買了什麼">' +
+'<div class="today-stat-label">下單<span class="today-stat-chev" aria-hidden="true">▾</span></div>' +
+'<div class="today-stat-value">' +
+(stats.orderPeople == null ? "—" : stats.orderPeople) + ' 人・' +
+(stats.orderCount == null ? "—" : stats.orderCount) + ' 次</div></button>' +
 '</div>' +
+todayOrdersDetailHtml(stats) +
 '<div class="today-stats-section"><h4>來源統計</h4>' + sourceRows + '</div>' +
 '<div class="today-stats-section"><h4>點選商品前五名</h4>' + productRows + '</div>' +
 '</div>';
@@ -11542,19 +11789,18 @@ String(uploadedMeta.at.getSeconds()).padStart(2, "0")
 : "";
 var emptyNotice = !uploadedOrders.length
 ? '<div class="warn-box">' + (ordersLoadFailed && !ordersLoaded
-? "資料還沒讀到，下面先顯示 0，按「更新官網資料」重新讀取。"
+? "資料還沒讀到，下面先顯示 0，長按「後台管理」滑到更新圖示重新讀取。"
 : "目前還沒有訂單資料，下面先顯示 0。") + '</div>'
 : "";
 dataEl.innerHTML = emptyNotice +
 (missingFiles.length
 ? '<div class="warn-box">資料還沒補齊：缺 ' + esc(missingFiles.join("、")) +
-'，下面數字先不要看，按「更新官網資料」重新讀取。</div>'
+'，下面數字先不要看，長按「後台管理」滑到更新圖示重新讀取。</div>'
 : "") +
 '<div class="admin-card">' +
 '<h3>總業績</h3>' +
 '<div class="sheet-btns">' +
 '<a class="sheet-btn pink" href="https://docs.google.com/spreadsheets/d/1hakuK7VUCD-930tgMG6MYIzMIL3_naUO2sCQ0ooM_JU/edit?usp=drivesdk" target="_blank" rel="noreferrer" aria-label="最新google sheet">最新google sheet</a>' +
-'<button type="button" class="sheet-btn outline" id="refresh-data" aria-label="更新官網資料">更新官網資料</button>' +
 '<button type="button" class="history-btn" id="history-btn">歷史總業績</button>' +
 '</div>' +
 (state.sheetMsg ? '<p class="sheet-status" role="status">' + esc(state.sheetMsg) + '</p>' : "") +
@@ -11642,15 +11888,6 @@ return '<button type="button" class="admin-tab" role="tab" data-admin-tab="' + t
 : state.tab === "batches"
 ? '<div class="admin-card">' + batchesHtml() + '</div>'
 : '<div class="admin-card">' + productsHtml() + '</div>');
-dataEl.querySelector("#refresh-data").addEventListener("click", function () {
-state.sheetMsg = "更新中…";
-ensureTodayStats(true);
-renderData();
-loadOrdersCsv(true).then(function () {
-state.sheetMsg = "";
-renderData();
-});
-});
 var historyBtn = dataEl.querySelector("#history-btn");
 if (historyBtn) historyBtn.addEventListener("click", function () {
 state.showHistory = !state.showHistory;
@@ -11736,6 +11973,15 @@ renderData();
 renderResults();
 }
 }
+ownerRefreshData = function () {
+state.sheetMsg = "更新中…";
+ensureTodayStats(true);
+renderData();
+loadOrdersCsv(true).then(function () {
+state.sheetMsg = "";
+renderData();
+});
+};
 ownerRerender = function () {
 var el = document.activeElement;
 var typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA") &&
@@ -11749,7 +11995,7 @@ loadOrdersCsv(true).then(renderData);
 但蝴蝶結不能進到後台、不出現密碼圓；進後台只有查訂單電子郵件格 */
 
 /* 公開頁一開就即時讀資料，之後每 5 分鐘再讀一次；進查訂單、後台與
-按「更新官網資料」也即時重讀，不用舊快取。打字時不重畫後台，鍵盤優先 */
+長按後台管理滑到更新圖示也即時重讀，不用舊快取。打字時不重畫後台，鍵盤優先 */
 updateOsakaKimachiCard();
 refreshOsakaKimachiStock();
 loadOrdersCsv(true);
