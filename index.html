@@ -2282,6 +2282,28 @@ font-size: 13.5px; font-weight: 900; color: var(--pine);
 }
 .today-orders-total .today-orders-amount { color: var(--pine);}
 .today-orders-empty { margin: 4px 0; font-size: 13px; font-weight: 700; color: var(--dim);}
+/* 今日進站點進去滑出本週／本月趨勢（Yang 2026-12-19）：
+跟下單明細同一套滑出面板，裡面上下兩張趨勢圖，
+顏色照來源統計圖（淡藍紫面積、玫瑰字），手機不左右滑 */
+.today-trend-title {
+display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+margin: 8px 0 0; font-size: 14px; font-weight: 900; color: #4a6a8a;
+}
+.today-trend-title:first-child { margin-top: 2px;}
+.today-trend-sum {
+font-size: 11.5px; font-weight: 800; color: var(--dim);
+font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.today-trend-chart { margin-top: 4px;}
+.today-trend-chart svg { display: block; width: 100%; height: auto;}
+.today-trend-labels { display: flex; margin-top: 2px;}
+.today-trend-label {
+flex: 1 1 0; min-width: 0; text-align: center; padding: 0 1px;
+font-size: 10.5px; font-weight: 800; color: var(--dim);
+line-height: 1.35; overflow-wrap: anywhere;
+font-variant-numeric: tabular-nums;
+}
+.today-trend-label b { display: block; color: #993955; font-size: 11px;}
 @media (prefers-reduced-motion: reduce) {
 .today-orders-detail, .today-stat-chev { transition: none;}
 }
@@ -10817,6 +10839,7 @@ showAsset: false,
 sheetMsg: "",
 todayStats: null,
 todayOrdersOpen: false,
+todayVisitsOpen: false,
 todayStatsStatus: "idle",
 todayStatsLoadedAt: 0,
 todayStatsAttemptAt: 0
@@ -11323,6 +11346,12 @@ orderLookups:{people,count},
 orders:{people,count,details:[{name,variant,qty,amount}]},
 sources:[{name,count,people}],
 topProducts:[{name,count,people}] }
+今日進站點進去滑出本週趨勢跟本月趨勢（Yang 2026-12-19）：
+接收端要在同一個回傳多給 weekTrend（本週一到今天，逐日）跟
+monthTrend（本月1日到今天，逐日），每一天一筆
+{ date:"2026/12/19", people:進站人數, count:進站次數 }，
+一樣不算 Yang 本人；還沒回傳這兩個欄位時面板寫趨勢尚未連上，
+不拿今天的數字假裝整週整月。
 details 的 amount 是該品項總金額（單價乘數量），
 接收端照品項加總或一筆一列都可以，前端會再照商品加總。
 接收端還沒回傳 orders 時下單那格寫「— 人・— 次」，
@@ -11425,6 +11454,36 @@ a.name.localeCompare(b.name, "zh-Hant");
 });
 return order;
 }
+/* 本週／本月進站趨勢：逐日 {date,people,count}，
+也認 trends:{week,month} 或日期當 key 的物件寫法 */
+function todayTrendList(raw) {
+var items = [];
+if (Array.isArray(raw)) {
+items = raw.map(function (item) {
+if (!item || typeof item !== "object") return null;
+return {
+date: String(item.date || item.day || "").trim(),
+people: todayStatsNumber([item.people, item.visitors, item.unique]),
+count: todayStatsNumber([item.count, item.times, item.total, item.visits])
+};
+}).filter(Boolean);
+} else if (raw && typeof raw === "object") {
+items = Object.keys(raw).map(function (date) {
+var item = raw[date];
+if (item && typeof item === "object") {
+return { date: date,
+people: todayStatsNumber([item.people, item.visitors, item.unique]),
+count: todayStatsNumber([item.count, item.times, item.total, item.visits]) };
+}
+return { date: date, people: todayStatsNumber([item]), count: null };
+});
+}
+items = items.filter(function (item) {
+return item.date && (item.people != null || item.count != null);
+});
+items.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+return items.length ? items : null;
+}
 function normalizeTodayStats(payload) {
 if (!payload || payload.ok !== true) return null;
 var root = payload.stats || payload.todayStats || payload.summary || payload;
@@ -11460,6 +11519,12 @@ lookupCount: lookupCount,
 orderPeople: orderPeople,
 orderCount: orderCount,
 orderDetails: todayOrderDetails(root, orders),
+weekTrend: todayTrendList(root.weekTrend || root.weeklyTrend ||
+root.visitWeekTrend || (root.trends && root.trends.week) ||
+(root.visitTrend && root.visitTrend.week)),
+monthTrend: todayTrendList(root.monthTrend || root.monthlyTrend ||
+root.visitMonthTrend || (root.trends && root.trends.month) ||
+(root.visitTrend && root.visitTrend.month)),
 sources: todayStatsList(root.sources || root.sourceStats || root.trafficSources, false),
 topProducts: todayStatsList(root.topProducts || root.productRanking ||
 root.topClickedProducts || root.products, true)
@@ -11473,12 +11538,27 @@ if (card) card.outerHTML = todayStatsHtml();
 /* 下單格點開／收起明細：用委派綁在 dataEl 上，
 統計卡被 outerHTML 換掉重畫也不會失效，開著的狀態記在 state */
 dataEl.addEventListener("click", function (e) {
-var btn = e.target.closest ? e.target.closest("#today-orders-btn") : null;
+var btn = e.target.closest
+? e.target.closest("#today-orders-btn, #today-visits-btn") : null;
 if (!btn) return;
+var isVisits = btn.id === "today-visits-btn";
+if (isVisits) {
+state.todayVisitsOpen = !state.todayVisitsOpen;
+if (state.todayVisitsOpen) state.todayOrdersOpen = false;
+} else {
 state.todayOrdersOpen = !state.todayOrdersOpen;
-btn.setAttribute("aria-expanded", state.todayOrdersOpen ? "true" : "false");
-var panel = dataEl.querySelector("#today-orders-detail");
-if (panel) panel.classList.toggle("open", state.todayOrdersOpen);
+if (state.todayOrdersOpen) state.todayVisitsOpen = false;
+}
+var visitsBtn = dataEl.querySelector("#today-visits-btn");
+var ordersBtn = dataEl.querySelector("#today-orders-btn");
+if (visitsBtn) visitsBtn.setAttribute("aria-expanded",
+state.todayVisitsOpen ? "true" : "false");
+if (ordersBtn) ordersBtn.setAttribute("aria-expanded",
+state.todayOrdersOpen ? "true" : "false");
+var visitsPanel = dataEl.querySelector("#today-visits-detail");
+var ordersPanel = dataEl.querySelector("#today-orders-detail");
+if (visitsPanel) visitsPanel.classList.toggle("open", state.todayVisitsOpen);
+if (ordersPanel) ordersPanel.classList.toggle("open", state.todayOrdersOpen);
 });
 function ensureTodayStats(force) {
 if (state.todayStatsStatus === "loading") return;
@@ -11615,6 +11695,116 @@ return '<div class="today-orders-detail' + (state.todayOrdersOpen ? " open" : ""
 '" id="today-orders-detail"><div class="today-orders-inner">' +
 '<div class="today-orders-box">' + body + '</div></div></div>';
 }
+/* 進站趨勢圖：跟來源統計同一套波浪面積圖，點的高度照人數
+（沒有人數就照次數）；本週每一天都標，本月只標1、5、10…日
+跟最後一天，手機寬度不擠、不左右滑 */
+function trendDateParts(date) {
+var m = String(date).match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+if (m) return { y: Number(m[1]), mo: Number(m[2]), d: Number(m[3]) };
+m = String(date).match(/(\d{1,2})[-\/](\d{1,2})/);
+if (m) return { y: null, mo: Number(m[1]), d: Number(m[2]) };
+return null;
+}
+function trendChartHtml(points, kind) {
+var W = 320, H = 110, padX = 16, top = 20, bottom = 8;
+var values = points.map(function (pt) {
+return pt.people != null ? pt.people : pt.count;
+});
+var max = Math.max.apply(null, values) || 1;
+var pts = points.map(function (pt, i) {
+var x = points.length === 1 ? W / 2
+: padX + (W - padX * 2) * i / (points.length - 1);
+var y = top + (1 - values[i] / max) * (H - top - bottom);
+return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10,
+pt: pt, value: values[i] };
+});
+var line = "M" + pts[0].x + "," + pts[0].y;
+for (var i = 0; i < pts.length - 1; i++) {
+var p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1],
+p3 = pts[Math.min(pts.length - 1, i + 2)];
+var c1x = p1.x + (p2.x - p0.x) / 6, c1y = p1.y + (p2.y - p0.y) / 6;
+var c2x = p2.x - (p3.x - p1.x) / 6, c2y = p2.y - (p3.y - p1.y) / 6;
+line += " C" + c1x.toFixed(1) + "," + c1y.toFixed(1) + " " +
+c2x.toFixed(1) + "," + c2y.toFixed(1) + " " + p2.x + "," + p2.y;
+}
+var area = line + " L" + pts[pts.length - 1].x + "," + H +
+" L" + pts[0].x + "," + H + " Z";
+var lastIdx = pts.length - 1;
+var maxIdx = values.indexOf(max);
+var marks = pts.map(function (p, idx) {
+var showValue = kind === "week" || idx === lastIdx || idx === maxIdx;
+return '<circle cx="' + p.x + '" cy="' + p.y + '" r="' +
+(kind === "week" || idx === lastIdx ? 3.2 : 2) +
+'" fill="#fff" stroke="#7f9bd6" stroke-width="2"/>' +
+(showValue
+? '<text x="' + p.x + '" y="' + Math.max(11, p.y - 8) +
+'" text-anchor="middle" font-size="11" font-weight="900" ' +
+'fill="#4a6a8a">' + p.value + '</text>' : "");
+}).join("");
+var weekNames = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
+var labels = points.map(function (pt, idx) {
+var parts = trendDateParts(pt.date);
+var text = "";
+if (kind === "week") {
+var wd = parts && parts.y
+? weekNames[new Date(Date.UTC(parts.y, parts.mo - 1, parts.d)).getUTCDay()]
+: "";
+text = (wd ? wd + " " : "") +
+(parts ? parts.mo + "/" + parts.d : esc(pt.date)) +
+(pt.people != null ? '<b>' + pt.people + ' 人</b>' : "") +
+(pt.count != null ? pt.count + ' 次' : "");
+} else if (parts && (parts.d === 1 || parts.d % 5 === 0 || idx === lastIdx)) {
+text = parts.mo + "/" + parts.d;
+}
+return '<span class="today-trend-label">' + text + '</span>';
+}).join("");
+var summary = points.map(function (pt) {
+return pt.date +
+(pt.people != null ? " " + pt.people + " 人" : "") +
+(pt.count != null ? "、" + pt.count + " 次" : "");
+}).join("；");
+var gradId = "today-trend-fill-" + kind;
+return '<div class="today-trend-chart" role="img" aria-label="' +
+(kind === "week" ? "本週進站趨勢：" : "本月進站趨勢：") +
+esc(summary) + '">' +
+'<svg viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">' +
+'<defs><linearGradient id="' + gradId + '" x1="0" y1="0" x2="0" y2="1">' +
+'<stop offset="0" stop-color="#b9cbf6" stop-opacity="0.95"/>' +
+'<stop offset="1" stop-color="#dbe5fb" stop-opacity="0.25"/>' +
+'</linearGradient></defs>' +
+'<path d="' + area + '" fill="url(#' + gradId + ')"/>' +
+'<path d="' + line + '" fill="none" stroke="#7f9bd6" ' +
+'stroke-width="2.4" stroke-linecap="round"/>' +
+marks + '</svg>' +
+'<div class="today-trend-labels">' + labels + '</div></div>';
+}
+function trendSectionHtml(title, points, kind) {
+if (!points) {
+return '<div class="today-trend-title"><span>' + title + '</span></div>' +
+'<p class="today-orders-empty">' + title + '尚未連上</p>';
+}
+var totalCount = 0, hasCount = true, totalPeople = 0, hasPeople = true;
+points.forEach(function (pt) {
+if (pt.count != null) totalCount += pt.count; else hasCount = false;
+if (pt.people != null) totalPeople += pt.people; else hasPeople = false;
+});
+var sum = [];
+if (hasCount) sum.push("共 " + totalCount + " 次");
+if (hasPeople) sum.push("平均每日 " +
+Math.round(totalPeople / points.length) + " 人");
+return '<div class="today-trend-title"><span>' + title + '</span>' +
+(sum.length ? '<span class="today-trend-sum">' + sum.join("・") +
+'</span>' : "") + '</div>' + trendChartHtml(points, kind);
+}
+function todayVisitsDetailHtml(stats) {
+return '<div class="today-orders-detail' +
+(state.todayVisitsOpen ? " open" : "") +
+'" id="today-visits-detail"><div class="today-orders-inner">' +
+'<div class="today-orders-box">' +
+trendSectionHtml("本週趨勢", stats.weekTrend, "week") +
+trendSectionHtml("本月趨勢", stats.monthTrend, "month") +
+'</div></div></div>';
+}
 function todayStatsHtml() {
 var stats = state.todayStats;
 var dateKey = stats && stats.date ? stats.date : taipeiDateKey();
@@ -11634,8 +11824,14 @@ var sourceRows = todayAreaChartHtml(stats.sources);
 var productRows = todayBarChartHtml(stats.topProducts);
 return '<div class="admin-card" id="today-stats-card">' + head +
 '<div class="today-stats-grid">' +
-'<div class="today-stat-main"><div class="today-stat-label">今日進站</div>' +
-'<div class="today-stat-value">' + stats.visitPeople + ' 人・' + stats.visitCount + ' 次</div></div>' +
+'<button type="button" class="today-stat-main" id="today-visits-btn" ' +
+'aria-expanded="' + (state.todayVisitsOpen ? "true" : "false") +
+'" aria-controls="today-visits-detail" ' +
+'aria-label="今日進站，點開看本週趨勢跟本月趨勢">' +
+'<div class="today-stat-label">今日進站' +
+'<span class="today-stat-chev" aria-hidden="true">▾</span></div>' +
+'<div class="today-stat-value">' + stats.visitPeople + ' 人・' +
+stats.visitCount + ' 次</div></button>' +
 '<div class="today-stat-main"><div class="today-stat-label">查訂單</div>' +
 '<div class="today-stat-value">' + stats.lookupPeople + ' 人・' + stats.lookupCount + ' 次</div></div>' +
 '<button type="button" class="today-stat-main" id="today-orders-btn" ' +
@@ -11646,6 +11842,7 @@ return '<div class="admin-card" id="today-stats-card">' + head +
 (stats.orderPeople == null ? "—" : stats.orderPeople) + ' 人・' +
 (stats.orderCount == null ? "—" : stats.orderCount) + ' 次</div></button>' +
 '</div>' +
+todayVisitsDetailHtml(stats) +
 todayOrdersDetailHtml(stats) +
 '<div class="today-stats-section"><h4>來源統計</h4>' + sourceRows + '</div>' +
 '<div class="today-stats-section"><h4>點選商品前五名</h4>' + productRows + '</div>' +
