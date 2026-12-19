@@ -2643,6 +2643,36 @@ body.owner-mode:not(.gate-mode) .bottom-nav::before {
    多一個後台管理圖示標籤；只有成功進去後台才顯示，
    其他人沒進後台看不到第四個，前台跟蝴蝶結頁都維持三個 */
 .bottom-nav #tab-owner[hidden] { display: none !important; }
+/* 後台管理長按子圈圈（Yang 2026-12-19）：照參考圖扇形跑出兩顆，
+   顏色照主題：跟底欄泡泡同一個深玫瑰底、淺紫藍圖示、奶油白圈邊。
+   資料圖示跳今日網站統計，調整圖示跳篩選或查詢欄位 */
+#tab-owner { touch-action: none; }
+.owner-quick { position: fixed; z-index: 41; width: 0; height: 0; }
+.owner-quick-btn {
+position: absolute; left: 0; top: 0; width: 52px; height: 52px;
+border: 2px solid var(--cream); border-radius: 9999px; padding: 0;
+background: var(--ink); color: var(--peach);
+display: flex; align-items: center; justify-content: center;
+box-shadow: 0 12px 22px rgba(124,45,71,0.35);
+opacity: 0; pointer-events: none;
+transform: translate(-50%, -50%) scale(0.35);
+transition: transform 0.38s cubic-bezier(0.3,1.45,0.4,1), opacity 0.2s ease, background 0.2s ease;
+-webkit-tap-highlight-color: transparent;
+}
+.owner-quick-btn svg { width: 23px; height: 23px; }
+.owner-quick.open .owner-quick-btn { opacity: 1; pointer-events: auto; }
+.owner-quick.open .owner-quick-stats { transform: translate(calc(-50% - 70px), calc(-50% - 58px)) scale(1); }
+.owner-quick.open .owner-quick-filter {
+transform: translate(calc(-50% - 8px), calc(-50% - 90px)) scale(1);
+transition-delay: 0.045s, 0.045s, 0s;
+}
+.owner-quick-btn:active { background: var(--pine-deep); }
+#today-stats-card { scroll-margin-top: 16px; }
+/* 跳到篩選時上面那排訂單查詢／批次集運／商品也一起看得到 */
+#owner-filter-anchor { scroll-margin-top: 78px; }
+@media (prefers-reduced-motion: reduce) {
+.owner-quick-btn { transition: opacity 0.15s ease; }
+}
 /* 商品頁不要沉在下面（Yang 2026-12-18）：手機版彈窗原本貼底對齊，
    內容短的商品（像 Wildflower 只有一個選項）整張就沉到畫面下半部，
    上面空一大片霧面。商品頁改成拉滿可用高度：標題貼上、按鈕貼下，
@@ -3024,6 +3054,14 @@ LINE 官方帳號 <a href="https://lin.ee/wtnLMEJ" target="_blank" rel="noreferr
 </button>
 </nav>
 
+<div class="owner-quick" id="owner-quick" role="group" aria-label="後台快速跳轉" aria-hidden="true">
+<button type="button" class="owner-quick-btn owner-quick-stats" tabindex="-1" aria-label="跳到今日網站統計">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>
+</button>
+<button type="button" class="owner-quick-btn owner-quick-filter" tabindex="-1" aria-label="跳到篩選或查詢欄位">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h8M18 8h2M4 16h2M12 16h8"/><circle cx="15" cy="8" r="2.4"/><circle cx="9" cy="16" r="2.4"/></svg>
+</button>
+</div>
 
 <div id="modal-root"></div>
 
@@ -4407,6 +4445,122 @@ setTimeout(function () { syncNavBubble(true);}, 60);
 syncNavBubble(true);
 requestAnimationFrame(function () { syncNavBubble(true);});
 window.addEventListener("load", function () { syncNavBubble(true);});
+
+/* 後台管理長按子圈圈（Yang 2026-12-19）：長按底欄「後台管理」
+   扇形跑出兩顆子圈圈，資料圖示跳到今日網站統計、調整圖示跳到
+   篩選或查詢欄位。短按照原本（回後台／回最上面），拖曳照原本
+   拖泡泡；只有成功進過後台、還沒鎖上才跑得出來。子圈圈開著時
+   點外面、點後台管理本身、捲頁面都會收起來 */
+(function initOwnerQuick() {
+var ownerTab = document.getElementById("tab-owner");
+var quick = document.getElementById("owner-quick");
+if (!ownerTab || !quick) return;
+var statsBtn = quick.querySelector(".owner-quick-stats");
+var filterBtn = quick.querySelector(".owner-quick-filter");
+var pressTimer = null;
+var press = null;
+var longPressed = false;
+function quickOpen() { return quick.classList.contains("open"); }
+function positionQuick() {
+var r = ownerTab.getBoundingClientRect();
+quick.style.left = (r.left + r.width / 2) + "px";
+quick.style.top = (r.top - 4) + "px";
+}
+function setQuick(open) {
+if (open) positionQuick();
+quick.classList.toggle("open", open);
+quick.setAttribute("aria-hidden", open ? "false" : "true");
+ownerTab.setAttribute("aria-expanded", open ? "true" : "false");
+[statsBtn, filterBtn].forEach(function (b) { if (b) b.tabIndex = open ? 0 : -1; });
+}
+function canQuick() {
+return typeof ownerTabShown !== "undefined" && ownerTabShown &&
+typeof ownerUnlocked !== "undefined" && ownerUnlocked && !ownerTab.hidden;
+}
+function clearPressTimer() {
+if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+}
+ownerTab.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+ownerTab.addEventListener("pointerdown", function (e) {
+if (e.button !== undefined && e.button > 0) return;
+if (quickOpen()) {
+setQuick(false);
+navSuppressClick = true;
+setTimeout(function () { navSuppressClick = false; }, 400);
+return;
+}
+if (!canQuick()) return;
+clearPressTimer();
+longPressed = false;
+press = { id: e.pointerId, x: e.clientX, y: e.clientY };
+pressTimer = setTimeout(function () {
+pressTimer = null;
+if (!canQuick()) return;
+longPressed = true;
+setQuick(true);
+navSuppressClick = true;
+if (navigator.vibrate) { try { navigator.vibrate(12); } catch (err) { /* 震不動就算了 */ } }
+}, 450);
+});
+document.addEventListener("pointermove", function (e) {
+if (!press || e.pointerId !== press.id) return;
+var dist = Math.max(Math.abs(e.clientX - press.x), Math.abs(e.clientY - press.y));
+if (dist > 10) clearPressTimer();
+if (dist > 28 && longPressed && quickOpen()) setQuick(false);
+}, { passive: true });
+function endPress(e) {
+if (!press || e.pointerId !== press.id) return;
+press = null;
+clearPressTimer();
+if (longPressed) {
+longPressed = false;
+setTimeout(function () { navSuppressClick = false; }, 400);
+}
+}
+document.addEventListener("pointerup", endPress, { passive: true });
+document.addEventListener("pointercancel", endPress, { passive: true });
+document.addEventListener("pointerdown", function (e) {
+if (!quickOpen()) return;
+if (quick.contains(e.target) || ownerTab.contains(e.target)) return;
+setQuick(false);
+}, true);
+document.addEventListener("keydown", function (e) {
+if (e.key === "Escape" && quickOpen()) {
+setQuick(false);
+e.stopImmediatePropagation();
+}
+});
+if (pageScroll) pageScroll.addEventListener("scroll", function () {
+if (quickOpen()) setQuick(false);
+}, { passive: true });
+window.addEventListener("resize", function () { if (quickOpen()) positionQuick(); });
+function jump(kind) {
+setQuick(false);
+if (!canQuick()) return;
+var inOwner = !ownerView.hidden && document.body.classList.contains("owner-mode") &&
+!document.body.classList.contains("gate-mode");
+if (!inOwner && typeof openOwnerPanel === "function") openOwnerPanel();
+var tries = 0;
+(function tryScroll() {
+var target = document.getElementById(kind === "stats" ? "today-stats-card" : "owner-filter-anchor");
+if (!target && kind === "filter") {
+var ordersTab = document.querySelector('[data-admin-tab="orders"]');
+if (ordersTab) {
+ordersTab.click();
+target = document.getElementById("owner-filter-anchor");
+}
+}
+if (target) {
+target.scrollIntoView({ behavior: navReducedMotion() ? "auto" : "smooth", block: "start" });
+return;
+}
+tries += 1;
+if (tries < 40) setTimeout(tryScroll, 150);
+})();
+}
+if (statsBtn) statsBtn.addEventListener("click", function () { jump("stats"); });
+if (filterBtn) filterBtn.addEventListener("click", function () { jump("filter"); });
+})();
 
 /* 查訂單查詢：跟一開始的空間一樣，匿名或信箱填一個就可以。
 這支公開網頁沒有自己的後台，查詢結果開原本的貨況查詢頁看，
@@ -11480,7 +11634,7 @@ return '<button type="button" class="admin-tab" role="tab" data-admin-tab="' + t
 '" aria-selected="' + (state.tab === t.key) + '">' + t.icon + t.label + '</button>';
 }).join("") + '</div>' +
 (state.tab === "orders"
-? '<label class="filter-label" for="owner-filters">篩選或查詢欄位</label>' +
+? '<label class="filter-label" id="owner-filter-anchor" for="owner-filters">篩選或查詢欄位</label>' +
 '<div class="filter-controls"><div id="owner-filters">' + filtersHtml() + '</div>' +
 (state.filters.length < 4
 ? '<button type="button" class="add-filter" id="add-filter">＋ 再加一個篩選</button>' : "") + '</div>' +
