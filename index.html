@@ -2724,6 +2724,16 @@ body.owner-mode:not(.gate-mode) .bottom-nav::before {
    資料圖示跳今日網站統計，更新圖示更新官網資料（原本總業績卡
    那顆按鈕刪掉，更新時間留著），調整圖示跳篩選或查詢欄位 */
 #tab-owner { touch-action: none; }
+/* 長按後台管理滑去子圈圈不要變成選取文字（Yang 2026-12-19）：
+   按下那一刻就整頁關掉選字跟長按選單，手指滑過頁面文字
+   也不會被 iOS 選起來；放開就恢復，照原本可以選字 */
+#tab-owner, .owner-quick, .owner-quick-btn {
+-webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+html.owner-quick-pressing, html.owner-quick-pressing * {
+-webkit-user-select: none !important; user-select: none !important;
+-webkit-touch-callout: none !important;
+}
 .owner-quick { position: fixed; z-index: 41; width: 0; height: 0; }
 .owner-quick-btn {
 position: absolute; left: 0; top: 0; width: 52px; height: 52px;
@@ -4601,6 +4611,20 @@ typeof ownerUnlocked !== "undefined" && ownerUnlocked && !ownerTab.hidden;
 function clearPressTimer() {
 if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
 }
+/* 長按滑過去不要變成選取（Yang 2026-12-19）：按下就整頁關選字，
+   已經選到的也清掉；放開才恢復 */
+function clearSelection() {
+try {
+var sel = window.getSelection && window.getSelection();
+if (sel && sel.rangeCount) sel.removeAllRanges();
+} catch (err) { /* 清不掉就算了 */ }
+}
+document.addEventListener("selectstart", function (e) {
+if (press) e.preventDefault();
+});
+document.addEventListener("contextmenu", function (e) {
+if (press) e.preventDefault();
+});
 ownerTab.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 ownerTab.addEventListener("pointerdown", function (e) {
 if (e.button !== undefined && e.button > 0) return;
@@ -4614,10 +4638,13 @@ if (!canQuick()) return;
 clearPressTimer();
 longPressed = false;
 press = { id: e.pointerId, x: e.clientX, y: e.clientY };
+document.documentElement.classList.add("owner-quick-pressing");
+clearSelection();
 pressTimer = setTimeout(function () {
 pressTimer = null;
 if (!canQuick()) return;
 longPressed = true;
+clearSelection();
 ownerQuickSliding = true;
 setQuick(true);
 navSuppressClick = true;
@@ -4632,6 +4659,7 @@ if (dist > 10 && !longPressed) clearPressTimer();
 （資料圖示在中心左99上36、更新圖示左60上86、調整圖示正上方105），
 滑進圈圈範圍就放大變色並直接執行，不用放開再點一次 */
 if (longPressed && quickOpen()) {
+clearSelection();
 var qx = parseFloat(quick.style.left) || 0;
 var qy = parseFloat(quick.style.top) || 0;
 var targets = [
@@ -4654,6 +4682,8 @@ return;
 function endPress(e) {
 if (!press || e.pointerId !== press.id) return;
 press = null;
+document.documentElement.classList.remove("owner-quick-pressing");
+clearSelection();
 clearPressTimer();
 ownerQuickSliding = false;
 if (longPressed) {
@@ -11763,19 +11793,20 @@ var text = (wd ? wd + " " : "") +
 return '<span class="today-trend-label">' + text + '</span>';
 }).join("");
 } else {
-/* 本月只標 1、5、10…日跟最後一天，橫著寫對齊圖上的點
-（Yang 2026-12-19：之前每天一格，日期被擠成直的看不懂）；
-兩個標籤太近時留後面那個（Yang 2026-12-19：12/15 跟 12/19
-黏在一起），至少隔 5 天才兩個都標，不重疊 */
+/* 本月下面只放七個日期就好，不要八個（Yang 2026-12-19）：
+   第一天到最後一天平均分七個，橫著寫對齊圖上的點，
+   不擠成直的、也不黏在一起；天數不到七天就全標 */
 var shown = [];
-points.forEach(function (pt, idx) {
-var parts = trendDateParts(pt.date);
-if (parts && (parts.d === 1 || parts.d % 5 === 0 || idx === lastIdx)) {
-shown.push(idx);
+if (points.length <= 7) {
+shown = points.map(function (pt, idx) { return idx; });
+} else {
+for (var si = 0; si < 7; si++) {
+var sIdx = Math.round(si * lastIdx / 6);
+if (shown.indexOf(sIdx) === -1) shown.push(sIdx);
 }
-});
-shown = shown.filter(function (idx, i) {
-return i === shown.length - 1 || shown[i + 1] - idx >= 5;
+}
+shown = shown.filter(function (idx) {
+return !!trendDateParts(points[idx].date);
 });
 labels = shown.map(function (idx) {
 var parts = trendDateParts(points[idx].date);
