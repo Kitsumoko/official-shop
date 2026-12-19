@@ -11765,7 +11765,8 @@ return '<span class="today-trend-label">' + text + '</span>';
 } else {
 /* 本月只標 1、5、10…日跟最後一天，橫著寫對齊圖上的點
 （Yang 2026-12-19：之前每天一格，日期被擠成直的看不懂）；
-兩個標籤太近時留後面那個，不重疊 */
+兩個標籤太近時留後面那個（Yang 2026-12-19：12/15 跟 12/19
+黏在一起），至少隔 5 天才兩個都標，不重疊 */
 var shown = [];
 points.forEach(function (pt, idx) {
 var parts = trendDateParts(pt.date);
@@ -11774,11 +11775,11 @@ shown.push(idx);
 }
 });
 shown = shown.filter(function (idx, i) {
-return i === shown.length - 1 || shown[i + 1] - idx >= 3;
+return i === shown.length - 1 || shown[i + 1] - idx >= 5;
 });
 labels = shown.map(function (idx) {
 var parts = trendDateParts(points[idx].date);
-var pct = Math.min(93, Math.max(7, pts[idx].x / W * 100));
+var pct = Math.min(94.5, Math.max(5.5, pts[idx].x / W * 100));
 return '<span class="today-trend-label month" style="left:' +
 pct.toFixed(1) + '%">' + parts.mo + "/" + parts.d + '</span>';
 }).join("");
