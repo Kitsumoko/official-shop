@@ -2826,6 +2826,9 @@ text-shadow: 0 1px 6px rgba(255,255,255,0.9), 0 0 2px rgba(255,255,255,0.9);
 .is-soldout .card-img img, .is-soldout .detail-img {
 filter: grayscale(1); opacity: 0.5;
 }
+/* 售罄放最下面（Yang 2026-12-19）：商品格裡售罄的卡片一律排到
+最後面，還沒售罄的照原本順序；之後哪張變售罄也自動沉底 */
+.grid > .sticker-card.is-soldout { order: 1; }
 .detail-img-wrap { position: relative; }
 .detail-img-wrap .soldout-bar { top: calc(50% + 5px); }
 .nj-gift-img { width: 100%; height: auto; display: block; border-radius: 16px; margin-top: 8px; background: #e0e3ea; border: 0; }
