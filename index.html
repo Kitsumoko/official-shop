@@ -10877,6 +10877,7 @@ sheetMsg: "",
 todayStats: null,
 todayOrdersOpen: false,
 todayVisitsOpen: false,
+todayLookupsOpen: false,
 todayStatsStatus: "idle",
 todayStatsLoadedAt: 0,
 todayStatsAttemptAt: 0
@@ -11379,7 +11380,10 @@ V-OWNER-0／是否主人寫「是」的列，進站人數與次數、查訂單�
 來源統計＝進站列照來源欄分組的次數（附人數）；
 點選商品前五名＝事件「瀏覽」照商品欄分組的次數前五名。回傳格式：
 { ok:true, date:"2026/12/19", visits:{people,count},
-orderLookups:{people,count},
+orderLookups:{people,count,names:[名字, …]}（查訂單點進去只列名字，
+Yang 2026-12-19：名字就好，不寫信箱、次數、找到幾筆；
+names 是今天查訂單的人的匿名，一人一列、一樣不算 Yang，
+接收端還沒回傳 names 時面板寫名字尚未連上，不自己編名字），
 orders:{people,count,details:[{name,variant,qty,amount}]},
 sources:[{name,count,people}],
 topProducts:[{name,count,people}] }
@@ -11521,6 +11525,33 @@ return item.date && (item.people != null || item.count != null);
 items.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
 return items.length ? items : null;
 }
+/* 今日查訂單名字：只列名字（Yang 2026-12-19），
+認 orderLookups.names，也認 lookupNames 等寫法；
+一列可以是名字字串或 {name／匿名／訪客名稱}，
+同一個名字只列一次、Yang 本人不列。
+沒有回傳名單回 null（面板寫尚未連上），有回傳空名單回 [] */
+function todayLookupNames(root, lookups) {
+var raw = lookups.names || lookups.nameList || lookups.peopleNames ||
+lookups.list || lookups.details ||
+root.lookupNames || root.orderLookupNames || root.lookupDetails;
+if (!Array.isArray(raw)) return null;
+var seen = {}, names = [];
+raw.forEach(function (entry) {
+var name = "";
+if (typeof entry === "string") name = entry;
+else if (entry && typeof entry === "object") {
+name = entry.name || entry["匿名"] || entry.visitorName ||
+entry["訪客名稱"] || entry.display || entry.visitorDisplay ||
+entry["訪客顯示"] || "";
+}
+name = String(name || "").trim();
+if (!name || seen[name]) return;
+if (typeof isOwnerVisitorName === "function" && isOwnerVisitorName(name)) return;
+seen[name] = true;
+names.push(name);
+});
+return names;
+}
 function normalizeTodayStats(payload) {
 if (!payload || payload.ok !== true) return null;
 var root = payload.stats || payload.todayStats || payload.summary || payload;
@@ -11553,6 +11584,7 @@ visitPeople: visitPeople,
 visitCount: visitCount,
 lookupPeople: lookupPeople,
 lookupCount: lookupCount,
+lookupNames: todayLookupNames(root, lookups),
 orderPeople: orderPeople,
 orderCount: orderCount,
 orderDetails: todayOrderDetails(root, orders),
@@ -11576,25 +11608,32 @@ if (card) card.outerHTML = todayStatsHtml();
 統計卡被 outerHTML 換掉重畫也不會失效，開著的狀態記在 state */
 dataEl.addEventListener("click", function (e) {
 var btn = e.target.closest
-? e.target.closest("#today-orders-btn, #today-visits-btn") : null;
+? e.target.closest("#today-orders-btn, #today-visits-btn, #today-lookups-btn") : null;
 if (!btn) return;
-var isVisits = btn.id === "today-visits-btn";
-if (isVisits) {
+if (btn.id === "today-visits-btn") {
 state.todayVisitsOpen = !state.todayVisitsOpen;
-if (state.todayVisitsOpen) state.todayOrdersOpen = false;
+if (state.todayVisitsOpen) { state.todayOrdersOpen = false; state.todayLookupsOpen = false; }
+} else if (btn.id === "today-lookups-btn") {
+state.todayLookupsOpen = !state.todayLookupsOpen;
+if (state.todayLookupsOpen) { state.todayVisitsOpen = false; state.todayOrdersOpen = false; }
 } else {
 state.todayOrdersOpen = !state.todayOrdersOpen;
-if (state.todayOrdersOpen) state.todayVisitsOpen = false;
+if (state.todayOrdersOpen) { state.todayVisitsOpen = false; state.todayLookupsOpen = false; }
 }
 var visitsBtn = dataEl.querySelector("#today-visits-btn");
+var lookupsBtn = dataEl.querySelector("#today-lookups-btn");
 var ordersBtn = dataEl.querySelector("#today-orders-btn");
 if (visitsBtn) visitsBtn.setAttribute("aria-expanded",
 state.todayVisitsOpen ? "true" : "false");
+if (lookupsBtn) lookupsBtn.setAttribute("aria-expanded",
+state.todayLookupsOpen ? "true" : "false");
 if (ordersBtn) ordersBtn.setAttribute("aria-expanded",
 state.todayOrdersOpen ? "true" : "false");
 var visitsPanel = dataEl.querySelector("#today-visits-detail");
+var lookupsPanel = dataEl.querySelector("#today-lookups-detail");
 var ordersPanel = dataEl.querySelector("#today-orders-detail");
 if (visitsPanel) visitsPanel.classList.toggle("open", state.todayVisitsOpen);
+if (lookupsPanel) lookupsPanel.classList.toggle("open", state.todayLookupsOpen);
 if (ordersPanel) ordersPanel.classList.toggle("open", state.todayOrdersOpen);
 });
 function ensureTodayStats(force) {
@@ -11700,6 +11739,25 @@ return "第" + (i + 1) + "名 " + item.name + " " + item.count + " 次";
 return '<div class="today-chart" role="img" aria-label="點選商品前五名：' + esc(summary) + '">' +
 '<div class="today-bars">' + cols + '</div>' +
 '<div class="today-chart-labels">' + labels + '</div></div>';
+}
+/* 查訂單點進去只列名字（Yang 2026-12-19），一人一行，
+不寫次數、信箱、找到幾筆 */
+function todayLookupsDetailHtml(stats) {
+var names = stats.lookupNames;
+var body;
+if (!names || (!names.length && stats.lookupCount > 0)) {
+body = '<p class="today-orders-empty">今日查訂單名字尚未連上</p>';
+} else if (!names.length) {
+body = '<p class="today-orders-empty">今日還沒有人查訂單</p>';
+} else {
+body = names.map(function (name) {
+return '<div class="today-orders-row">' +
+'<span class="today-orders-name">' + esc(name) + '</span></div>';
+}).join("");
+}
+return '<div class="today-orders-detail' + (state.todayLookupsOpen ? " open" : "") +
+'" id="today-lookups-detail"><div class="today-orders-inner">' +
+'<div class="today-orders-box">' + body + '</div></div></div>';
 }
 function todayOrdersDetailHtml(stats) {
 var details = stats.orderDetails;
@@ -11893,8 +11951,13 @@ return '<div class="admin-card" id="today-stats-card">' + head +
 '<span class="today-stat-chev" aria-hidden="true">▾</span></div>' +
 '<div class="today-stat-value">' + stats.visitPeople + ' 人・' +
 stats.visitCount + ' 次</div></button>' +
-'<div class="today-stat-main"><div class="today-stat-label">查訂單</div>' +
-'<div class="today-stat-value">' + stats.lookupPeople + ' 人・' + stats.lookupCount + ' 次</div></div>' +
+'<button type="button" class="today-stat-main" id="today-lookups-btn" ' +
+'aria-expanded="' + (state.todayLookupsOpen ? "true" : "false") +
+'" aria-controls="today-lookups-detail" aria-label="查訂單，點開看今天誰查了訂單">' +
+'<div class="today-stat-label">查訂單' +
+'<span class="today-stat-chev" aria-hidden="true">▾</span></div>' +
+'<div class="today-stat-value">' + stats.lookupPeople + ' 人・' +
+stats.lookupCount + ' 次</div></button>' +
 '<button type="button" class="today-stat-main" id="today-orders-btn" ' +
 'aria-expanded="' + (state.todayOrdersOpen ? "true" : "false") +
 '" aria-controls="today-orders-detail" aria-label="下單，點開看今日買了什麼">' +
@@ -11904,6 +11967,7 @@ stats.visitCount + ' 次</div></button>' +
 (stats.orderCount == null ? "—" : stats.orderCount) + ' 次</div></button>' +
 '</div>' +
 todayVisitsDetailHtml(stats) +
+todayLookupsDetailHtml(stats) +
 todayOrdersDetailHtml(stats) +
 '<div class="today-stats-section"><h4>來源統計</h4>' + sourceRows + '</div>' +
 '<div class="today-stats-section"><h4>點選商品前五名</h4>' + productRows + '</div>' +
