@@ -16,6 +16,10 @@
 <meta property="og:site_name" content="kitsumoko" />
 <meta name="application-name" content="kitsumoko" />
 <meta name="apple-mobile-web-app-title" content="kitsumoko" />
+<!-- 加到主畫面後用獨立畫面開啟，來源統計才認得出是主畫面圖示，
+跟直接開啟分開記（Yang 2026-12-19）；舊圖示要刪掉重新加入才會生效 -->
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","name":"kitsumoko","alternateName":["橘毛子商行","橘毛子"],"url":"https://kitsumoko.github.io/official-shop/"}
 </script>
@@ -7224,9 +7228,12 @@ return sessionIdCache;
 複製別人的連結（例如帶 utm_source=line）到臉書 App 打開，
 來源改記 Facebook App內開啟，不會算錯成 LINE；
 原始 utm 標記留來源網址欄對照。
+從主畫面圖示開啟（獨立畫面）最先認，記主畫面圖示，
+圖示網址若帶舊 utm 標記只留來源網址欄對照；
 不在這三個 App 裡開啟，才看連結的 utm_source，
 再看上一頁網址認 Threads／LINE／Instagram／Facebook／Google；
-都沒有就是直接進站或 App 內開啟 */
+都認不出來就記直接開啟（Yang 2026-12-19 拆開，
+不再寫直接進站／App內開啟） */
 function inAppSource() {
 var ua = "";
 try { ua = navigator.userAgent || ""; } catch (e) {}
@@ -7234,6 +7241,16 @@ if (/\bLine\/[\d.]/i.test(ua) || /\bLIFF\b/i.test(ua)) return "LINE";
 if (/Barcelona|Threads/i.test(ua)) return "Threads";
 if (/FBAN|FBAV|FB_IAB|FBIOS|FB4A/i.test(ua)) return "Facebook";
 return "";
+}
+function fromHomeScreenIcon() {
+try {
+if (navigator.standalone) return true;
+if (window.matchMedia &&
+(window.matchMedia("(display-mode: standalone)").matches ||
+window.matchMedia("(display-mode: fullscreen)").matches ||
+window.matchMedia("(display-mode: minimal-ui)").matches)) return true;
+} catch (e) {}
+return false;
 }
 function trafficInfo() {
 if (trafficInfoCache) return trafficInfoCache;
@@ -7256,7 +7273,10 @@ sourceUrl = utmText;
 var ref = "";
 try { ref = document.referrer || ""; } catch (e) {}
 var app = inAppSource();
-if (app) {
+if (fromHomeScreenIcon()) {
+source = "主畫面圖示";
+sourceUrl = utmText;
+} else if (app) {
 source = app + " App內開啟";
 sourceUrl = utmText || ref;
 } else if (!source && ref) {
@@ -7271,7 +7291,7 @@ else if (host && host === location.hostname) source = "站內跳轉";
 else source = host || "其他網站";
 sourceUrl = ref;
 }
-if (!source) source = "直接進站／App內開啟";
+if (!source) source = "直接開啟";
 var landing = TAB_LABELS[sessionTab] || "預購下單";
 trafficInfoCache = { source: source, sourceUrl: sourceUrl, landing: landing };
 return trafficInfoCache;
