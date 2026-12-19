@@ -2259,6 +2259,34 @@ flex-shrink: 0; font-weight: 900; color: #993955;
 font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .today-stats-empty { margin: 6px 0 0; font-size: 14px; font-weight: 700; color: var(--dim);}
+/* 來源波浪面積圖＋商品圓角長條圖（Yang 2026-12-19 給的圖）：
+白卡、淡藍紫填色，高度照真實次數比例，手機不左右滑 */
+.today-chart {
+background: rgba(255,255,255,0.74); border: 1px solid var(--border);
+border-radius: 20px; padding: 14px 12px 10px; margin-top: 8px;
+box-shadow: 0 10px 24px rgba(122,140,190,0.14);
+}
+.today-chart svg { display: block; width: 100%; height: auto;}
+.today-chart-labels { display: flex; margin-top: 6px;}
+.today-chart-label {
+flex: 1 1 0; min-width: 0; text-align: center; padding: 0 1px;
+font-size: 10.5px; font-weight: 800; color: var(--dim);
+line-height: 1.35; overflow-wrap: anywhere;
+}
+.today-chart-label b { display: block; color: #993955; font-size: 11px;}
+.today-bars { display: flex; align-items: flex-end; gap: 8px; height: 136px; padding: 4px 4px 0;}
+.today-bar-col {
+flex: 1 1 0; min-width: 0; height: 100%;
+display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+}
+.today-bar-value {
+font-size: 12px; font-weight: 900; color: #4a6a8a; margin-bottom: 5px;
+font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.today-bar {
+width: min(34px, 72%); border-radius: 999px;
+background: linear-gradient(180deg, #c7d5f8, #aebfec);
+}
 .admin-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px;}
 .admin-tab {
 display: inline-flex; align-items: center; gap: 6px;
@@ -10993,18 +11021,19 @@ return '<div class="order-list">' +
 '<div class="order-meta">' + esc(gacha.text) + '</div></div></div>';
 }
 /* 今日網站統計（Yang 2026-12-19）：後台開了才向同一個 Apps Script
-讀 action=analyticsSummary，不把統計塞進客人每次載入的 action=data。
-接收端照 Asia/Taipei 今天、環境＝公開官網彙總，而且不算 Yang 本人
-V-OWNER-0／在大阪的Iris（0）：今日進站人數＝商品各流程數據
-事件「進站」的不同訪客編號數、次數＝進站列數；查訂單人數＝
-訂單查詢紀錄的不同訪客編號數、次數＝查詢列數；來源統計＝進站列
-照來源欄分組的次數（可附人數）；點選商品前五名＝事件「瀏覽」
-照商品欄分組的次數前五名。回傳格式：
-{ ok:true, date:"2026-12-19", stats:{ visitPeople, visitCount,
-lookupPeople, lookupCount, sources:[{name,count,people}],
-topProducts:[{name,count}] } }
-接收端還沒部署這個 action 時只回「官網下單接收正常」，畫面寫
-今日統計尚未連上，不拿 0 或這支手機的紀錄假裝全站數字 */
+讀 action=todayStats（接收端版本 25 部署的名稱，不要寫成
+analyticsSummary，那個名稱接收端不認，只會回「官網下單接收正常」），
+不把統計塞進客人每次載入的 action=data。
+接收端照 Asia/Taipei 今天彙總，而且不算 Yang 本人在大阪的Iris：
+今日進站人數＝商品各流程數據事件「進站」的不同訪客編號數、
+次數＝進站列數；查訂單人數＝訂單查詢紀錄的不同訪客編號數、
+次數＝查詢列數；來源統計＝進站列照來源欄分組的次數（附人數）；
+點選商品前五名＝事件「瀏覽」照商品欄分組的次數前五名。回傳格式：
+{ ok:true, date:"2026/12/19", visits:{people,count},
+orderLookups:{people,count}, sources:[{name,count,people}],
+topProducts:[{name,count,people}] }
+連不上或格式不對時畫面寫今日統計尚未連上，
+不拿 0 或這支手機的紀錄假裝全站數字 */
 function taipeiDateKey() {
 try {
 var parts = new Intl.DateTimeFormat("en-CA", {
@@ -11061,7 +11090,8 @@ if (!payload || payload.ok !== true) return null;
 var root = payload.stats || payload.todayStats || payload.summary || payload;
 if (!root || typeof root !== "object") return null;
 var visits = root.visits && typeof root.visits === "object" ? root.visits : {};
-var lookups = root.lookups && typeof root.lookups === "object" ? root.lookups : {};
+var lookupsRaw = root.orderLookups || root.lookups;
+var lookups = lookupsRaw && typeof lookupsRaw === "object" ? lookupsRaw : {};
 var visitPeople = todayStatsNumber([root.visitPeople, root.visitVisitors, root.visitors,
 visits.people, visits.visitors, visits.unique]);
 var visitCount = todayStatsNumber([root.visitCount, root.visitsCount,
@@ -11073,7 +11103,7 @@ lookups.count, lookups.total, lookups.times]);
 if (visitPeople == null || visitCount == null ||
 lookupPeople == null || lookupCount == null) return null;
 return {
-date: String(payload.date || root.date || taipeiDateKey()),
+date: String(payload.date || root.date || taipeiDateKey()).replace(/\//g, "-"),
 visitPeople: visitPeople,
 visitCount: visitCount,
 lookupPeople: lookupPeople,
@@ -11106,7 +11136,7 @@ var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null
 var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
 var opts = { cache: "no-store" };
 if (ctrl) opts.signal = ctrl.signal;
-var url = ORDER_ENDPOINT + "?action=analyticsSummary&env=" +
+var url = ORDER_ENDPOINT + "?action=todayStats&env=" +
 encodeURIComponent("公開官網") + "&date=" + encodeURIComponent(taipeiDateKey()) +
 "&t=" + now;
 fetch(url, opts).then(function (res) {
@@ -11126,6 +11156,72 @@ state.todayStatsStatus = "error";
 updateTodayStatsCard();
 });
 }
+/* 來源統計波浪面積圖：每個來源一個點，高度照次數比例，
+點上寫次數、圖下寫來源名與人數，不編時間趨勢 */
+function todayAreaChartHtml(items) {
+if (!items.length) return '<p class="today-stats-empty">尚無資料</p>';
+var W = 320, H = 124, padX = 20, top = 20, bottom = 10;
+var max = Math.max.apply(null, items.map(function (i) { return i.count; })) || 1;
+var pts = items.map(function (item, i) {
+var x = items.length === 1 ? W / 2
+: padX + (W - padX * 2) * i / (items.length - 1);
+var y = top + (1 - item.count / max) * (H - top - bottom);
+return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, item: item };
+});
+var line = "M" + pts[0].x + "," + pts[0].y;
+for (var i = 0; i < pts.length - 1; i++) {
+var p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1],
+p3 = pts[Math.min(pts.length - 1, i + 2)];
+var c1x = p1.x + (p2.x - p0.x) / 6, c1y = p1.y + (p2.y - p0.y) / 6;
+var c2x = p2.x - (p3.x - p1.x) / 6, c2y = p2.y - (p3.y - p1.y) / 6;
+line += " C" + c1x.toFixed(1) + "," + c1y.toFixed(1) + " " +
+c2x.toFixed(1) + "," + c2y.toFixed(1) + " " + p2.x + "," + p2.y;
+}
+var area = line + " L" + pts[pts.length - 1].x + "," + H +
+" L" + pts[0].x + "," + H + " Z";
+var marks = pts.map(function (p) {
+return '<circle cx="' + p.x + '" cy="' + p.y + '" r="3.2" fill="#fff" stroke="#7f9bd6" stroke-width="2"/>' +
+'<text x="' + p.x + '" y="' + Math.max(11, p.y - 8) + '" text-anchor="middle" ' +
+'font-size="11" font-weight="900" fill="#4a6a8a">' + p.item.count + '</text>';
+}).join("");
+var labels = items.map(function (item) {
+return '<span class="today-chart-label">' + esc(item.name) +
+(item.people != null ? '<b>' + item.people + ' 人</b>' : "") + '</span>';
+}).join("");
+var summary = items.map(function (item) {
+return item.name + " " + item.count + " 次" +
+(item.people != null ? "、" + item.people + " 人" : "");
+}).join("；");
+return '<div class="today-chart" role="img" aria-label="來源統計：' + esc(summary) + '">' +
+'<svg viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">' +
+'<defs><linearGradient id="today-area-fill" x1="0" y1="0" x2="0" y2="1">' +
+'<stop offset="0" stop-color="#b9cbf6" stop-opacity="0.95"/>' +
+'<stop offset="1" stop-color="#dbe5fb" stop-opacity="0.25"/>' +
+'</linearGradient></defs>' +
+'<path d="' + area + '" fill="url(#today-area-fill)"/>' +
+'<path d="' + line + '" fill="none" stroke="#7f9bd6" stroke-width="2.4" stroke-linecap="round"/>' +
+marks + '</svg>' +
+'<div class="today-chart-labels">' + labels + '</div></div>';
+}
+/* 點選商品前五名圓角長條圖：柱高照次數比例，柱上寫次數、圖下寫名次與商品名 */
+function todayBarChartHtml(items) {
+if (!items.length) return '<p class="today-stats-empty">尚無資料</p>';
+var max = Math.max.apply(null, items.map(function (i) { return i.count; })) || 1;
+var cols = items.map(function (item) {
+var h = Math.round(16 + (item.count / max) * 92);
+return '<div class="today-bar-col"><span class="today-bar-value">' + item.count + ' 次</span>' +
+'<span class="today-bar" style="height:' + h + 'px"></span></div>';
+}).join("");
+var labels = items.map(function (item, i) {
+return '<span class="today-chart-label"><b>' + (i + 1) + '</b>' + esc(item.name) + '</span>';
+}).join("");
+var summary = items.map(function (item, i) {
+return "第" + (i + 1) + "名 " + item.name + " " + item.count + " 次";
+}).join("；");
+return '<div class="today-chart" role="img" aria-label="點選商品前五名：' + esc(summary) + '">' +
+'<div class="today-bars">' + cols + '</div>' +
+'<div class="today-chart-labels">' + labels + '</div></div>';
+}
 function todayStatsHtml() {
 var stats = state.todayStats;
 var dateKey = stats && stats.date ? stats.date : taipeiDateKey();
@@ -11141,20 +11237,8 @@ return '<div class="admin-card" id="today-stats-card">' + head +
 (state.todayStatsStatus === "error" ? "今日統計尚未連上" : "今日統計讀取中…") +
 '</p></div>';
 }
-var sourceRows = stats.sources.length
-? '<ul class="today-stats-list">' + stats.sources.map(function (item) {
-return '<li><span class="today-stats-name">' + esc(item.name) + '</span>' +
-'<span class="today-stats-count">' + item.count + ' 次' +
-(item.people != null ? '・' + item.people + ' 人' : "") + '</span></li>';
-}).join("") + '</ul>'
-: '<p class="today-stats-empty">尚無資料</p>';
-var productRows = stats.topProducts.length
-? '<ol class="today-stats-list">' + stats.topProducts.map(function (item, i) {
-return '<li><span class="today-stats-rank">' + (i + 1) + '</span>' +
-'<span class="today-stats-name">' + esc(item.name) + '</span>' +
-'<span class="today-stats-count">' + item.count + ' 次</span></li>';
-}).join("") + '</ol>'
-: '<p class="today-stats-empty">尚無資料</p>';
+var sourceRows = todayAreaChartHtml(stats.sources);
+var productRows = todayBarChartHtml(stats.topProducts);
 return '<div class="admin-card" id="today-stats-card">' + head +
 '<div class="today-stats-grid">' +
 '<div class="today-stat-main"><div class="today-stat-label">今日進站</div>' +
