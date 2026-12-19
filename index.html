@@ -2304,6 +2304,13 @@ line-height: 1.35; overflow-wrap: anywhere;
 font-variant-numeric: tabular-nums;
 }
 .today-trend-label b { display: block; color: #993955; font-size: 11px;}
+/* 本月趨勢日期（Yang 2026-12-19 看不懂）：不要跟每天一格擠，
+只標的那幾天用絕對定位對齊圖上的點，橫著寫、不換行 */
+.today-trend-labels.month { position: relative; height: 16px;}
+.today-trend-label.month {
+position: absolute; top: 0; transform: translateX(-50%);
+white-space: nowrap; overflow-wrap: normal; padding: 0;
+}
 @media (prefers-reduced-motion: reduce) {
 .today-orders-detail, .today-stat-chev { transition: none;}
 }
@@ -11742,22 +11749,40 @@ return '<circle cx="' + p.x + '" cy="' + p.y + '" r="' +
 'fill="#4a6a8a">' + p.value + '</text>' : "");
 }).join("");
 var weekNames = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
-var labels = points.map(function (pt, idx) {
-var parts = trendDateParts(pt.date);
-var text = "";
+var labels;
 if (kind === "week") {
+labels = points.map(function (pt) {
+var parts = trendDateParts(pt.date);
 var wd = parts && parts.y
 ? weekNames[new Date(Date.UTC(parts.y, parts.mo - 1, parts.d)).getUTCDay()]
 : "";
-text = (wd ? wd + " " : "") +
+var text = (wd ? wd + " " : "") +
 (parts ? parts.mo + "/" + parts.d : esc(pt.date)) +
 (pt.people != null ? '<b>' + pt.people + ' 人</b>' : "") +
 (pt.count != null ? pt.count + ' 次' : "");
-} else if (parts && (parts.d === 1 || parts.d % 5 === 0 || idx === lastIdx)) {
-text = parts.mo + "/" + parts.d;
-}
 return '<span class="today-trend-label">' + text + '</span>';
 }).join("");
+} else {
+/* 本月只標 1、5、10…日跟最後一天，橫著寫對齊圖上的點
+（Yang 2026-12-19：之前每天一格，日期被擠成直的看不懂）；
+兩個標籤太近時留後面那個，不重疊 */
+var shown = [];
+points.forEach(function (pt, idx) {
+var parts = trendDateParts(pt.date);
+if (parts && (parts.d === 1 || parts.d % 5 === 0 || idx === lastIdx)) {
+shown.push(idx);
+}
+});
+shown = shown.filter(function (idx, i) {
+return i === shown.length - 1 || shown[i + 1] - idx >= 3;
+});
+labels = shown.map(function (idx) {
+var parts = trendDateParts(points[idx].date);
+var pct = Math.min(93, Math.max(7, pts[idx].x / W * 100));
+return '<span class="today-trend-label month" style="left:' +
+pct.toFixed(1) + '%">' + parts.mo + "/" + parts.d + '</span>';
+}).join("");
+}
 var summary = points.map(function (pt) {
 return pt.date +
 (pt.people != null ? " " + pt.people + " 人" : "") +
@@ -11776,7 +11801,8 @@ esc(summary) + '">' +
 '<path d="' + line + '" fill="none" stroke="#7f9bd6" ' +
 'stroke-width="2.4" stroke-linecap="round"/>' +
 marks + '</svg>' +
-'<div class="today-trend-labels">' + labels + '</div></div>';
+'<div class="today-trend-labels' + (kind === "month" ? " month" : "") +
+'">' + labels + '</div></div>';
 }
 function trendSectionHtml(title, points, kind) {
 if (!points) {
@@ -11809,8 +11835,11 @@ function todayStatsHtml() {
 var stats = state.todayStats;
 var dateKey = stats && stats.date ? stats.date : taipeiDateKey();
 var dateParts = String(dateKey).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+/* 上面的日期寫 12/19（六）這種格式（Yang 2026-12-19） */
 var dateLabel = dateParts
-? Number(dateParts[2]) + "月" + Number(dateParts[3]) + "日"
+? Number(dateParts[2]) + "/" + Number(dateParts[3]) + "（" +
+"日一二三四五六"[new Date(Date.UTC(Number(dateParts[1]),
+Number(dateParts[2]) - 1, Number(dateParts[3]))).getUTCDay()] + "）"
 : String(dateKey);
 var head = '<div class="today-stats-head"><h3 style="font-size:18px">今日網站統計</h3>' +
 '<span class="today-stats-date">' + esc(dateLabel) + '</span></div>';
