@@ -2670,10 +2670,10 @@ filter: grayscale(1); opacity: 0.5;
 /* 購物車 LINE 社群匿名標題不要貼藍框上邊（Yang 2026-12-18）：
 藍框本身有 14px 上內距，第一個欄位不再疊 margin，標題往下離邊 */
 .pickup-box > .field:first-child { margin-top: 0; }
-/* 類別改刻度選單（Yang 2026-12-19）：一樣從右邊滑出，類別排在
-一條刻度軌道上上下捲，中央深藍點對到的就是目前類別；側欄高度
-扣掉底欄與浮標的範圍，上下都不進去，類別再增加也只是刻度變長
-捲動，不會被底欄卡到或擠到看不見 */
+/* 主題選單（Yang 2026-12-19）：一樣用原本的主題選單從右邊滑出，
+手指帶著黑球跟著滑，黑球旁邊的標籤就是目前主題；側欄高度扣掉
+底欄與浮標的範圍，上下都不進去，類別很多時滑到最上或最下還
+一直滑就一直往上或往下捲，不會被底欄卡到或擠到看不見 */
 .tag-rail {
 top: calc(50% - 47px); width: 138px;
 height: min(640px, calc(100dvh - 248px - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))));
@@ -3514,7 +3514,8 @@ var to = tagOrder.findIndex(function (t) { return t.tag === tag; });
 if (tag !== currentTag && userTick) themeTick();
 currentTag = tag;
 /* 點哪個分類（Yang 2026-12-18）：只有客人自己點／鍵盤切換才記，
-自動輪播與側欄拖動預覽不記；側欄拖完放開在 endRail 記最後停的分類 */
+自動輪播與側欄拖動預覽不記；側欄分類放開才算該主題（Yang
+2026-12-19），拖過的不記，放開停的那個在 endRail 記一列 */
 if (userTick && typeof logCategoryClick === "function") logCategoryClick(tag);
 document.querySelectorAll(".tag").forEach(function (b) {
 var t = b.getAttribute("data-tag");
@@ -3578,13 +3579,37 @@ tagsTrack.style.transform = "translateX(" + carouselX + "px)";
 tagsEl.addEventListener("focusout", function () {
 if (!tagRail.classList.contains("open")) carouselPaused = false;
 });
-/* 側欄刻度選單（Yang 2026-12-19）：標籤排在一條刻度軌道上，
-每格固定 72px，軌道上下捲把目前類別送到中央深藍點旁邊；
-類別增加只是軌道變長捲動，不擠壓、不被底欄卡到 */
+/* 主題選單（Yang 2026-12-19）：一樣用原本的主題選單，標籤排在
+右邊側欄、手指帶著黑球跟著滑，黑球滑到哪個標籤就是哪個主題；
+標籤間距照側欄高度攤開，類別很多時間距縮到最小 64px、軌道變長
+捲動，手指滑到最上面或最下面還一直滑，標籤就一直往下或往上
+捲出下一個，不擠壓、不被底欄卡到 */
 var RAIL_SLOT = 72;
+var RAIL_EDGE = 48;
+function railHeight() { return tagRail.clientHeight || 400; }
+function railSlot() {
+if (tagOrder.length <= 1) return RAIL_SLOT;
+return Math.max(64, Math.min(104,
+(railHeight() - RAIL_EDGE * 2) / (tagOrder.length - 1)));
+}
+function railDotYForIdx(idx) {
+var h = railHeight();
+if (tagOrder.length <= 1) return h / 2;
+return RAIL_EDGE + (h - RAIL_EDGE * 2) * idx / (tagOrder.length - 1);
+}
+function clampRailDotY(y) {
+return Math.max(RAIL_EDGE, Math.min(railHeight() - RAIL_EDGE, y));
+}
+var railDotY = null, railDotYTarget = null;
 var tagRailTrack = document.createElement("div");
 tagRailTrack.className = "tag-rail-track";
 tagRailLabels.appendChild(tagRailTrack);
+/* 分類放開才算該主題（Yang 2026-12-19）：手指在側欄拖過的分類
+只是預覽，不記；放開停的那個才在 endRail 記一列。放開後瀏覽器
+還會補送一次標籤的 click（可能是手指起點那個標籤），那次要擋掉，
+不然拖過的分類會被多記一列、還會把主題切回去。鍵盤 Enter／空白
+沒有經過側欄拖放，不受影響，照常選、照常記 */
+var railLabelClickSuppressUntil = 0;
 tagOrder.forEach(function (t, i) {
 var b = document.createElement("button");
 b.type = "button";
@@ -3593,14 +3618,18 @@ b.style.top = (i * RAIL_SLOT) + "px";
 b.setAttribute("data-tag", t.tag);
 b.setAttribute("aria-pressed", t.tag === currentTag ? "true" : "false");
 b.textContent = t.label;
-b.addEventListener("click", function () { selectTag(t.tag, undefined, undefined, true); });
+b.addEventListener("click", function () {
+if (Date.now() < railLabelClickSuppressUntil) return;
+selectTag(t.tag, undefined, undefined, true);
+});
 tagRailTrack.appendChild(b);
 });
 var railPreviewIdx = 0;
 var railSyncCards = false;
 function drawRailShape(idx) {
 var w = tagRail.clientWidth || 138, h = tagRail.clientHeight || 400;
-var y = h / 2, x = w;
+/* 凹陷跟著黑球走：黑球被手指帶到哪，凹陷、漸層、刻度就到哪 */
+var y = railDotY === null ? railDotYForIdx(idx) : clampRailDotY(railDotY), x = w;
 /* 凹陷方向照 Yang 2026-12-16 橘線：左邊緣往側欄裡面凹，
 上下肩膀 S 形收進來、深藍點坐在凹陷裡，凹陷最深處在點的
 右邊留一小段空隙，跟著點一起上下活動。藍橘漸層線貼合
@@ -3628,12 +3657,13 @@ document.getElementById("tag-rail-bg").style.clipPath = 'path("' + d + '")';
 edge.setAttribute("d", "M 28 " + (h - 1.5) + " Q 1.5 " + (h - 1.5) + " 1.5 " + (h - 28) +
 " L 1.5 " + (y + spanBottom) + lobePath(1.5) + " L 1.5 28 Q 1.5 1.5 28 1.5");
 /* 刻度跟著軌道捲：每個類別一條長刻度，格與格之間四條短刻度，
-中央對到深藍點的那條橘色；凹陷範圍內的刻度不畫，不穿出邊線 */
+對到黑球的那條橘色；凹陷範圍內的刻度不畫，不穿出邊線 */
 var tickD = "";
+var tickSlot = railSlot();
 for (var ti = 0; ti < tagOrder.length; ti++) {
 for (var tm = 0; tm < 5; tm++) {
 if (ti === tagOrder.length - 1 && tm > 0) break;
-var ty = y + (ti + tm / 5 - idx) * RAIL_SLOT;
+var ty = y + (ti + tm / 5 - idx) * tickSlot;
 if (ty < 12 || ty > h - 12) continue;
 if (Math.abs(ty - y) < spanTop + 6) continue;
 tickD += tm === 0 ? "M 10 " + ty + " L 27 " + ty + " " : "M 10 " + ty + " L 19 " + ty + " ";
@@ -3680,14 +3710,21 @@ grid.style.opacity = (1 - Math.abs(offset) * 0.38).toFixed(3);
 }
 var railDotRaf = null, railDotLast = 0, railDotInit = false;
 function renderRailDot(idx) {
-tagRailDot.style.top = "50%";
-var railH = tagRail.clientHeight || 400;
-tagRailTrack.style.transform = "translateY(" + (railH / 2 - RAIL_SLOT / 2 - idx * RAIL_SLOT).toFixed(1) + "px)";
+/* 黑球跟著手指滑（Yang 2026-12-19）：黑球停在手指帶到的高度，
+目前標籤捲到黑球旁邊對齊；沒拖的時候黑球停在該主題在選單裡
+的位置（第一個最上、最後一個最下） */
+if (railDotY === null) railDotY = railDotYForIdx(idx);
+railDotY = clampRailDotY(railDotY);
+tagRailDot.style.top = railDotY.toFixed(1) + "px";
+var slot = railSlot();
+tagRailTrack.style.transform = "translateY(" + (railDotY - slot / 2 - idx * slot).toFixed(1) + "px)";
 var stretch = Math.min(0.45, Math.abs(railDotVel) * 0.055);
 tagRailDot.style.transform = "translateY(-50%) scale(" +
 (1 - stretch * 0.55).toFixed(3) + ", " + (1 + stretch).toFixed(3) + ")";
 /* 圈圈流到哪個主題標籤就放大，不是它就縮小，連續跟著圈圈位置 */
 tagRailLabels.querySelectorAll(".tag-rail-label").forEach(function (b, i) {
+b.style.top = (i * slot) + "px";
+b.style.height = slot + "px";
 var dist = Math.abs(i - idx);
 b.setAttribute("aria-pressed", i === Math.round(idx) ? "true" : "false");
 b.style.transform = "scale(" + Math.max(0.88, 1.15 - dist * 0.23).toFixed(3) + ")";
@@ -3706,7 +3743,13 @@ railDotLast = ts;
 var accel = (railDotTarget - railDotIdx) * 220 - railDotVel * 21;
 railDotVel += accel * dt;
 railDotIdx += railDotVel * dt;
-if (Math.abs(railDotTarget - railDotIdx) < 0.0015 && Math.abs(railDotVel) < 0.02) {
+/* 黑球高度也流過去：放開後從手指放開的高度滑回該主題的位置 */
+if (railDotY !== null && railDotYTarget !== null) {
+railDotY += (railDotYTarget - railDotY) * (1 - Math.exp(-dt * 16));
+if (Math.abs(railDotYTarget - railDotY) < 0.5) railDotY = railDotYTarget;
+}
+if (Math.abs(railDotTarget - railDotIdx) < 0.0015 && Math.abs(railDotVel) < 0.02 &&
+(railDotY === null || railDotYTarget === null || railDotY === railDotYTarget)) {
 railDotIdx = railDotTarget;
 railDotVel = 0;
 renderRailDot(railDotIdx);
@@ -3717,15 +3760,20 @@ return;
 renderRailDot(railDotIdx);
 railDotRaf = requestAnimationFrame(railDotStep);
 }
-function positionRailDot(idx) {
+function positionRailDot(idx, dotY) {
 if (typeof idx !== "number") idx = Math.max(0, tagOrder.findIndex(function (t) { return t.tag === currentTag; }));
 idx = Math.max(0, Math.min(tagOrder.length - 1, idx));
 railPreviewIdx = Math.round(idx);
 railDotTarget = idx;
+/* 手指帶著黑球滑時黑球直接跟手指高度；點選、鍵盤、放開後
+黑球滑回該主題在選單裡的位置 */
+railDotYTarget = typeof dotY === "number" ? clampRailDotY(dotY) : railDotYForIdx(idx);
+if (typeof dotY === "number") railDotY = railDotYTarget;
 if (!railDotInit || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
 railDotInit = true;
 railDotIdx = idx;
 railDotVel = 0;
+railDotY = railDotYTarget;
 renderRailDot(railDotIdx);
 return;
 }
@@ -3735,7 +3783,11 @@ railDotRaf = requestAnimationFrame(railDotStep);
 }
 }
 positionRailDot();
-window.addEventListener("resize", function () { renderRailDot(railDotIdx); });
+window.addEventListener("resize", function () {
+if (railDotY !== null) railDotY = clampRailDotY(railDotY);
+if (railDotYTarget !== null) railDotYTarget = clampRailDotY(railDotYTarget);
+renderRailDot(railDotIdx);
+});
 function openRail() {
 tagRail.classList.add("open");
 tagRail.setAttribute("aria-hidden", "false");
@@ -3775,36 +3827,82 @@ tagsEl.addEventListener("pointercancel", endTagTouch);
 tagsEl.addEventListener("click", function (e) {
 if (tagRail.classList.contains("open")) { e.preventDefault(); e.stopPropagation(); }
 }, true);
-/* 藍點上下拖，拖到哪個標籤就切到哪個主題，放開收起側欄 */
+/* 手指帶著黑球跟著滑（Yang 2026-12-19）：手指往下帶，黑球跟著
+往下滑到下面的標籤；手指往上帶，黑球往上滑。黑球滑到哪個標籤
+就預覽那個主題的商品卡，放開才算該主題、才記一列 */
 var railDrag = null;
 var railHapticIdx = null;
 var railStartTag = null;
-function railPick(idx) {
+var railEdgeRaf = null, railEdgeLast = 0;
+function railPick(idx, dotY) {
 /* 手指跨到另一個主題的那一刻輕震一次；停在同一主題不連續震，
-滑回上一個主題再震一次。以刻度捲到的位置為準，每跨一個主題只震一次 */
+滑回上一個主題再震一次。黑球滑到的位置為準，每跨一個主題只震一次 */
 var fingerIdx = Math.max(0, Math.min(tagOrder.length - 1, Math.round(idx)));
 if (railHapticIdx !== null && fingerIdx !== railHapticIdx) themeTick();
 railHapticIdx = fingerIdx;
-/* 拖動時刻度軌道、漸層、凹陷與商品卡一起滑，深藍點固定在中央，
-刻度捲到哪個標籤就只出現那個主題的商品卡；首頁其他部分不動 */
-positionRailDot(idx);
+/* 拖動時標籤、漸層、凹陷與商品卡跟著黑球一起滑，黑球旁邊的
+標籤就是預覽的主題；首頁其他部分不動 */
+positionRailDot(idx, dotY);
+}
+/* 類別很多時（Yang 2026-12-19）：黑球已經滑到最上面或最下面、
+手指還一直往上或往下滑（或停在邊邊不放），標籤就一直往上或
+往下捲出下一個主題，直到第一個／最後一個才停；手指越出邊邊
+越多捲越快。捲過的主題只是預覽，放開停的那個才算 */
+function railEdgeStep(ts) {
+if (!railDrag) { railEdgeRaf = null; railEdgeLast = 0; return; }
+var dt = Math.min(0.032, Math.max(0.001, (ts - (railEdgeLast || ts)) / 1000));
+railEdgeLast = ts;
+var r = tagRail.getBoundingClientRect();
+var h = railHeight();
+var fingerRel = railDrag.clientY - r.top;
+var dir = 0, over = 0;
+if (railDrag.dotY >= h - RAIL_EDGE - 1 && fingerRel > h - RAIL_EDGE) {
+dir = 1; over = fingerRel - (h - RAIL_EDGE);
+} else if (railDrag.dotY <= RAIL_EDGE + 1 && fingerRel < RAIL_EDGE) {
+dir = -1; over = RAIL_EDGE - fingerRel;
+}
+if (dir) {
+var speed = (240 + Math.min(over, 160) * 3.2) / railSlot();
+var nextIdx = Math.max(0, Math.min(tagOrder.length - 1,
+railDrag.idx + dir * speed * dt));
+if (nextIdx !== railDrag.idx) {
+railDrag.idx = nextIdx;
+railDrag.moved = true;
+railPick(nextIdx, railDrag.dotY);
+}
+}
+railEdgeRaf = requestAnimationFrame(railEdgeStep);
 }
 tagRail.addEventListener("pointerdown", function (e) {
 e.preventDefault();
 railSyncCards = true;
-railDrag = { id: e.pointerId, y: e.clientY, idx: railDotTarget, moved: false };
+railDrag = { id: e.pointerId, startY: e.clientY, lastY: e.clientY,
+clientY: e.clientY, idx: railDotTarget, moved: false,
+dotY: railDotY === null ? railDotYForIdx(railDotTarget) : railDotY };
 railStartTag = currentTag;
-/* 震動基準從目前主題開始：捲到別的主題才震 */
+/* 震動基準從目前主題開始：黑球滑到別的主題才震 */
 railHapticIdx = Math.max(0, tagOrder.findIndex(function (t) { return t.tag === currentTag; }));
 tagRail.setPointerCapture(e.pointerId);
+if (!railEdgeRaf) {
+railEdgeLast = 0;
+railEdgeRaf = requestAnimationFrame(railEdgeStep);
+}
 });
 tagRail.addEventListener("pointermove", function (e) {
 if (railDrag && railDrag.id === e.pointerId) {
 e.preventDefault();
-var dy = e.clientY - railDrag.y;
-if (Math.abs(dy) > 8) railDrag.moved = true;
-/* 刻度跟著手指捲：手指往上推，類別往下一個捲 */
-railPick(railDrag.idx - dy / RAIL_SLOT);
+var delta = e.clientY - railDrag.lastY;
+railDrag.lastY = e.clientY;
+railDrag.clientY = e.clientY;
+if (Math.abs(e.clientY - railDrag.startY) > 8) railDrag.moved = true;
+if (delta) {
+/* 手指帶著黑球一比一跟著滑；黑球頂到最上／最下之後手指
+還一直滑，黑球停在邊邊、標籤繼續往下／往上捲 */
+railDrag.dotY = clampRailDotY(railDrag.dotY + delta);
+railDrag.idx = Math.max(0, Math.min(tagOrder.length - 1,
+railDrag.idx + delta / railSlot()));
+railPick(railDrag.idx, railDrag.dotY);
+}
 }
 });
 [tagsEl, tagRail].forEach(function (el) {
@@ -3812,10 +3910,27 @@ el.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive
 });
 function endRail(e) {
 if (!railDrag || railDrag.id !== e.pointerId) return;
-/* 沒拖動是點選：點在哪一格刻度就選那個類別，軌道捲過去對齊中央 */
-if (!railDrag.moved && e.type === "pointerup") {
+/* 分類放開才算該主題（Yang 2026-12-19）：拖動中經過的分類只是
+預覽商品卡，不記；只有手指放開（pointerup）停的那個分類記一列，
+跟拖之前同一個就不記。放開後補送的標籤 click 擋掉，不多記 */
+railLabelClickSuppressUntil = Date.now() + 700;
+if (e.type !== "pointerup") {
+/* 手勢被系統打斷（pointercancel）不是放開選定：不記，
+主題退回拖之前那個，刻度捲回去 */
+var startIdx = Math.max(0, tagOrder.findIndex(function (t) { return t.tag === railStartTag; }));
+railDrag = null;
+railHapticIdx = null;
+railStartTag = null;
+positionRailDot(startIdx);
+setTimeout(closeRail, 560);
+return;
+}
+/* 沒拖動是點選：點在哪個標籤就選那個類別，黑球滑過去對齊 */
+if (!railDrag.moved) {
 var r = tagRail.getBoundingClientRect();
-railPick(railDrag.idx + (e.clientY - (r.top + r.height / 2)) / RAIL_SLOT);
+var tapRel = e.clientY - r.top;
+railPick(railDrag.idx + (tapRel - railDrag.dotY) / railSlot(),
+clampRailDotY(tapRel));
 }
 railDrag = null;
 railHapticIdx = null;
@@ -3823,6 +3938,8 @@ if (tagOrder[railPreviewIdx]) {
 selectTag(tagOrder[railPreviewIdx].tag, false, true);
 if (tagOrder[railPreviewIdx].tag !== railStartTag &&
 typeof logCategoryClick === "function") logCategoryClick(tagOrder[railPreviewIdx].tag);
+/* 放開後黑球從手指放開的高度滑回該主題在選單裡的位置 */
+positionRailDot(railPreviewIdx);
 }
 railStartTag = null;
 /* 等圈圈像液體流到定位再收起側欄，不切斷活動 */
@@ -6561,10 +6678,25 @@ if (isOwnerVisitorName(emailNames[key])) return true;
 } catch (e) {}
 return isOwnerVisitorName(visitorNameCache);
 }
+/* 舊訪客編號（Yang 2026-12-19）：13、15 那兩支裝置存的名字是空的，
+頁面光看名字認不出來；辨認成主人（進後台／用在大阪的Iris查或
+下單）的那一刻，把舊編號代碼留下來跟著每一列一起送，接收端
+就能把 13、15 的舊代碼對照成在大阪的Iris（0），之後那兩支
+裝置直接送編號0，不再出現13、15 */
+function ownerOldVisitorId() {
+try {
+return window.localStorage.getItem("jmz-owner-old-visitor-id") || "";
+} catch (e) { return ""; }
+}
 function markOwnerVisitor() {
 visitorNameCache = OWNER_VISITOR_NAME;
 visitorIdCache = OWNER_VISITOR_ID;
 try {
+var oldId = window.localStorage.getItem("jmz-visitor-id") || "";
+if (oldId && oldId !== OWNER_VISITOR_ID &&
+!window.localStorage.getItem("jmz-owner-old-visitor-id")) {
+window.localStorage.setItem("jmz-owner-old-visitor-id", oldId);
+}
 window.localStorage.setItem("jmz-owner-visitor", "0");
 window.localStorage.setItem("jmz-visitor-name", OWNER_VISITOR_NAME);
 window.localStorage.setItem("jmz-visitor-id", OWNER_VISITOR_ID);
@@ -6580,12 +6712,14 @@ row["訪客名稱"] = OWNER_VISITOR_NAME;
 row["訪客序號"] = 0;
 row["訪客顯示"] = OWNER_VISITOR_DISPLAY;
 row["是否主人"] = "是";
+row["舊訪客編號"] = ownerOldVisitorId();
 row.visitorId = OWNER_VISITOR_ID;
 row.visitor = OWNER_VISITOR_ID;
 row.visitorName = OWNER_VISITOR_NAME;
 row.visitorNumber = 0;
 row.visitorDisplay = OWNER_VISITOR_DISPLAY;
 row.isOwnerVisitor = true;
+row.oldVisitorId = ownerOldVisitorId();
 var idx = (entry.headers || []).indexOf("訪客編號");
 if (idx >= 0 && entry.values) entry.values[idx] = OWNER_VISITOR_ID;
 });
@@ -6853,6 +6987,7 @@ queueAnalytics("商品各流程數據", {
 "單次停留秒數": d, "停留秒數": d, "訪客編號": vid, "訪客名稱": vname,
 "訪客序號": vnumber, "訪客顯示": vdisplay,
 "是否主人": vid === OWNER_VISITOR_ID ? "是" : "",
+"舊訪客編號": vid === OWNER_VISITOR_ID ? ownerOldVisitorId() : "",
 "分類": cat, "來源": info.source, "來源網址": info.sourceUrl,
 "進站頁面": info.landing, "是否新訪客": isNew, "第幾次進站": visitNo,
 "查訂單次數": lookupNo, "環境": env,
@@ -6862,6 +6997,7 @@ type: eventName, qty: q, quantity: q, amount: a, total: a,
 dwellSeconds: d, dwell: d, staySeconds: d, seconds: d,
 visitorId: vid, visitor: vid, visitorName: vname, visitorNumber: vnumber,
 visitorDisplay: vdisplay, isOwnerVisitor: vid === OWNER_VISITOR_ID,
+oldVisitorId: vid === OWNER_VISITOR_ID ? ownerOldVisitorId() : "",
 category: cat, source: info.source, referrer: info.sourceUrl,
 landingPage: info.landing, isNewVisitor: isNew, visitCount: visitNo,
 lookupCount: lookupNo, environment: env, sessionId: sessionId()
@@ -6894,7 +7030,7 @@ logProductEvent("進站", "", info.landing, 1, "", "",
 }
 function logCategoryClick(tag) {
 var now = Date.now();
-/* 側欄點標籤會同時觸發放開與點擊，同一分類 0.8 秒內只記一次 */
+/* 同一次放開若重複觸發，同一分類 0.8 秒內只記一次 */
 if (lastCategoryLog.tag === tag && now - lastCategoryLog.at < 800) return;
 lastCategoryLog = { tag: tag, at: now };
 var label = categoryLabel(tag);
@@ -7169,6 +7305,7 @@ queueAnalytics("訂單查詢紀錄", {
 "有沒有找到": foundText, "找到筆數": c, "訪客編號": vid, "訪客名稱": vname,
 "訪客序號": vnumber, "訪客顯示": vdisplay,
 "是否主人": vid === OWNER_VISITOR_ID ? "是" : "",
+"舊訪客編號": vid === OWNER_VISITOR_ID ? ownerOldVisitorId() : "",
 "查詢停留秒數": dwell, "停留秒數": dwell,
 "有沒有點已出貨歷史": historyText,
 "有沒有用左側滑輪查詢月份": dialText,
@@ -7180,6 +7317,7 @@ queryTime: p.time, time: p.time, timestamp: p.time, name: p.name, email: p.email
 found: foundText, count: c, visitorId: vid, visitor: vid, visitorName: vname,
 visitorNumber: vnumber, visitorDisplay: vdisplay,
 isOwnerVisitor: vid === OWNER_VISITOR_ID,
+oldVisitorId: vid === OWNER_VISITOR_ID ? ownerOldVisitorId() : "",
 dwellSeconds: dwell, clickedShippedHistory: historyText, usedTrackDial: dialText,
 sessionLookupCount: p.sessionLookupCount, totalLookupCount: p.totalLookupCount,
 lookupCount: p.sessionLookupCount, source: info.source,
