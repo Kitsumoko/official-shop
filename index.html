@@ -2884,17 +2884,18 @@ display: block; border: 0; background: transparent; padding: 0; margin: 0;
 font: inherit; color: inherit; text-align: left; cursor: pointer;
 }
 /* 每一個商品卡都有自己的連結（Yang 2026-12-20）：商品圖左上角放連結圖示，
-按下去複製這張卡的專屬連結（#shop/商品代號），貼給客人直接開這件商品，
+按下去複製這張卡的序號連結（#shop/序號，序號照卡片排列順序），貼給客人直接開這件商品，
 不用先點進商品頁；商品頁標題旁也放「複製連結」，跟 X 同一個圓角底色 */
 .card-link-btn {
 position: absolute; top: 6px; left: 6px; z-index: 4;
-width: 38px; height: 38px; border-radius: 9999px;
+min-width: 38px; height: 38px; border-radius: 9999px; padding: 0 11px; gap: 3px;
 display: flex; align-items: center; justify-content: center;
 background: rgba(255,255,255,0.94); color: var(--ink);
 box-shadow: 0 1px 4px rgba(124,45,71,0.3); cursor: pointer;
 -webkit-tap-highlight-color: transparent;
 }
-.card-link-btn svg { width: 19px; height: 19px; display: block; }
+.card-link-btn svg { width: 17px; height: 17px; display: block; }
+.card-link-btn .card-link-num { font-size: 16px; font-weight: 900; line-height: 1; }
 .card-link-btn .card-link-check { font-size: 18px; font-weight: 900; line-height: 1; }
 .copy-link-btn {
 border: 0; border-radius: 9999px; background: #CCD6EB; color: var(--ink);
@@ -4492,11 +4493,19 @@ if (h === "history" || h === "購買歷史" || h === "已出貨歷史") return "
 if (h === "shop" || h === "預購下單" || h.indexOf("shop/") === 0) return "shop";
 return "";
 }
-/* 每一個商品卡都有自己的連結（Yang 2026-12-20）：連結尾端 #shop/商品代號
-（代號就是商品卡的 data-entry），貼連結直接開那件商品的商品頁；
-點卡進商品頁，網址也換成那張卡的連結，上一頁回商品格、下一頁再進商品。
+/* 商品照排列順序分序號（Yang 2026-12-20）：第 1 張卡是 1 號、依序下去，
+連結尾端就是序號 #shop/序號，貼連結直接連到該商品頁；
+點卡進商品頁，網址也換成那張卡的序號連結，上一頁回商品格、下一頁再進商品。
+之前貼出去的 #shop/商品代號舊連結一樣通，照樣開同一件商品。
 複製出去的一律是公開官網的完整連結，貼到 Threads／LINE 都能開 */
 var PRODUCT_LINK_BASE = "https://kitsumoko.github.io/official-shop/#shop/";
+var PRODUCT_ENTRIES = Array.prototype.map.call(
+document.querySelectorAll(".sticker-card"),
+function (card) { return card.getAttribute("data-entry"); });
+function productNumber(entry) {
+var i = PRODUCT_ENTRIES.indexOf(entry);
+return i >= 0 ? i + 1 : 0;
+}
 var currentProductEntry = null;
 var productSheetOpening = null;
 function productEntryFromHash() {
@@ -4504,11 +4513,12 @@ var h = "";
 try { h = decodeURIComponent(window.location.hash || ""); } catch (err) { h = window.location.hash || ""; }
 var m = h.replace(/^#/, "").toLowerCase().match(/^shop\/([a-z0-9-]+)$/);
 if (!m) return "";
-return document.querySelector('.sticker-card[data-entry="' + m[1] + '"]') ? m[1] : "";
+if (/^[0-9]+$/.test(m[1])) return PRODUCT_ENTRIES[parseInt(m[1], 10) - 1] || "";
+return PRODUCT_ENTRIES.indexOf(m[1]) >= 0 ? m[1] : "";
 }
-function productLink(entry) { return PRODUCT_LINK_BASE + entry; }
+function productLink(entry) { return PRODUCT_LINK_BASE + (productNumber(entry) || entry); }
 function setProductHash(entry) {
-var target = entry ? "#shop/" + entry : "#shop";
+var target = entry ? "#shop/" + (productNumber(entry) || entry) : "#shop";
 if ((window.location.hash || "") === target) return;
 try {
 if (entry) window.history.pushState(null, "", target);
@@ -8134,7 +8144,7 @@ if (productView) productView.startedAt += hiddenMs;
 function openProductEntry(entry, card) {
 pendingFlip = card ? { card: card } : null;
 /* 每件商品都有自己的連結（Yang 2026-12-20）：進商品頁網址就換成
-#shop/商品代號，複製網址或按複製連結貼出去，客人點開直接進這件商品；
+#shop/序號，複製網址或按複製連結貼出去，客人點開直接進這件商品；
 從連結直接進來沒有卡片可展開，照樣記住是哪張卡，繼續選購回得去 */
 currentProductEntry = entry;
 productSheetOpening = entry;
@@ -10121,21 +10131,24 @@ document.querySelectorAll(".sticker-card").forEach(function (card) {
 card.addEventListener("click", function () {
 openProductEntry(card.getAttribute("data-entry"), card);
 });
-/* 每張商品卡都有自己的連結（Yang 2026-12-20）：商品圖左上角連結圖示，
-按下去複製這張卡的專屬連結，不進商品頁；複製好圖示變打勾停一下 */
+/* 每張商品卡都有自己的連結（Yang 2026-12-20）：商品圖左上角放連結圖示加序號，
+按下去複製這張卡的序號連結（#shop/序號，直達該商品頁），不進商品頁；
+複製好變打勾停一下 */
 var cardImg = card.querySelector(".card-img");
 if (cardImg) {
+var cardNumber = productNumber(card.getAttribute("data-entry"));
 var linkBtn = document.createElement("span");
 linkBtn.className = "card-link-btn";
 linkBtn.setAttribute("aria-hidden", "true");
-linkBtn.title = "複製這個商品的連結";
-linkBtn.innerHTML = PRODUCT_LINK_ICON;
+linkBtn.title = "複製商品 " + cardNumber + " 的連結";
+var linkBtnHtml = PRODUCT_LINK_ICON + '<span class="card-link-num">' + cardNumber + "</span>";
+linkBtn.innerHTML = linkBtnHtml;
 linkBtn.addEventListener("click", function (e) {
 e.stopPropagation();
 e.preventDefault();
 copyProductLink(card.getAttribute("data-entry"), function () {
 linkBtn.innerHTML = '<span class="card-link-check">✓</span>';
-setTimeout(function () { linkBtn.innerHTML = PRODUCT_LINK_ICON; }, 1600);
+setTimeout(function () { linkBtn.innerHTML = linkBtnHtml; }, 1600);
 });
 });
 cardImg.appendChild(linkBtn);
