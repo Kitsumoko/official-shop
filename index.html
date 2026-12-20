@@ -10252,7 +10252,9 @@ fullPayTotal: cart.filter(function (i) { return i.fullPay;})
 .reduce(function (s, i) { return s + i.deposit * i.qty;}, 0) + deliveryFee,
 hasFullPay: cart.some(function (i) { return i.fullPay;}),
 hasDelivery: cart.some(function (i) { return i.delivery === "宅配掛號";}),
-depositDue: regularDepositDue + deliveryFee + newCustomerDepositDue + (hasDepositItem? perItemPickupDue: 0),
+/* 定金全部算在一起（Yang 2026-12-20）：直接匯款時扭蛋 NT$50／個
+也要加進定金共，不能只算印刷新客定金 */
+depositDue: regularDepositDue + deliveryFee + newCustomerDepositDue + (hasMandatoryDeposit? perItemPickupDue: 0),
 hasDepositItem: hasDepositItem,
 btsJapanTotal: btsJapanTotal,
 perItemPickupDue: perItemPickupDue,
@@ -10390,7 +10392,7 @@ var same = cart.filter(function (x) { return x.group === item.group && x.title =
 var cap = Math.max.apply(null, same.map(function (x) { return x.maxQty;}).concat([0]));
 var capTotal = same.reduce(function (s, x) { return s + x.qty;}, 0);
 var showCap = cap > 0 && same[0].key === item.key;
-var itemDepositTotal = item.deposit * item.qty + (t.oldCustomer ? 0 : (item.newCustomerDeposit || 0) * item.qty) + (t.hasDepositItem
+var itemDepositTotal = item.deposit * item.qty + (t.oldCustomer ? 0 : (item.newCustomerDeposit || 0) * item.qty) + ((t.hasDepositItem || t.newCustomerDepositDue > 0)
 ? (item.pickupDeposit || 0) * item.qty
 : (checkoutVisible && t.needsPickup && customer.pickupCheck === "never"
 ? (item.pickupDeposit || 0) * item.qty + (isNoDepositPickupItem(item)? 200 * item.qty: 0): 0));
@@ -10468,12 +10470,13 @@ var overlay = openModal(
 (cart.length > 0
 ? '<div class="sheet-foot">' +
 (showRemitNote? '<p class="remit-next-note">匯款資料下一步</p>': "") +
-/* 印刷購物車照商品頁寫法分行：已選／商品／紙箱／總金額，金額靠右，
-總金額灰藍放大（Yang 2026-12-20） */
+/* 印刷購物車照商品頁寫法分行：共幾項／商品／紙箱／總金額，金額靠右，
+總金額灰藍放大（Yang 2026-12-20）；購物車裡可能混其他商品，
+寫共幾項、數量算全部品項，不寫幾張（Yang 2026-12-20） */
 (t.boxFee > 0
-? '<p class="total-row" style="margin:0;font-size:15px;color:#993955"><span>已選 ' +
-cart.filter(function (i) { return i.boxFee;}).reduce(function (s, i) { return s + i.qty;}, 0) +
-' 張</span><span></span></p>' +
+? '<p class="total-row" style="margin:0;font-size:15px;color:#993955"><span>共 ' +
+t.count +
+' 項</span><span></span></p>' +
 '<p class="total-row" style="margin:0;font-size:15px;color:#993955"><span>商品</span><span>' + money(t.total - t.boxFee - t.deliveryFee) + '</span></p>' +
 '<p class="total-row" style="margin:0;font-size:min(13px,3.5vw);color:#993955;gap:8px;flex-wrap:nowrap"><span style="white-space:nowrap">A4紙盒1盒（A3紙U型對凹放入、A4紙平放）</span><span style="white-space:nowrap">NT$25</span></p>' +
 (t.deliveryFee > 0 ? '<p class="total-row" style="margin:0;font-size:15px;color:#993955"><span>宅配運費（整筆一次）</span><span>' + money(t.deliveryFee) + '</span></p>' : "") +
@@ -10674,7 +10677,7 @@ var paid = remitRequired && customer.remitMode === "paid";
 var confirmDeposit = paid && customer.depositAmount.trim()
 ? Number(customer.depositAmount.replace(/[,，\s]/g, "")): "";
 var expectedDeposits = cart.map(function (item) {
-return paid? item.deposit * item.qty + (totals.oldCustomer ? 0 : (item.newCustomerDeposit || 0) * item.qty) + (totals.hasDepositItem
+return paid? item.deposit * item.qty + (totals.oldCustomer ? 0 : (item.newCustomerDeposit || 0) * item.qty) + ((totals.hasDepositItem || totals.newCustomerDepositDue > 0)
 ? (item.pickupDeposit || 0) * item.qty
 : (neverPickup
 ? (item.pickupDeposit || 0) * item.qty
