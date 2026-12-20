@@ -2888,14 +2888,13 @@ font: inherit; color: inherit; text-align: left; cursor: pointer;
 不用先點進商品頁；商品頁標題旁也放「複製連結」，跟 X 同一個圓角底色 */
 .card-link-btn {
 position: absolute; top: 6px; left: 6px; z-index: 4;
-min-width: 38px; height: 38px; border-radius: 9999px; padding: 0 11px; gap: 3px;
+width: 38px; height: 38px; border-radius: 9999px; padding: 0;
 display: flex; align-items: center; justify-content: center;
 background: rgba(255,255,255,0.94); color: var(--ink);
 box-shadow: 0 1px 4px rgba(124,45,71,0.3); cursor: pointer;
 -webkit-tap-highlight-color: transparent;
 }
 .card-link-btn svg { width: 17px; height: 17px; display: block; }
-.card-link-btn .card-link-num { font-size: 16px; font-weight: 900; line-height: 1; }
 .card-link-btn .card-link-check { font-size: 18px; font-weight: 900; line-height: 1; }
 .copy-link-btn {
 border: 0; border-radius: 9999px; background: #CCD6EB; color: var(--ink);
@@ -3031,8 +3030,8 @@ font-size: 15px; font-weight: 900; color: #993955; line-height: 1.8;
 <span class="flag" role="img" aria-label="日本">🇯🇵</span>
 </span>
 <span class="card-foot">
-<span class="card-price">NT$252</span>
-<span class="card-deadline pill deadline">2027/12/19 23:59 截止・含稅運</span>
+<span class="card-price">NT$252<span style="font-size:12px;font-weight:700;color:rgba(233,236,245,0.82);margin-left:6px;white-space:nowrap">含稅運</span></span>
+<span class="card-deadline pill deadline">2027/12/19 23:59 截止</span>
 </span>
 </button>
 
@@ -3057,7 +3056,7 @@ font-size: 15px; font-weight: 900; color: #993955; line-height: 1.8;
 </span>
 <span class="card-foot">
 <span class="card-price-row"><span class="card-price">NT$185</span><span class="card-days"></span></span>
-<span class="card-deadline pill deadline" data-deadline="2027-01-31T22:59"></span>
+<span class="card-deadline pill deadline" data-deadline="2027-01-31T22:59" data-deadline-suffix="・含稅運"></span>
 </span>
 </button>
 
@@ -3751,7 +3750,7 @@ apply(pageScroll ? pageScroll.scrollTop : 0);
 截止那一行只留日期時間，不會把「天）」擠到下一行 */
 document.querySelectorAll("[data-deadline]").forEach(function (el) {
 var info = deadlineInfo(el.getAttribute("data-deadline"));
-el.textContent = info.when;
+el.textContent = info.when + (el.getAttribute("data-deadline-suffix") || "");
 var foot = el.closest(".card-foot");
 var daysEl = foot ? foot.querySelector(".card-days") : null;
 if (daysEl) daysEl.textContent = info.bracket;
@@ -10131,17 +10130,16 @@ document.querySelectorAll(".sticker-card").forEach(function (card) {
 card.addEventListener("click", function () {
 openProductEntry(card.getAttribute("data-entry"), card);
 });
-/* 每張商品卡都有自己的連結（Yang 2026-12-20）：商品圖左上角放連結圖示加序號，
-按下去複製這張卡的序號連結（#shop/序號，直達該商品頁），不進商品頁；
-複製好變打勾停一下 */
+/* 每張商品卡都有自己的網址（Yang 2026-12-20）：商品圖左上角只放連結圖示，
+序號不顯示在連結旁邊、只放在網址裡（#shop/序號，直達該商品頁）；
+按下去複製這張卡的網址，不進商品頁；複製好變打勾停一下 */
 var cardImg = card.querySelector(".card-img");
 if (cardImg) {
-var cardNumber = productNumber(card.getAttribute("data-entry"));
 var linkBtn = document.createElement("span");
 linkBtn.className = "card-link-btn";
 linkBtn.setAttribute("aria-hidden", "true");
-linkBtn.title = "複製商品 " + cardNumber + " 的連結";
-var linkBtnHtml = PRODUCT_LINK_ICON + '<span class="card-link-num">' + cardNumber + "</span>";
+linkBtn.title = "複製這個商品的連結";
+var linkBtnHtml = PRODUCT_LINK_ICON;
 linkBtn.innerHTML = linkBtnHtml;
 linkBtn.addEventListener("click", function (e) {
 e.stopPropagation();
