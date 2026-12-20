@@ -10400,10 +10400,12 @@ return '<li class="item-row cart-item-row" data-cart-open="' + idx + '">' +
 '<button type="button" class="item-name cart-item-name" aria-label="回到商品頁：' + esc(item.title) + '">' + esc(item.title) + '</button>' +
 (item.variant? '<div class="item-sub">' + esc(item.variant) + '</div>': "") +
 (showCap? '<div style="font-size:12px;font-weight:700;color:var(--orange-ink)">上限總額 ' + cap + '（全部款式合計，目前共 ' + capTotal + '）</div>': "") +
-(item.note? '<div class="item-sub">備註：' + esc(item.note) + '</div>': "") +
+/* 大阪巨蛋公演印刷購物車不用顯示備註（Yang 2026-12-20）；備註資料照樣送出訂單 */
+(item.note && item.group !== "le-sserafim-eprint"? '<div class="item-sub">備註：' + esc(item.note) + '</div>': "") +
+/* 購物車品項不用顯示定金，定金金額只寫在匯款資訊那邊（Yang 2026-12-20） */
 '<div class="item-sub">' + money(item.price) + '／件' +
 (item.group === "bts-japan" ? '・定金：不含稅運價總額扣200'
-: (itemDepositTotal > 0? '・' + (item.fullPay? "全款共 ": "定金共 ") + money(itemDepositTotal): "")) + '</div>' +
+: (item.fullPay && itemDepositTotal > 0? '・全款共 ' + money(itemDepositTotal): "")) + '</div>' +
 '<div class="item-controls">' +
 stepperHtml(item.title, item.qty, 'data-cart-qty="' + idx + '"') +
 '<button type="button" class="del-btn" data-cart-del="' + idx + '" aria-label="刪除 ' + esc(item.title) + '">刪除</button>' +
