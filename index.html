@@ -2865,8 +2865,9 @@ position: absolute; left: 0; right: 0; height: 72px; padding: 0;
 display: flex; align-items: center;
 }
 .tag-rail-dot { top: 50%;}
-/* 購物車標題左邊放返回鍵（Yang 2026-12-20）：想再加數量、加品項時
-按返回就回到商品頁繼續選，購物車內容保留；跟右上角 X 同一個圓角底色 */
+/* 購物車標題左邊放返回鍵（Yang 2026-12-20）：只有直接下單進來才放，
+想再加數量、加品項時按返回就回到商品頁繼續選，購物車內容保留；
+從購物車進去不用這個鍵。跟右上角 X 同一個圓角底色 */
 .cart-back-btn {
 border: 0; border-radius: 9999px; background: #CCD6EB; color: var(--ink);
 height: 40px; flex-shrink: 0; padding: 0 14px 0 10px;
@@ -3339,6 +3340,10 @@ var DEADLINES = { tbl: "2026-12-20T22:59", gacha: "2027-01-31T22:59",
 rose: "2026-12-23T23:59", btsJapan: "2026-12-23T17:00", eprint: "2027-12-19T23:59"};
 
 var cart = [];
+/* 從購物車進去不用返回鍵，直接下單進去才放（Yang 2026-12-20）：
+   購物車圖示、「去購物車下單」進來記 true，之後按下單填資料、
+   改數量、選取貨率重畫都沿用；商品頁直接下單記 false */
+var cartEnteredFromCart = false;
 var customer = { name: "", email: "", lastFive: "", depositAmount: "", discussNote: "", remitMode: "paid", pickupCheck: "myship", pickupOrderNo: "", recipient: "", phone: "", address: ""};
 var tblDraft = { artists: [], qtys: {}, sizeQtys: {} };
 var gachaDraft = { rows: [], maxQty: "", note: ""};
@@ -7925,7 +7930,7 @@ var overlay = openModal(
 '<button type="button" class="big-btn" id="standalone-cart" data-sound="message-pop">去購物車下單</button>' +
 '</div></div></div>', "購物車中，有無法併單的商品，請先結帳。");
 overlay.querySelector("#standalone-continue").addEventListener("click", continueToSelectedProduct);
-overlay.querySelector("#standalone-cart").addEventListener("click", function () { openCart(false);});
+overlay.querySelector("#standalone-cart").addEventListener("click", function () { openCart(false, true);});
 }
 function addToCart(items, mode) {
 if (osakaKimachiSoldOut) {
@@ -7957,7 +7962,7 @@ if (found) { found.qty = Math.min(item.limitQty || 99, found.qty + item.qty); if
 else cart.push(item);
 });
 refreshCartCount();
-if (mode === "order") openCart(true);
+if (mode === "order") openCart(true, false);
 else showCartSuccess();
 }
 
@@ -7980,7 +7985,7 @@ var overlay = showSuccess("成功加入購物車",
 '<button type="button" class="big-btn" id="success-checkout" data-sound="message-pop">去購物車下單</button>' +
 '</div>', "notice-title");
 overlay.querySelector("#success-continue").addEventListener("click", continueToSelectedProduct);
-overlay.querySelector("#success-checkout").addEventListener("click", function () { openCart(false);});
+overlay.querySelector("#success-checkout").addEventListener("click", function () { openCart(false, true);});
 }
 
 /* 下單完成：只顯示成功喊單，不複製訂單訊息、不開 LINE 私訊貼上
@@ -10088,7 +10093,8 @@ var entries = ["tbl", "gacha", "bts-japan", "bts-nj", "rose-everline",
 "teleca", "wildflower-rose", "osaka-popup", "le-sserafim-eprint"];
 return entries.indexOf(item.group) >= 0 ? item.group : null;
 }
-function openCart(checkoutVisible) {
+function openCart(checkoutVisible, enteredFromCart) {
+if (typeof enteredFromCart === "boolean") cartEnteredFromCart = enteredFromCart;
 if (checkoutVisible && cart.length > 0 && !checkoutLogged) {
 checkoutLogged = true;
 cart.forEach(function (item) {
@@ -10176,7 +10182,7 @@ contactFieldsHtml("cart") + deliveryFieldsHtml() + remitHtml +
 var overlay = openModal(
 '<div class="sheet">' +
 '<div class="sheet-head">' +
-'<button type="button" class="cart-back-btn" id="cart-back" aria-label="返回繼續選購"><span class="chev" aria-hidden="true">‹</span>返回</button>' +
+(cartEnteredFromCart ? "" : '<button type="button" class="cart-back-btn" id="cart-back" aria-label="返回繼續選購"><span class="chev" aria-hidden="true">‹</span>返回</button>') +
 '<div style="flex:1;min-width:0">' +
 '<h2>購物車' + (t.count > 0? '（' + t.count + ' 件）': "") + '</h2>' +
 '</div><button type="button" class="close-btn" data-close aria-label="關閉購物車">✕</button></div>' +
@@ -10210,8 +10216,9 @@ cart.filter(function (i) { return i.boxFee;}).reduce(function (s, i) { return s 
 : "") +
 '</div>', "購物車");
 bindContactFields(overlay);
-/* 返回鍵（Yang 2026-12-20）：先把已填的姓名、信箱、匯款資料存好，
-再關掉購物車回到商品頁繼續加數量、加品項，購物車內容不清空 */
+/* 返回鍵（Yang 2026-12-20）：只有直接下單進來才有，從購物車進去不放；
+先把已填的姓名、信箱、匯款資料存好，再關掉購物車回到商品頁
+繼續加數量、加品項，購物車內容不清空 */
 var cartBackBtn = overlay.querySelector("#cart-back");
 if (cartBackBtn) cartBackBtn.addEventListener("click", function () {
 syncContactFields(overlay);
@@ -10369,7 +10376,7 @@ var cartQty = cart.reduce(function (s, i) { return s + i.qty; }, 0);
 var cartAmount = cart.reduce(function (s, i) { return s + i.price * i.qty; }, 0);
 logButtonClick("購物車", "車裡" + cartQty + "件", cartAmount);
 }
-openCart(false);
+openCart(false, true);
 });
 
 /* 下單送出：交易說明按同意就把購物車訂單 POST 到 Apps Script，
