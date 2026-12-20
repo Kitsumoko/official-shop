@@ -9969,8 +9969,10 @@ var depositTotal = remitDepositTotal(ct);
 var depositMismatch = enteredDepositMismatch(depositTotal);
 var dueLabel = remitDueLabel(ct);
 var confirmLabel = confirmAmountLabel(ct);
+/* 只有新客定金、舊客不用匯款時，標籤寫舊客不用（Yang 2026-12-20） */
+var oldCustomerNoRemit = ct.newCustomerDepositDue > 0 && ct.depositDue === ct.newCustomerDepositDue;
 return '<div class="field">' +
-'<label for="cart-lastfive">匯款末五碼' + (paid? '<span class="req" aria-hidden="true">＊</span>': "") + '</label>' +
+'<label for="cart-lastfive">匯款末五碼' + (paid? '<span class="req" aria-hidden="true">＊</span>': "") + (oldCustomerNoRemit? '（舊客不用）': "") + '</label>' +
 '<p class="hint">' + (cart.length > 0 && cart.every(function (i) { return i.group === "teleca";})
 ? "807 澤鋐永豐 18701800046353" : "824 連線銀行 111-0010-98930") + '</p>' +
 '<div class="choice-row">' +
