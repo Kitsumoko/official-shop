@@ -8356,10 +8356,10 @@ overlay.querySelector("#success-checkout").addEventListener("click", function ()
 （Yang 2026-12-15：任何商品都不需要此動作）。
 按同意當下，交易說明卡本身立刻像液體一樣縮成圓形，
 不另跳一張、也不讓同意鍵停在原地等（Yang 2026-12-16）；
-用一秒縮成球，縮完才在球裡打勾、周圍出現白色小閃光，
-打勾停留一秒再結束（Yang 2026-12-20），不等 Apps Script 回覆；
-送出失敗在打勾前知道就把同一張卡展開回來顯示錯誤，
-打勾結束後才知道就跳回交易說明顯示錯誤、商品放回購物車 */
+用一秒縮成球，球先等接收端把訂單寫進官網下單表，
+系統回覆成功更新之後才在球裡打勾、跳成功喊單（Yang 2026-12-20）；
+還沒寫進去就不能先跳成功，送出失敗把同一張卡展開回來顯示錯誤，
+購物車不清空，客人可以再按同意重送 */
 var orderMorph = null;
 function startOrderMorph(overlay) {
 var sheet = overlay? overlay.querySelector(".sheet"): null;
@@ -8463,15 +8463,14 @@ sheet.style.borderRadius = "50%";
 sheet.style.transform = "scale(1, 1)";
 if (morph.anim) morph.anim.cancel();
 morph.anim = null;
-/* 縮成球一秒後才打勾，不等送出回覆；打勾停留一秒
-（Yang 2026-12-20） */
+/* 縮成球先等，系統成功更新官網下單表之後才打勾（Yang 2026-12-20） */
 if (morph.onCircleReady) morph.onCircleReady();
 };
 return morph;
 }
 function finishOrderMorph(morph) {
-/* 卡先用一秒縮成球，縮完才打勾，不等送出回覆；
-打勾停留一秒再消失（Yang 2026-12-20） */
+/* 系統已經成功更新官網下單表才進來打勾跳成功喊單（Yang 2026-12-20）；
+卡至少縮滿一秒成球，打勾停留一秒再消失 */
 var wait = Math.max(0, 1000 - (Date.now() - morph.startedAt));
 setTimeout(function () {
 orderSubmitting = false;
@@ -10324,10 +10323,13 @@ var perItemPickupDue = cart.reduce(function (s, i) { return s + (i.pickupDeposit
 /* 有規定一定要定金（舊客不用）的商品，以後都直接匯款，
 不需要賣貨便取貨率確認（Yang 2026-12-20） */
 var hasMandatoryDeposit = hasDepositItem || newCustomerDepositDue > 0;
-var needsPickup = !hasMandatoryDeposit && cart.some(function (i) {
+var pickupBasket = !hasMandatoryDeposit && cart.some(function (i) {
 if (i.newCustomerDeposit) return false;
 return i.pickupCheck || (i.deposit === 0 && !i.noDeposit);
 });
+/* 偵測到匿名在舊客名單裡（IRIS總表、瑄總表、已結案任一邊），
+就不用填取貨率確認（Yang 2026-12-20） */
+var needsPickup = pickupBasket && !oldCustomer;
 return {
 total: cart.reduce(function (s, i) { return s + i.price * i.qty;}, 0) + deliveryFee + boxFee,
 deliveryFee: deliveryFee,
@@ -10347,6 +10349,7 @@ perItemPickupDue: perItemPickupDue,
 noDepositPickupFee: needsPickup? noDepositPickupFee(): 0,
 pickupDepositDue: needsPickup? perItemPickupDue + noDepositPickupFee(): 0,
 count: cart.reduce(function (s, i) { return s + i.qty;}, 0),
+pickupBasket: pickupBasket,
 needsPickup: needsPickup
 };
 }
@@ -10421,28 +10424,24 @@ return '<div class="field">' +
 (depositMismatch? "您填的金額與" + dueLabel + " " + money(depositTotal) + " 不同，請確認！": "") + '</p>' +
 '</div>';
 }
-/* 舊客免取貨率確認（Yang 2026-12-19）：取貨率一定要填，
-名字出現在銷售清單歷史（已結案，或總表裡「成為購買歷史」
-有值的列）或總表（IRIS總表、瑄總表）任一邊的舊客，可以在
-賣貨便訂單編號欄填「舊客」通過，例如只在總表出現的
-「（沒有人）」也要能填；兩邊都沒有這個名字的，
-填「舊客」不能通過，要照填賣貨便訂單編號 */
+/* 舊客自動偵測（Yang 2026-12-20）：只看匿名有沒有在舊客名單裡，
+名單三邊都要看：IRIS總表、瑄總表、已結案，任一邊有這個名字
+就是舊客，不用客人自己填「舊客」。偵測到舊客就不用填取貨率
+確認，有需要填（名單裡沒有）才跳出來 */
 function isOldCustomerName(name) {
 function oldKey(s) {
 return normKey(s).replace(/（/g, "(").replace(/）/g, ")");
 }
 var key = oldKey(name);
 if (!key) return false;
-var inTotal = uploadedOrders.concat(xuanOrders).some(function (o) {
+return uploadedOrders.concat(xuanOrders, closedOrders).some(function (o) {
 return oldKey(o.name) === key;
 });
-if (inTotal) return true;
-var inHistory = closedOrders.some(function (o) {
-return oldKey(o.name) === key;
-}) || uploadedOrders.concat(xuanOrders).some(function (o) {
-return oldKey(o.name) === key && String(o.historyMark || "").trim();
-});
-return inHistory;
+}
+/* 舊客名單資料讀好了沒：讀好（或讀不到）才決定要不要跳取貨率確認，
+還在讀的時候先不跳，避免舊客看到一下又消失 */
+function oldCustomerDataSettled() {
+return ordersLoaded || ordersLoadFailed;
 }
 /* 購物車品項對應的商品頁（Yang 2026-12-20）：點品項就回那個商品頁
 繼續加數量、加品項；大阪聖誕金阿奇跟采源釋出跟其他品項同 group，
@@ -10466,7 +10465,7 @@ logProductEvent("開始下單", item.title, item.variant, item.qty, item.price *
 });
 }
 var t = cartTotals();
-if (checkoutVisible && (t.needsPickup || cart.some(function (i) { return i.newCustomerDeposit; }))) loadOrdersCsv(false);
+if (checkoutVisible && (t.pickupBasket || cart.some(function (i) { return i.newCustomerDeposit; }))) loadOrdersCsv(false);
 var remitRequired = remitDepositTotal(t) > 0;
 /* 姓名、電子郵件、取貨率與匯款資料都等全部一起下單時才出現（Yang 2026-12-18）：
 先看購物車商品，按下單才進入填寫；直接下單則直接進入填寫 */
@@ -10504,18 +10503,22 @@ stepperHtml(item.title, item.qty, 'data-cart-qty="' + idx + '"') +
 /* 沒使用過賣貨便時，匯款末五碼跟取貨率一起放在藍色格裡，
 不要放在藍色格下面、更不要放在最下面還要滑下去看（Yang 2026-12-18） */
 var showRemit = checkoutVisible && cart.length > 0 && remitRequired;
-var remitInPickupBox = showRemit && t.needsPickup;
+/* 有需要填再跳出來（Yang 2026-12-20）：匿名還沒填、舊客名單還在讀、
+或已偵測到是舊客，都不顯示取貨率確認 */
+var showPickup = !!(t.pickupBasket && customer.name.trim() && !t.oldCustomer &&
+oldCustomerDataSettled());
+var remitInPickupBox = showRemit && showPickup;
 var remitHtml = showRemit? remitFieldHtml(): "";
 /* 全部不用定金時，按下單才出現取貨率確認；姓名與電子郵件也在同一格一起填。
 有需定金商品時不顯示取貨率，姓名、電子郵件與匯款資料一起出現（Yang 2026-12-18） */
 var checkoutHtml = "";
-if (checkoutVisible && cart.length > 0 && t.needsPickup) {
+if (checkoutVisible && cart.length > 0 && showPickup) {
 /* 先確認 LINE 匿名與電子郵件，之後再確認賣貨便取貨率，
 賣貨便不要寫在最上面，大家會混亂（Yang 2026-12-20） */
 checkoutHtml = '<div class="pickup-box">' +
 contactFieldsHtml("cart") +
-/* 圈起來的舊客說明刪掉，改寫在標題：賣貨便取貨率確認（舊客不用填）（Yang 2026-12-20） */
-'<div class="pickup-head" style="margin-top:16px"><span class="pickup-title">賣貨便取貨率確認' + (t.newCustomerDepositDue > 0 ? '（舊客不用填）' : '') + '<span class="req" aria-hidden="true">＊</span></span>' +
+/* 會跳出來就代表沒偵測到舊客，標題不寫舊客不用填（Yang 2026-12-20） */
+'<div class="pickup-head" style="margin-top:16px"><span class="pickup-title">賣貨便取貨率確認<span class="req" aria-hidden="true">＊</span></span>' +
 '<a class="pickup-link" href="' + MYSHIP_URL + '" target="_blank" rel="noreferrer" aria-label="賣貨便連結，前往賣貨便隨意選「取貨率%確認用」下單">賣貨便連結</a>' +
 '</div>' +
 /* 兩個選項按鈕放取貨率確認標題正下方（Yang 2026-12-20） */
@@ -10526,7 +10529,7 @@ contactFieldsHtml("cart") +
 '<p>在賣貨便隨意選「取貨率%確認用」下單，我確認%後會刪單！' +
 (t.newCustomerDepositDue > 0 ? '新客定金 NT$50／張，共 ' + money(t.newCustomerDepositDue) + '。' : (t.pickupDepositDue > 0? '沒使用過賣貨便需付定金！' : '不用定金。')) + '</p>' +
 (customer.pickupCheck === "myship"
-? '<div class="field" style="margin-top:4px">' + (t.newCustomerDepositDue > 0 ? '' : '<p style="margin:0 0 6px;font-size:14px;font-weight:700;line-height:1.7;color:#993955">舊客不需要取貨率確認，請填「舊客」</p>') + '<label for="cart-pickup-no">賣貨便訂單編號<span class="req" aria-hidden="true">＊</span></label>' +
+? '<div class="field" style="margin-top:4px"><label for="cart-pickup-no">賣貨便訂單編號<span class="req" aria-hidden="true">＊</span></label>' +
 '<input class="input" id="cart-pickup-no" aria-label="賣貨便訂單編號" placeholder="填寫賣貨便訂單編號" autocomplete="off" value="' + esc(customer.pickupOrderNo) + '" /></div>'
 : (t.pickupDepositDue > 0
 ? '<p style="margin:0;color:#993955">' + (t.newCustomerDepositDue > 0 ? '新客定金 NT$50／張，共 ' + money(t.newCustomerDepositDue) + '。匯款末五碼填下方，或選待討論（延後/金額調整）。' : '無取貨率/取貨率太低；定金為') +
@@ -10603,20 +10606,44 @@ var card = document.querySelector('.sticker-card[data-entry="' + entry + '"]');
 openProductEntry(entry, card && !card.hidden ? card : null);
 });
 });
-/* 印刷舊客認名字免定金免取貨率：名字填好或舊客資料載入後重算一次 */
-if (checkoutVisible && cart.some(function (i) { return i.newCustomerDeposit; })) {
+/* 舊客自動偵測（Yang 2026-12-20）：名字填好或舊客名單載入後重判一次，
+偵測到舊客取貨率確認就不跳、沒偵測到才跳出來；印刷新客定金也照同一份名單 */
+if (checkoutVisible && (t.pickupBasket || cart.some(function (i) { return i.newCustomerDeposit; }))) {
+var pickupWasShown = showPickup;
+function pickupShouldShow() {
+var nowT = cartTotals();
+return !!(nowT.pickupBasket && customer.name.trim() && !nowT.oldCustomer &&
+oldCustomerDataSettled());
+}
+function refreshOldCustomerView() {
+if (!overlay.isConnected) return;
+if (cartTotals().oldCustomer !== t.oldCustomer ||
+pickupShouldShow() !== pickupWasShown) {
+/* 重畫不能弄丟正在填的欄位：先存好已填內容，
+重畫後把焦點放回同一個欄位，信箱打到一半不會被清掉 */
+var active = document.activeElement;
+var activeId = active && overlay.contains(active) ? active.id : "";
+var activeClass = active && overlay.contains(active) &&
+active.classList.contains("sync-email") ? "sync-email" : "";
+var selStart = active && typeof active.selectionStart === "number"
+? active.selectionStart : null;
+syncContactFields(overlay); openCart(true);
+var next = activeId ? document.getElementById(activeId)
+: (activeClass ? document.querySelector("." + activeClass) : null);
+if (next) {
+try { next.focus({ preventScroll: true }); } catch (e) { next.focus(); }
+if (selStart != null && next.setSelectionRange) {
+try { next.setSelectionRange(selStart, selStart); } catch (e) {}
+}
+}
+}
+}
 var eprintNameInput = overlay.querySelector(".sync-name");
 if (eprintNameInput) eprintNameInput.addEventListener("change", function () {
 syncContactFields(overlay);
-loadOrdersCsv(false).then(function () {
-if (overlay.isConnected && cartTotals().oldCustomer !== t.oldCustomer) openCart(true);
+loadOrdersCsv(false).then(refreshOldCustomerView);
 });
-});
-loadOrdersCsv(false).then(function () {
-if (overlay.isConnected && cartTotals().oldCustomer !== t.oldCustomer) {
-syncContactFields(overlay); openCart(true);
-}
-});
+loadOrdersCsv(false).then(refreshOldCustomerView);
 }
 overlay.querySelectorAll("[data-cart-qty]").forEach(function (btn) {
 btn.addEventListener("click", function () {
@@ -10709,18 +10736,23 @@ return fail(confirmAmountLabel(now) + "請填數字金額", overlay.querySelecto
 if (remitReq && customer.remitMode === "paid" && customer.depositAmount.trim() &&
 !(Number(customer.depositAmount.replace(/[,，\s]/g, "")) > 0))
 return fail(confirmAmountLabel(now) + "請填實際匯款的金額", overlay.querySelector("#cart-deposit-amount"));
-if (now.needsPickup && customer.pickupCheck !== "myship" && customer.pickupCheck !== "never")
-return fail("請填賣貨便訂單編號，舊客請填「舊客」，或選沒使用過賣貨便", overlay.querySelector(".pickup-head"));
-if (now.needsPickup && customer.pickupCheck === "myship") {
-var pickupVal = customer.pickupOrderNo.trim();
-if (!pickupVal)
-return fail("請填賣貨便訂單編號，舊客請填「舊客」，或選沒使用過賣貨便", overlay.querySelector("#cart-pickup-no"));
-if (pickupVal === "舊客" && !isOldCustomerName(customer.name)) {
-if (!uploadedOrders.length && !closedOrders.length && !xuanOrders.length) {
+if (now.needsPickup) {
+/* 名單還在讀、還沒確定是不是舊客：先等讀好再判，不先擋著要客人填 */
+if (!oldCustomerDataSettled()) {
 loadOrdersCsv(true);
-return fail("舊客資料確認中，請稍後再按一次下單", overlay.querySelector("#cart-pickup-no"));
+return fail("舊客資料確認中，請稍後再按一次下單", overlay.querySelector(".sync-name"));
 }
-return fail("這個名字無交易紀錄，不能填「舊客」，請填賣貨便訂單編號", overlay.querySelector("#cart-pickup-no"));
+/* 取貨率欄位還沒跳出來（名字剛填好還沒離開欄位）：先跳出來再填 */
+if (!overlay.querySelector(".pickup-head")) {
+syncContactFields(overlay); openCart(true);
+return;
+}
+if (customer.pickupCheck !== "myship" && customer.pickupCheck !== "never")
+return fail("請填賣貨便訂單編號，或選沒使用過賣貨便", overlay.querySelector(".pickup-head"));
+if (customer.pickupCheck === "myship") {
+var pickupVal = customer.pickupOrderNo.trim();
+if (!pickupVal || pickupVal === "舊客")
+return fail("請填賣貨便訂單編號，或選沒使用過賣貨便", overlay.querySelector("#cart-pickup-no"));
 }
 }
 if (now.hasDelivery &&!customer.recipient.trim())
@@ -10745,15 +10777,17 @@ openCart(false, true);
 });
 
 /* 下單送出：交易說明按同意就把購物車訂單 POST 到 Apps Script，
-同時交易說明卡本身用一秒縮成球，縮完打勾顯示成功喊單、打勾停留一秒、
-馬上結束並清空購物車，不等回覆、不停在同意鍵等
-（Yang 2026-12-18）；回覆在背景跑，失敗就把商品放回購物車、
-跳回交易說明顯示錯誤 */
+同時交易說明卡本身用一秒縮成球等著；系統已經成功更新官網下單表、
+接收端回覆成功之後，前台才打勾跳成功喊單並清空購物車
+（Yang 2026-12-20）；失敗就把卡展開回交易說明顯示錯誤，
+購物車不清空 */
 var ORDER_ENDPOINT = "https://script.google.com/macros/s/AKfycby5Y6ynpy0syTPuOg1S5iP3Cl9FAxh5Mt6YOnnUWZNApIp4OqhUZ3TMIwvVttx3zn3qZA/exec";
 var orderSubmitting = false;
 function buildOrderPayload() {
 var totals = cartTotals();
 var needsPickup = totals.needsPickup;
+/* 偵測到舊客不用填取貨率確認，取貨率欄自動送「舊客」（Yang 2026-12-20） */
+var oldCustomerPickup = totals.pickupBasket && totals.oldCustomer;
 var neverPickup = needsPickup && customer.pickupCheck === "never";
 var remitRequired = remitDepositTotal(totals) > 0;
 var paid = remitRequired && customer.remitMode === "paid";
@@ -10811,16 +10845,18 @@ depositNote: remitRequired && customer.remitMode === "discuss"
 ? "待討論" + (customer.discussNote.trim()? "：" + customer.discussNote.trim(): ""): "",
 discussNote: remitRequired && customer.remitMode === "discuss"? customer.discussNote.trim(): "",
 remitMode: remitRequired? customer.remitMode: "",
-pickupCheck: needsPickup? customer.pickupCheck: "",
-pickupOrderNo: needsPickup && customer.pickupCheck === "myship"? customer.pickupOrderNo.trim(): "",
+pickupCheck: oldCustomerPickup? "myship": (needsPickup? customer.pickupCheck: ""),
+pickupOrderNo: oldCustomerPickup? "舊客"
+: (needsPickup && customer.pickupCheck === "myship"? customer.pickupOrderNo.trim(): ""),
 /* 取貨率欄一定要填入（Yang 2026-12-19）：填賣貨便訂單編號就送編號、
-舊客送「舊客」、沒使用過賣貨便也寫明，不留空白 */
-pickupRate: needsPickup? (customer.pickupCheck === "myship"
-? customer.pickupOrderNo.trim(): "沒使用過賣貨便"): "",
-"取貨率": needsPickup? (customer.pickupCheck === "myship"
-? customer.pickupOrderNo.trim(): "沒使用過賣貨便"): "",
-"賣貨便訂單編號": needsPickup && customer.pickupCheck === "myship"
-? customer.pickupOrderNo.trim(): "",
+自動偵測到的舊客送「舊客」、沒使用過賣貨便也寫明，不留空白 */
+pickupRate: oldCustomerPickup? "舊客": (needsPickup? (customer.pickupCheck === "myship"
+? customer.pickupOrderNo.trim(): "沒使用過賣貨便"): ""),
+"取貨率": oldCustomerPickup? "舊客": (needsPickup? (customer.pickupCheck === "myship"
+? customer.pickupOrderNo.trim(): "沒使用過賣貨便"): ""),
+"賣貨便訂單編號": oldCustomerPickup? "舊客"
+: (needsPickup && customer.pickupCheck === "myship"
+? customer.pickupOrderNo.trim(): ""),
 deliveryMethod: totals.hasDelivery? "宅配掛號": "",
 deliveryFee: totals.deliveryFee,
 "宅配運費": totals.deliveryFee,
@@ -10835,7 +10871,8 @@ address: totals.hasDelivery? customer.address.trim(): "",
 note: [remitRequired && customer.remitMode === "discuss" && customer.discussNote.trim()
 ? "待討論需求：" + customer.discussNote.trim(): "",
 neverPickup? "沒使用過賣貨便"
-: (needsPickup? "賣貨便訂單編號：" + customer.pickupOrderNo.trim(): ""),
+: (oldCustomerPickup? "舊客不用取貨率確認"
+: (needsPickup? "賣貨便訂單編號：" + customer.pickupOrderNo.trim(): "")),
 cart.some(function (i) { return i.newCustomerDeposit; })
 ? (totals.oldCustomer ? "舊客不用定金、不用取貨率確認" : "新客定金 NT$50／張") : "",
 totals.hasDelivery? "宅配運費 NT$80（整筆一次）；宅配掛號：收件人 " + customer.recipient.trim() +
@@ -11014,10 +11051,10 @@ setTimeout(resolve, attempt === 1 ? 2000 : 5000);
 });
 }
 var request = previewOrder ? Promise.resolve() : sendOrderAttempt(1);
-/* 送出一發出去就立刻縮卡，用一秒縮成球後才打勾，
-打勾停留一秒，不等 Apps Script 回覆（Yang 2026-12-20）。
-回覆在背景繼續跑：成功才記成功喊單；失敗就把商品放回購物車、
-跳回交易說明顯示錯誤，不會默默不見 */
+/* 送出一發出去就立刻縮卡成球等著，系統成功更新官網下單表、
+接收端回覆成功之後，前台才打勾跳成功喊單（Yang 2026-12-20）。
+還沒寫進去絕不先跳成功；失敗就把卡展開回交易說明顯示錯誤，
+購物車不清空，不會默默不見 */
 var morph = null;
 try { morph = startOrderMorph(overlay); } catch (e) { morph = null; }
 var orderedItems = cart.slice();
@@ -11043,14 +11080,11 @@ if (modalRoot.firstChild === successOverlay) closeModal();
 }
 }
 if (morph) {
+/* 縮成球只是等著，不打勾、不跳成功喊單；
+等接收端回覆系統已成功更新官網下單表，才在 request 成功時打勾 */
 morph.onCircleReady = function () {
-if (!requestSettled) showOrderSuccess();
+if (!requestSettled && !successShown) morph.sheet.classList.add("is-waiting");
 };
-/* 保底：縮圓動畫萬一沒回報完成，也照樣在縮成球一秒的時間點打勾，
-打勾停留一秒 */
-setTimeout(function () {
-if (!requestSettled) showOrderSuccess();
-}, 1030);
 }
 request.then(function () {
 requestSettled = true;
