@@ -2883,6 +2883,76 @@ display: inline-flex; align-items: center; gap: 2px;
 display: block; border: 0; background: transparent; padding: 0; margin: 0;
 font: inherit; color: inherit; text-align: left; cursor: pointer;
 }
+/* 每一個商品卡都有自己的連結（Yang 2026-12-20）：商品圖左上角放連結圖示，
+按下去複製這張卡的專屬連結（#shop/商品代號），貼給客人直接開這件商品，
+不用先點進商品頁；商品頁標題旁也放「複製連結」，跟 X 同一個圓角底色 */
+.card-link-btn {
+position: absolute; top: 6px; left: 6px; z-index: 4;
+width: 38px; height: 38px; border-radius: 9999px;
+display: flex; align-items: center; justify-content: center;
+background: rgba(255,255,255,0.94); color: var(--ink);
+box-shadow: 0 1px 4px rgba(124,45,71,0.3); cursor: pointer;
+-webkit-tap-highlight-color: transparent;
+}
+.card-link-btn svg { width: 19px; height: 19px; display: block; }
+.card-link-btn .card-link-check { font-size: 18px; font-weight: 900; line-height: 1; }
+.copy-link-btn {
+border: 0; border-radius: 9999px; background: #CCD6EB; color: var(--ink);
+height: 40px; flex-shrink: 0; padding: 0 14px;
+font-size: 14px; font-weight: 900; white-space: nowrap; cursor: pointer;
+display: inline-flex; align-items: center; gap: 5px;
+}
+.copy-link-btn svg { width: 15px; height: 15px; display: block; }
+/* 搜尋格（Yang 2026-12-20）：歡迎私訊按鈕旁邊一顆放大鏡圓圈，圖示就好；
+點下去圓圈放大成搜尋框、歡迎私訊按鈕消失，打 X 收回去恢復原狀 */
+.welcome-row {
+position: relative; display: flex; align-items: center; justify-content: center;
+gap: 10px; margin: 16px auto 0;
+}
+.welcome-row .welcome-msg { margin: 0; transition: opacity 0.18s ease, transform 0.18s ease; }
+.welcome-row + .tags { margin-top: 14px; }
+.welcome-row.search-open .welcome-msg {
+position: absolute; opacity: 0; transform: scale(0.92);
+pointer-events: none; visibility: hidden;
+}
+.shop-search {
+display: flex; align-items: center; flex: none;
+width: 40px; height: 40px; border-radius: 999px; overflow: hidden;
+background: rgba(255,255,255,0.72);
+box-shadow: 0 4px 14px rgba(74,106,138,0.2);
+transition: width 0.38s cubic-bezier(0.3,1.2,0.4,1);
+}
+.welcome-row.search-open .shop-search { width: min(540px, 100%); }
+.shop-search-btn {
+border: 0; background: transparent; color: #993955; cursor: pointer;
+width: 40px; height: 40px; flex: none; padding: 0;
+display: flex; align-items: center; justify-content: center;
+-webkit-tap-highlight-color: transparent;
+}
+.shop-search-btn svg { width: 19px; height: 19px; display: block; }
+.shop-search-input {
+flex: 1; min-width: 0; border: 0; background: transparent; outline: none;
+font: inherit; font-size: 15px; font-weight: 700; color: var(--ink);
+padding: 0; opacity: 0; transition: opacity 0.2s ease 0.12s;
+}
+.shop-search-input::placeholder { color: rgba(124,45,71,0.55); }
+.welcome-row.search-open .shop-search-input { opacity: 1; }
+.shop-search-close {
+border: 0; background: transparent; color: #993955; cursor: pointer;
+width: 36px; height: 40px; flex: none; padding: 0; margin-right: 2px;
+font-size: 15px; font-weight: 900;
+display: flex; align-items: center; justify-content: center;
+-webkit-tap-highlight-color: transparent;
+}
+.shop-search-close[hidden], .shop-search-input[hidden] { display: none; }
+.search-empty {
+text-align: center; margin: 28px auto 8px;
+font-size: 15px; font-weight: 900; color: #993955; line-height: 1.8;
+}
+.search-empty a { color: #993955; }
+@media (prefers-reduced-motion: reduce) {
+.shop-search, .welcome-row .welcome-msg, .shop-search-input { transition: none; }
+}
 </style>
 </head>
 <body>
@@ -2905,7 +2975,14 @@ font: inherit; color: inherit; text-align: left; cursor: pointer;
 <div class="shop-header-spacer" id="shop-header-spacer" aria-hidden="true"></div>
 
 <main id="shop-view">
+<div class="welcome-row" id="welcome-row">
 <p class="welcome-msg"><a href="https://lin.ee/wtnLMEJ" target="_blank" rel="noreferrer">歡迎私訊尚未上傳的商品</a></p>
+<div class="shop-search" id="shop-search">
+<button type="button" class="shop-search-btn" id="shop-search-btn" aria-label="搜尋商品" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
+<input type="text" class="shop-search-input" id="shop-search-input" placeholder="搜尋商品" aria-label="搜尋商品" autocomplete="off" inputmode="search" enterkeyhint="search" hidden />
+<button type="button" class="shop-search-close" id="shop-search-close" aria-label="關閉搜尋" hidden>✕</button>
+</div>
+</div>
 <div class="tags" id="tags" role="group" aria-label="商品分類">
 <button type="button" class="tag tag-fixed" data-tag="" aria-pressed="true" style="background:#c8d5e6;color:#4a6a8a">全部</button>
 <div class="tags-viewport">
@@ -3739,6 +3816,30 @@ themeHapticInput.blur();
 }
 }
 }
+/* 搜尋商品（Yang 2026-12-20）：打字即時篩商品卡，跟分類一起算，
+切分類不把搜尋洗掉；英文不分大小寫、ROSÉ 打 rose 也找得到，空格可有可無 */
+var shopSearchQuery = "";
+function normalizeSearchText(s) {
+return (s || "").toLowerCase().normalize("NFD")
+.replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "");
+}
+function cardMatchesSearch(card) {
+if (!shopSearchQuery) return true;
+var hay = normalizeSearchText((card.getAttribute("aria-label") || "") + " " +
+card.textContent + " " + (card.getAttribute("data-entry") || ""));
+return hay.indexOf(shopSearchQuery) >= 0;
+}
+function applyShopSearch() {
+var anyVisible = false;
+document.querySelectorAll(".sticker-card").forEach(function (card) {
+var cardTags = (card.getAttribute("data-tags") || card.getAttribute("data-entry") || "").split(" ");
+card.hidden = (currentTag !== "" && cardTags.indexOf(currentTag) < 0) ||
+!cardMatchesSearch(card);
+if (!card.hidden) anyVisible = true;
+});
+var empty = document.getElementById("search-empty");
+if (empty) empty.hidden = anyVisible;
+}
 function selectTag(tag, animateGrid, keepRailPos, userTick) {
 var from = tagOrder.findIndex(function (t) { return t.tag === currentTag; });
 var to = tagOrder.findIndex(function (t) { return t.tag === tag; });
@@ -3770,8 +3871,12 @@ positionRailDot();
 
 document.querySelectorAll(".sticker-card").forEach(function (card) {
 var cardTags = (card.getAttribute("data-tags") || card.getAttribute("data-entry") || "").split(" ");
-card.hidden = tag !== "" && cardTags.indexOf(tag) < 0;
+card.hidden = (tag !== "" && cardTags.indexOf(tag) < 0) || !cardMatchesSearch(card);
 });
+var searchEmptyEl = document.getElementById("search-empty");
+if (searchEmptyEl) {
+searchEmptyEl.hidden = !!document.querySelector(".sticker-card:not([hidden])");
+}
 if (grid && from !== to && animateGrid !== false) {
 grid.classList.remove("slide-up", "slide-down");
 void grid.offsetWidth;
@@ -3782,6 +3887,51 @@ tagsEl.addEventListener("click", function (e) {
 var btn = e.target.closest ? e.target.closest(".tag") : null;
 if (btn) selectTag(btn.getAttribute("data-tag"), undefined, undefined, true);
 });
+/* 搜尋格開關（Yang 2026-12-20）：點放大鏡圓圈放大成搜尋框、
+歡迎私訊按鈕消失；打 X 收回去、清空搜尋、恢復原狀 */
+(function () {
+var row = document.getElementById("welcome-row");
+var searchBtn = document.getElementById("shop-search-btn");
+var searchInput = document.getElementById("shop-search-input");
+var searchClose = document.getElementById("shop-search-close");
+var grid = document.getElementById("product-grid");
+if (!row || !searchBtn || !searchInput || !searchClose) return;
+var empty = document.createElement("p");
+empty.className = "search-empty";
+empty.id = "search-empty";
+empty.hidden = true;
+empty.innerHTML = '找不到這個商品，<a href="https://lin.ee/wtnLMEJ" target="_blank" rel="noreferrer">歡迎私訊詢問</a>';
+if (grid && grid.parentNode) grid.parentNode.insertBefore(empty, grid.nextSibling);
+function openSearch() {
+row.classList.add("search-open");
+searchBtn.setAttribute("aria-expanded", "true");
+searchInput.hidden = false;
+searchClose.hidden = false;
+searchInput.focus();
+}
+function closeSearch() {
+row.classList.remove("search-open");
+searchBtn.setAttribute("aria-expanded", "false");
+searchInput.value = "";
+shopSearchQuery = "";
+applyShopSearch();
+searchInput.hidden = true;
+searchClose.hidden = true;
+searchInput.blur();
+}
+searchBtn.addEventListener("click", function () {
+if (row.classList.contains("search-open")) searchInput.focus();
+else openSearch();
+});
+searchClose.addEventListener("click", closeSearch);
+searchInput.addEventListener("input", function () {
+shopSearchQuery = normalizeSearchText(searchInput.value);
+applyShopSearch();
+});
+searchInput.addEventListener("keydown", function (e) {
+if (e.key === "Escape") closeSearch();
+});
+})();
 /* 自動輪播：其他主題鈕一直從左到右跑（全部固定最左不動），
 從複本那一組的位置往右移，移到原組位置就無縫接回複本組 */
 var carouselX = null, carouselPaused = false, carouselLast = 0;
@@ -4339,12 +4489,64 @@ h = h.replace(/^#/, "").toLowerCase();
 if (h === "track" || h === "查訂單" || h === "查我的訂單") return "track";
 if (h === "terms" || h === "交易說明") return "terms";
 if (h === "history" || h === "購買歷史" || h === "已出貨歷史") return "track";
-if (h === "shop" || h === "預購下單") return "shop";
+if (h === "shop" || h === "預購下單" || h.indexOf("shop/") === 0) return "shop";
 return "";
 }
+/* 每一個商品卡都有自己的連結（Yang 2026-12-20）：連結尾端 #shop/商品代號
+（代號就是商品卡的 data-entry），貼連結直接開那件商品的商品頁；
+點卡進商品頁，網址也換成那張卡的連結，上一頁回商品格、下一頁再進商品。
+複製出去的一律是公開官網的完整連結，貼到 Threads／LINE 都能開 */
+var PRODUCT_LINK_BASE = "https://kitsumoko.github.io/official-shop/#shop/";
+var currentProductEntry = null;
+var productSheetOpening = null;
+function productEntryFromHash() {
+var h = "";
+try { h = decodeURIComponent(window.location.hash || ""); } catch (err) { h = window.location.hash || ""; }
+var m = h.replace(/^#/, "").toLowerCase().match(/^shop\/([a-z0-9-]+)$/);
+if (!m) return "";
+return document.querySelector('.sticker-card[data-entry="' + m[1] + '"]') ? m[1] : "";
+}
+function productLink(entry) { return PRODUCT_LINK_BASE + entry; }
+function setProductHash(entry) {
+var target = entry ? "#shop/" + entry : "#shop";
+if ((window.location.hash || "") === target) return;
+try {
+if (entry) window.history.pushState(null, "", target);
+else window.history.replaceState(null, "", target);
+} catch (err) { window.location.hash = target; }
+}
+function copyProductLink(entry, done) {
+var link = productLink(entry);
+function fallback() {
+var ta = document.createElement("textarea");
+ta.value = link;
+ta.setAttribute("readonly", "");
+ta.style.position = "fixed";
+ta.style.opacity = "0";
+document.body.appendChild(ta);
+ta.select();
+try { document.execCommand("copy"); } catch (err) { /* 複製失敗不擋操作 */ }
+document.body.removeChild(ta);
+done();
+}
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(link).then(done, fallback);
+} else fallback();
+}
+var PRODUCT_LINK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.1 0l2.4-2.4a5 5 0 0 0-7.1-7.1L11 5.9"/><path d="M14 10a5 5 0 0 0-7.1 0L4.5 12.4a5 5 0 0 0 7.1 7.1L13 18.1"/></svg>';
 window.addEventListener("hashchange", function () {
+var entry = productEntryFromHash();
+if (entry) {
+if (entry === currentProductEntry && document.getElementById("modal-root").firstChild) return;
+if (lastTab !== "shop" || !ownerView.hidden) showTab("shop");
+openProductEntry(entry, null);
+return;
+}
 var which = tabFromHash();
-if (which) showTab(which);
+if (!which) return;
+if (which === "shop" && currentProductEntry &&
+document.getElementById("modal-root").firstChild) closeModal();
+if (which !== lastTab || !ownerView.hidden) showTab(which);
 });
 
 /* 底欄泡泡（照 Yang 2026-12-15 給的影片）：點分頁泡泡像液體
@@ -6855,6 +7057,33 @@ lastProductEntry = flip.card.getAttribute("data-entry");
 }
 /* 從商品卡展開的才是商品頁，標記起來讓手機版拉滿高度（Yang 2026-12-18） */
 if (flip) overlay.classList.add("product-overlay");
+/* 商品頁標題旁放「複製連結」（Yang 2026-12-20）：每件商品都有自己的連結，
+按下去複製這件商品的專屬連結。從連結直接進來的商品頁沒有展開動畫，
+一樣標記成商品頁拉滿高度 */
+var sheetEntry = productSheetOpening;
+productSheetOpening = null;
+if (sheetEntry) {
+overlay.classList.add("product-overlay");
+var sheetHead = overlay.querySelector(".sheet-head");
+var headClose = sheetHead ? sheetHead.querySelector("[data-close]") : null;
+if (sheetHead && headClose) {
+var copyLinkBtn = document.createElement("button");
+copyLinkBtn.type = "button";
+copyLinkBtn.className = "copy-link-btn";
+copyLinkBtn.setAttribute("aria-label", "複製這個商品的連結");
+copyLinkBtn.innerHTML = PRODUCT_LINK_ICON + "<span>複製連結</span>";
+copyLinkBtn.addEventListener("click", function () {
+copyProductLink(sheetEntry, function () {
+copyLinkBtn.querySelector("span").textContent = "已複製";
+setTimeout(function () {
+var label = copyLinkBtn.querySelector("span");
+if (label) label.textContent = "複製連結";
+}, 1600);
+});
+});
+sheetHead.insertBefore(copyLinkBtn, headClose);
+}
+}
 var sheet = overlay.querySelector(".sheet");
 if (flip && flip.card && sheet && !reducedMotion() && sheet.animate) {
 activeFlip = { card: flip.card, finishOpen: null };
@@ -6867,6 +7096,12 @@ return overlay;
 function closeModal() {
 /* 同意送出中，交易說明卡正在縮圓等結果，這時不能被點背景或 Esc 關掉 */
 if (modalClosing || orderSubmitting) return;
+/* 關掉商品頁（或從商品頁進的購物車），網址回到 #shop（Yang 2026-12-20）；
+用 replace 不多留一頁，上一頁不會又跳回剛關掉的商品 */
+if (currentProductEntry) {
+currentProductEntry = null;
+if (productEntryFromHash()) setProductHash("");
+}
 finalizeProductView();
 var overlay = modalRoot.firstChild;
 var sheet = overlay ? overlay.querySelector(".sheet") : null;
@@ -7898,6 +8133,15 @@ if (productView) productView.startedAt += hiddenMs;
 
 function openProductEntry(entry, card) {
 pendingFlip = card ? { card: card } : null;
+/* 每件商品都有自己的連結（Yang 2026-12-20）：進商品頁網址就換成
+#shop/商品代號，複製網址或按複製連結貼出去，客人點開直接進這件商品；
+從連結直接進來沒有卡片可展開，照樣記住是哪張卡，繼續選購回得去 */
+currentProductEntry = entry;
+productSheetOpening = entry;
+setProductHash(entry);
+lastProductEntry = entry;
+var entryCard = card || document.querySelector('.sticker-card[data-entry="' + entry + '"]');
+if (entryCard) lastProductCard = entryCard;
 if (entry === "tbl") openTbl();
 else if (entry === "bts-jimin") openBtsJimin();
 else if (entry === "bts-japan") openBtsJapan();
@@ -9877,6 +10121,25 @@ document.querySelectorAll(".sticker-card").forEach(function (card) {
 card.addEventListener("click", function () {
 openProductEntry(card.getAttribute("data-entry"), card);
 });
+/* 每張商品卡都有自己的連結（Yang 2026-12-20）：商品圖左上角連結圖示，
+按下去複製這張卡的專屬連結，不進商品頁；複製好圖示變打勾停一下 */
+var cardImg = card.querySelector(".card-img");
+if (cardImg) {
+var linkBtn = document.createElement("span");
+linkBtn.className = "card-link-btn";
+linkBtn.setAttribute("aria-hidden", "true");
+linkBtn.title = "複製這個商品的連結";
+linkBtn.innerHTML = PRODUCT_LINK_ICON;
+linkBtn.addEventListener("click", function (e) {
+e.stopPropagation();
+e.preventDefault();
+copyProductLink(card.getAttribute("data-entry"), function () {
+linkBtn.innerHTML = '<span class="card-link-check">✓</span>';
+setTimeout(function () { linkBtn.innerHTML = PRODUCT_LINK_ICON; }, 1600);
+});
+});
+cardImg.appendChild(linkBtn);
+}
 });
 
 /* 購買流程 */
@@ -12828,6 +13091,9 @@ if (document.visibilityState === "visible") loadOrdersCsv(true);
 refreshCartCount();
 var initialTab = tabFromHash();
 if (initialTab) showTab(initialTab);
+/* 用商品專屬連結進來（Yang 2026-12-20）：直接開那件商品的商品頁 */
+var initialProduct = productEntryFromHash();
+if (initialProduct) openProductEntry(initialProduct, null);
 })();
 </script>
 </body>
