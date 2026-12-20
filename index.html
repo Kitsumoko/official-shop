@@ -2874,6 +2874,14 @@ font-size: 15px; font-weight: 900; white-space: nowrap; cursor: pointer;
 display: inline-flex; align-items: center; gap: 2px;
 }
 .cart-back-btn .chev { font-size: 22px; line-height: 1; }
+/* 點購物車品項回到該商品頁（Yang 2026-12-20）：圖、品名、規格那一整列
+都可以點，加減與刪除那一排不算，免得想改數量誤跳走 */
+.cart-item-row { cursor: pointer; }
+.cart-item-row .item-controls { cursor: default; }
+.cart-item-name {
+display: block; border: 0; background: transparent; padding: 0; margin: 0;
+font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
 </style>
 </head>
 <body>
@@ -10067,6 +10075,19 @@ return oldKey(o.name) === key && String(o.historyMark || "").trim();
 });
 return inHistory;
 }
+/* 購物車品項對應的商品頁（Yang 2026-12-20）：點品項就回那個商品頁
+繼續加數量、加品項；大阪聖誕金阿奇跟采源釋出跟其他品項同 group，
+先用 key 分出來，其餘照 group 對回商品卡的 data-entry */
+function cartItemEntry(item) {
+if (!item) return null;
+if (item.key === "osaka-christmas-kimachi") return "osaka-christmas-kimachi";
+if (item.key === "chaewon-release") return "chaewon-release";
+if (item.group === "bts") return "bts-jimin";
+if (item.group === "waiting") return "chaewon-release";
+var entries = ["tbl", "gacha", "bts-japan", "bts-nj", "rose-everline",
+"teleca", "wildflower-rose", "osaka-popup", "le-sserafim-eprint"];
+return entries.indexOf(item.group) >= 0 ? item.group : null;
+}
 function openCart(checkoutVisible) {
 if (checkoutVisible && cart.length > 0 && !checkoutLogged) {
 checkoutLogged = true;
@@ -10092,10 +10113,10 @@ var itemDepositTotal = item.deposit * item.qty + (t.oldCustomer ? 0 : (item.newC
 ? (item.pickupDeposit || 0) * item.qty
 : (checkoutVisible && t.needsPickup && customer.pickupCheck === "never"
 ? (item.pickupDeposit || 0) * item.qty + (isNoDepositPickupItem(item)? 200 * item.qty: 0): 0));
-return '<li class="item-row">' +
+return '<li class="item-row cart-item-row" data-cart-open="' + idx + '">' +
 '<img class="item-thumb" src="' + item.img + '" alt="' + esc(item.title) + ' 商品圖" style="width:64px;height:64px;border:3px solid #fff;transform:rotate(-2deg)" />' +
 '<div class="item-main">' +
-'<div class="item-name">' + esc(item.title) + '</div>' +
+'<button type="button" class="item-name cart-item-name" aria-label="回到商品頁：' + esc(item.title) + '">' + esc(item.title) + '</button>' +
 (item.variant? '<div class="item-sub">' + esc(item.variant) + '</div>': "") +
 (showCap? '<div style="font-size:12px;font-weight:700;color:var(--orange-ink)">上限總額 ' + cap + '（全部款式合計，目前共 ' + capTotal + '）</div>': "") +
 (item.note? '<div class="item-sub">備註：' + esc(item.note) + '</div>': "") +
@@ -10195,6 +10216,20 @@ var cartBackBtn = overlay.querySelector("#cart-back");
 if (cartBackBtn) cartBackBtn.addEventListener("click", function () {
 syncContactFields(overlay);
 closeModal();
+});
+/* 點購物車品項回到該商品頁（Yang 2026-12-20）：先存好已填的姓名、
+信箱、匯款資料，購物車內容不清空；加減、刪除那一排不跳，
+商品卡被分類藏起來時不做展開動畫，直接開商品頁 */
+overlay.querySelectorAll("[data-cart-open]").forEach(function (row) {
+row.addEventListener("click", function (e) {
+if (e.target.closest && e.target.closest(".item-controls, input, textarea, select, a")) return;
+var item = cart[Number(row.getAttribute("data-cart-open"))];
+var entry = cartItemEntry(item);
+if (!entry) return;
+syncContactFields(overlay);
+var card = document.querySelector('.sticker-card[data-entry="' + entry + '"]');
+openProductEntry(entry, card && !card.hidden ? card : null);
+});
 });
 /* 印刷舊客認名字免定金免取貨率：名字填好或舊客資料載入後重算一次 */
 if (checkoutVisible && cart.some(function (i) { return i.newCustomerDeposit; })) {
