@@ -10751,7 +10751,6 @@ note: [remitRequired && customer.remitMode === "discuss" && customer.discussNote
 ? "待討論需求：" + customer.discussNote.trim(): "",
 neverPickup? "沒使用過賣貨便"
 : (needsPickup? "賣貨便訂單編號：" + customer.pickupOrderNo.trim(): ""),
-totals.boxFee > 0? "A4紙箱 NT$25（每一單一次；A3 U型對凹放入、A4平放）" : "",
 cart.some(function (i) { return i.newCustomerDeposit; })
 ? (totals.oldCustomer ? "舊客不用定金、不用取貨率確認" : "新客定金 NT$50／張") : "",
 totals.hasDelivery? "宅配運費 NT$80（整筆一次）；宅配掛號：收件人 " + customer.recipient.trim() +
@@ -10791,7 +10790,32 @@ month: isTbl? "2027/03": (isGacha? "2027/01"
 : (item.group === "rose-everline" || item.group === "teleca"? "2027/02"
 : (item.group === "wildflower-rose" || item.group === "osaka-popup"? "2027/01": ""))))
 };
-})
+}).concat(totals.boxFee > 0 ? [{
+/* A4紙盒 NT$25 另外算、另外寫一列（Yang 2026-12-20）：
+每一單只加1盒，官網下單表寫成獨立品項，
+單價與最終金額 NT$25、已匯款 NT$0，不混進印刷那幾列，
+備注留空白（系統不自動寫備注） */
+product: "A4紙盒",
+option: "A3紙U型對凹放入、A4紙平放",
+qty: 1,
+unitPrice: 25,
+finalAmount: 25,
+deposit: 0,
+depositAmount: confirmDeposit === "" ? "" : 0,
+confirmDepositAmount: confirmDeposit === "" ? "" : 0,
+"確認定金金額": confirmDeposit === "" ? "" : 0,
+cap: "",
+"隨機扭蛋總上限": "",
+key: "a4-box",
+stockLimit: "",
+stockKey: "",
+note: "",
+"官網下單備注": "",
+paymentType: "",
+deliveryMethod: "",
+batch: "",
+month: ""
+}] : [])
 };
 }
 function submitOrder(overlay) {
