@@ -7970,8 +7970,8 @@ overlay.querySelector("#success-checkout").addEventListener("click", function ()
 （Yang 2026-12-15：任何商品都不需要此動作）。
 按同意當下，交易說明卡本身立刻像液體一樣縮成圓形，
 不另跳一張、也不讓同意鍵停在原地等（Yang 2026-12-16）；
-變成圓形就馬上在圓裡打勾、周圍出現白色小閃光、馬上結束，
-不等 Apps Script 回覆，圓不持續停留（Yang 2026-12-18）；
+變成圓形就馬上在圓裡打勾、周圍出現白色小閃光，
+打勾跟圓停留一秒再結束（Yang 2026-12-20），不等 Apps Script 回覆；
 送出失敗在打勾前知道就把同一張卡展開回來顯示錯誤，
 打勾結束後才知道就跳回交易說明顯示錯誤、商品放回購物車 */
 var orderMorph = null;
@@ -8077,15 +8077,15 @@ sheet.style.borderRadius = "50%";
 sheet.style.transform = "scale(1, 1)";
 if (morph.anim) morph.anim.cancel();
 morph.anim = null;
-/* 變成圓形就馬上打勾結束，不等送出回覆，圓不持續停留
-（Yang 2026-12-18：圓還是持續停留沒打勾，修到變圓馬上打勾馬上結束） */
+/* 變成圓形就馬上打勾，不等送出回覆；打勾跟圓停留一秒
+（Yang 2026-12-20） */
 if (morph.onCircleReady) morph.onCircleReady();
 };
 return morph;
 }
 function finishOrderMorph(morph) {
-/* 卡縮成圓（100ms）就同時打勾，不等送出回覆、不多停；
-整段縮圓＋打勾＋消失不到0.3秒（Yang 2026-12-18） */
+/* 卡縮成圓（100ms）就同時打勾，不等送出回覆；
+打勾跟圓停留一秒再消失（Yang 2026-12-20） */
 var wait = Math.max(0, 100 - (Date.now() - morph.startedAt));
 setTimeout(function () {
 orderSubmitting = false;
@@ -8109,9 +8109,8 @@ morph.stage.classList.add("is-on");
 morph.overlay.setAttribute("aria-label", "成功喊單");
 morph.overlay.setAttribute("aria-busy", "false");
 if (orderMorph === morph) orderMorph = null;
-/* 成功喊單：變成圓形同時打勾，勾畫完馬上淡出消失、不要停留
-   （Yang 2026-12-18）：縮圓100ms＋打勾80ms＋淡出40ms，
-   整段不到0.3秒，沒有叉叉。關之前還原卡片、不走展開回去的動畫 */
+/* 成功喊單：變成圓形同時打勾，打勾跟圓停留一秒再淡出消失
+   （Yang 2026-12-20），沒有叉叉。關之前還原卡片、不走展開回去的動畫 */
 setTimeout(function () {
 if (!document.body.contains(morph.overlay) || modalRoot.firstChild !== morph.overlay) return;
 restoreFlipCard();
@@ -8122,7 +8121,7 @@ setTimeout(function () {
 if (modalRoot.firstChild === morph.overlay) closeModal();
 }, 40);
 } else closeModal();
-}, 80);
+}, 1000);
 }, wait);
 }
 function restoreOrderMorph(morph, done) {
@@ -10530,8 +10529,8 @@ throw new Error(orderedChaewon
 if (res.ok === false || !data || data.ok !== true) throw new Error("order submit failed");
 });
 });
-/* 送出一發出去就立刻縮卡，變成圓形就馬上打勾馬上結束，
-不等 Apps Script 回覆（Yang 2026-12-18：成功喊單圓不要持續停留沒打勾）。
+/* 送出一發出去就立刻縮卡，變成圓形就馬上打勾，
+打勾跟圓停留一秒，不等 Apps Script 回覆（Yang 2026-12-20）。
 回覆在背景繼續跑：成功才記成功喊單；失敗就把商品放回購物車、
 跳回交易說明顯示錯誤，不會默默不見 */
 var morph = null;
@@ -10552,17 +10551,18 @@ if (morph) finishOrderMorph(morph);
 else {
 orderSubmitting = false;
 var successOverlay = showSuccess("成功喊單");
+/* 沒跑縮圓動畫時，打勾跟圓一樣停留一秒（Yang 2026-12-20） */
 setTimeout(function () {
 if (modalRoot.firstChild === successOverlay) closeModal();
-}, 80);
+}, 1000);
 }
 }
 if (morph) {
 morph.onCircleReady = function () {
 if (!requestSettled) showOrderSuccess();
 };
-/* 保底：縮圓動畫萬一沒回報完成，也照樣在變圓的時間點打勾結束，
-圓不持續停留 */
+/* 保底：縮圓動畫萬一沒回報完成，也照樣在變圓的時間點打勾，
+打勾跟圓停留一秒 */
 setTimeout(function () {
 if (!requestSettled) showOrderSuccess();
 }, 130);
