@@ -2886,16 +2886,17 @@ font: inherit; color: inherit; text-align: left; cursor: pointer;
 /* 每一個商品卡都有自己的連結（Yang 2026-12-20）：商品圖左上角放連結圖示，
 按下去複製這張卡的序號連結（#shop/序號，序號照卡片排列順序），貼給客人直接開這件商品，
 不用先點進商品頁；商品頁標題旁也放「複製連結」，跟 X 同一個圓角底色 */
+/* 連結的圓再小一點（Yang 2026-12-20） */
 .card-link-btn {
 position: absolute; top: 6px; left: 6px; z-index: 4;
-width: 38px; height: 38px; border-radius: 9999px; padding: 0;
+width: 30px; height: 30px; border-radius: 9999px; padding: 0;
 display: flex; align-items: center; justify-content: center;
 background: rgba(255,255,255,0.94); color: var(--ink);
 box-shadow: 0 1px 4px rgba(124,45,71,0.3); cursor: pointer;
 -webkit-tap-highlight-color: transparent;
 }
-.card-link-btn svg { width: 17px; height: 17px; display: block; }
-.card-link-btn .card-link-check { font-size: 18px; font-weight: 900; line-height: 1; }
+.card-link-btn svg { width: 14px; height: 14px; display: block; }
+.card-link-btn .card-link-check { font-size: 15px; font-weight: 900; line-height: 1; }
 .copy-link-btn {
 border: 0; border-radius: 9999px; background: #CCD6EB; color: var(--ink);
 height: 40px; flex-shrink: 0; padding: 0 14px;
