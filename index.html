@@ -10322,7 +10322,8 @@ return '<div class="field">' +
 ? '<input class="input" id="cart-lastfive" aria-label="匯款末五碼" inputmode="numeric" autocomplete="off" maxlength="5" ' +
 'placeholder="請填匯款末五碼" value="' + esc(customer.lastFive) + '" />'
 : "") +
-'<label for="' + (paid? "cart-deposit-amount": "cart-discuss-note") + '" style="display:block;margin-top:14px">' + confirmLabel + (paid? '<span class="req" aria-hidden="true">＊</span>': "") + (depositTotal > 0? '（' + dueLabel + ' ' + money(depositTotal) + '）': "") + '</label>' +
+/* 定金共那段灰藍色，後面加尾款賣貨便貨到付款（Yang 2026-12-20） */
+'<label for="' + (paid? "cart-deposit-amount": "cart-discuss-note") + '" style="display:block;margin-top:14px">' + confirmLabel + (paid? '<span class="req" aria-hidden="true">＊</span>': "") + (depositTotal > 0? (dueLabel === "定金共"? '<span style="color:#5f7d9c">（' + dueLabel + ' ' + money(depositTotal) + '，尾款賣貨便貨到付款）</span>': '（' + dueLabel + ' ' + money(depositTotal) + '）'): "") + '</label>' +
 (paid
 ? '<input class="input' + (depositMismatch? " deposit-mismatch": "") + '" id="cart-deposit-amount" aria-label="' + confirmLabel + '" inputmode="numeric" autocomplete="off" ' +
 'placeholder="請填實際匯款的金額" value="' + esc(customer.depositAmount) + '" />'
@@ -10382,7 +10383,6 @@ var remitRequired = remitDepositTotal(t) > 0;
 /* 姓名、電子郵件、取貨率與匯款資料都等全部一起下單時才出現（Yang 2026-12-18）：
 先看購物車商品，按下單才進入填寫；直接下單則直接進入填寫 */
 var showRemitNote = !checkoutVisible && cart.length > 0 && remitDepositTotal(t) > 0;
-var displayDepositTotal = remitDepositTotal(t);
 var itemsHtml = cart.length === 0
 ? '<p class="empty-cart">購物車是空的，點一張商品貼紙選商品吧。</p>'
 : '<ul style="list-style:none;margin:0;padding:0">' + cart.map(function (item, idx) {
@@ -10480,8 +10480,7 @@ cart.filter(function (i) { return i.boxFee;}).reduce(function (s, i) { return s 
 ? '<p class="total-row small" style="margin:0"><span>宅配運費（整筆一次）</span><span>' + money(t.deliveryFee) + '</span></p>'
 : "") +
 '<p class="total-row" style="margin:0"><span>總金額</span><span class="amount">' + money(t.total) + '</span></p>') +
-(displayDepositTotal > 0
-? '<p class="total-row small"><span>' + remitDueLabel(t) + '（應匯）</span><span>' + money(displayDepositTotal) + '</span></p>': "") +
+/* 購物車底部不放定金共（應匯）那一行（Yang 2026-12-20） */
 (checkoutVisible && remitRequired && customer.remitMode === "discuss"
 ? '<p class="total-row small"><span>匯款待討論（延後/金額調整），私訊確認就可以。</span></p>': "") +
 
