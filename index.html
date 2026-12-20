@@ -3322,7 +3322,7 @@ var DEADLINES = { tbl: "2026-12-20T22:59", gacha: "2027-01-31T22:59",
 rose: "2026-12-23T23:59", btsJapan: "2026-12-23T17:00", eprint: "2027-12-19T23:59"};
 
 var cart = [];
-var customer = { name: "", email: "", lastFive: "", depositAmount: "", remitMode: "paid", pickupCheck: "myship", pickupOrderNo: "", recipient: "", phone: "", address: ""};
+var customer = { name: "", email: "", lastFive: "", depositAmount: "", discussNote: "", remitMode: "paid", pickupCheck: "myship", pickupOrderNo: "", recipient: "", phone: "", address: ""};
 var tblDraft = { artists: [], qtys: {}, sizeQtys: {} };
 var gachaDraft = { rows: [], maxQty: "", note: ""};
 var roseDraft = { tbl: 0, everline: 0 };
@@ -6905,6 +6905,7 @@ var nameInput = root.querySelector(".sync-name");
 var emailInput = root.querySelector(".sync-email");
 var lastFiveInput = root.querySelector("#cart-lastfive");
 var depositAmountInput = root.querySelector("#cart-deposit-amount");
+var discussNoteInput = root.querySelector("#cart-discuss-note");
 var pickupInput = root.querySelector("#cart-pickup-no");
 var recipientInput = root.querySelector("#cart-recipient");
 var phoneInput = root.querySelector("#cart-phone");
@@ -6913,6 +6914,7 @@ if (nameInput) customer.name = nameInput.value;
 if (emailInput) customer.email = emailInput.value;
 if (lastFiveInput) customer.lastFive = lastFiveInput.value;
 if (depositAmountInput) customer.depositAmount = depositAmountInput.value;
+if (discussNoteInput) customer.discussNote = discussNoteInput.value;
 if (pickupInput) customer.pickupOrderNo = pickupInput.value;
 if (recipientInput) customer.recipient = recipientInput.value;
 if (phoneInput) customer.phone = phoneInput.value;
@@ -9975,11 +9977,17 @@ return '<div class="field">' +
 '<button type="button" class="choice" data-remit="paid" aria-pressed="' + paid + '" aria-label="已匯款，填末五碼">已匯款</button>' +
 '<button type="button" class="choice" data-remit="discuss" aria-pressed="' + (!paid) + '" aria-label="待討論（延後/金額調整）">待討論（延後/金額調整）</button>' +
 '</div>' +
-'<input class="input" id="cart-lastfive" aria-label="匯款末五碼" inputmode="numeric" autocomplete="off" maxlength="5" ' +
-'placeholder="' + (paid? "請填匯款末五碼": "待討論，不用填末五碼") + '" value="' + esc(customer.lastFive) + '" />' +
-'<label for="cart-deposit-amount" style="display:block;margin-top:14px">' + confirmLabel + (paid? '<span class="req" aria-hidden="true">＊</span>': "") + (depositTotal > 0? '（' + dueLabel + ' ' + money(depositTotal) + '）': "") + '</label>' +
-'<input class="input' + (depositMismatch? " deposit-mismatch": "") + '" id="cart-deposit-amount" aria-label="' + confirmLabel + '" inputmode="numeric" autocomplete="off" ' +
-'placeholder="' + (paid? "請填實際匯款的金額": "待討論，不用填" + confirmLabel) + '" value="' + esc(customer.depositAmount) + '" />' +
+/* 選待討論：末五碼那格刪掉，下面那格改填需求（Yang 2026-12-20） */
+(paid
+? '<input class="input" id="cart-lastfive" aria-label="匯款末五碼" inputmode="numeric" autocomplete="off" maxlength="5" ' +
+'placeholder="請填匯款末五碼" value="' + esc(customer.lastFive) + '" />'
+: "") +
+'<label for="' + (paid? "cart-deposit-amount": "cart-discuss-note") + '" style="display:block;margin-top:14px">' + confirmLabel + (paid? '<span class="req" aria-hidden="true">＊</span>': "") + (depositTotal > 0? '（' + dueLabel + ' ' + money(depositTotal) + '）': "") + '</label>' +
+(paid
+? '<input class="input' + (depositMismatch? " deposit-mismatch": "") + '" id="cart-deposit-amount" aria-label="' + confirmLabel + '" inputmode="numeric" autocomplete="off" ' +
+'placeholder="請填實際匯款的金額" value="' + esc(customer.depositAmount) + '" />'
+: '<input class="input" id="cart-discuss-note" aria-label="填寫您的需求" autocomplete="off" ' +
+'placeholder="填寫您的需求" value="' + esc(customer.discussNote) + '" />') +
 '<p class="deposit-warning" id="cart-deposit-warning" role="alert" aria-live="polite"' + (depositMismatch? "": " hidden") + '>' +
 (depositMismatch? "您填的金額與" + dueLabel + " " + money(depositTotal) + " 不同，請確認！": "") + '</p>' +
 '</div>';
@@ -10109,7 +10117,7 @@ var overlay = openModal(
 cart.filter(function (i) { return i.boxFee;}).reduce(function (s, i) { return s + i.qty;}, 0) +
 ' 張</span><span></span></p>' +
 '<p class="total-row" style="margin:0;font-size:15px;color:#993955"><span>商品</span><span>' + money(t.total - t.boxFee - t.deliveryFee) + '</span></p>' +
-'<p class="total-row" style="margin:0;font-size:15px;color:#993955"><span>每一單＋A4紙箱</span><span>NT$25</span></p>' +
+'<p class="total-row" style="margin:0;font-size:min(13px,3.5vw);color:#993955;gap:8px;flex-wrap:nowrap"><span style="white-space:nowrap">A4紙盒1盒（A3紙U型對凹放入、A4紙平放）</span><span style="white-space:nowrap">NT$25</span></p>' +
 (t.deliveryFee > 0 ? '<p class="total-row" style="margin:0;font-size:15px;color:#993955"><span>宅配運費（整筆一次）</span><span>' + money(t.deliveryFee) + '</span></p>' : "") +
 '<p class="total-row" style="margin:0;font-size:22px;color:#5f7d9c"><span>總金額</span><span>' + money(t.total) + '</span></p>'
 : (t.deliveryFee > 0
@@ -10198,6 +10206,8 @@ warn.textContent = mismatch? "您填的金額與" + remitDueLabel(ct) + " " + mo
 if (mismatch && wasHidden) warn.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 });
+var discussNoteInput = overlay.querySelector("#cart-discuss-note");
+if (discussNoteInput) discussNoteInput.addEventListener("input", function () { customer.discussNote = discussNoteInput.value;});
 var pickupInput = overlay.querySelector("#cart-pickup-no");
 if (pickupInput) pickupInput.addEventListener("input", function () { customer.pickupOrderNo = pickupInput.value;});
 var recipientInput = overlay.querySelector("#cart-recipient");
@@ -10329,7 +10339,9 @@ depositAmount: confirmDeposit,
 confirmDepositAmount: confirmDeposit,
 remitAmount: confirmDeposit,
 "確認定金金額": confirmDeposit,
-depositNote: remitRequired && customer.remitMode === "discuss"? "待討論": "",
+depositNote: remitRequired && customer.remitMode === "discuss"
+? "待討論" + (customer.discussNote.trim()? "：" + customer.discussNote.trim(): ""): "",
+discussNote: remitRequired && customer.remitMode === "discuss"? customer.discussNote.trim(): "",
 remitMode: remitRequired? customer.remitMode: "",
 pickupCheck: needsPickup? customer.pickupCheck: "",
 pickupOrderNo: needsPickup && customer.pickupCheck === "myship"? customer.pickupOrderNo.trim(): "",
@@ -10352,7 +10364,9 @@ address: totals.hasDelivery? customer.address.trim(): "",
 "宅配掛號收件人": totals.hasDelivery? customer.recipient.trim(): "",
 "宅配掛號電話": totals.hasDelivery? customer.phone.trim(): "",
 "宅配掛號地址": totals.hasDelivery? customer.address.trim(): "",
-note: [neverPickup? "沒使用過賣貨便"
+note: [remitRequired && customer.remitMode === "discuss" && customer.discussNote.trim()
+? "待討論需求：" + customer.discussNote.trim(): "",
+neverPickup? "沒使用過賣貨便"
 : (needsPickup? "賣貨便訂單編號：" + customer.pickupOrderNo.trim(): ""),
 totals.boxFee > 0? "A4紙箱 NT$25（每一單一次；A3 U型對凹放入、A4平放）" : "",
 cart.some(function (i) { return i.newCustomerDeposit; })
