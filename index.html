@@ -2865,6 +2865,15 @@ position: absolute; left: 0; right: 0; height: 72px; padding: 0;
 display: flex; align-items: center;
 }
 .tag-rail-dot { top: 50%;}
+/* 購物車標題左邊放返回鍵（Yang 2026-12-20）：想再加數量、加品項時
+按返回就回到商品頁繼續選，購物車內容保留；跟右上角 X 同一個圓角底色 */
+.cart-back-btn {
+border: 0; border-radius: 9999px; background: #CCD6EB; color: var(--ink);
+height: 40px; flex-shrink: 0; padding: 0 14px 0 10px;
+font-size: 15px; font-weight: 900; white-space: nowrap; cursor: pointer;
+display: inline-flex; align-items: center; gap: 2px;
+}
+.cart-back-btn .chev { font-size: 22px; line-height: 1; }
 </style>
 </head>
 <body>
@@ -7970,8 +7979,8 @@ overlay.querySelector("#success-checkout").addEventListener("click", function ()
 （Yang 2026-12-15：任何商品都不需要此動作）。
 按同意當下，交易說明卡本身立刻像液體一樣縮成圓形，
 不另跳一張、也不讓同意鍵停在原地等（Yang 2026-12-16）；
-變成圓形就馬上在圓裡打勾、周圍出現白色小閃光，
-打勾跟圓停留一秒再結束（Yang 2026-12-20），不等 Apps Script 回覆；
+用一秒縮成球，縮完才在球裡打勾、周圍出現白色小閃光，
+打勾停留一秒再結束（Yang 2026-12-20），不等 Apps Script 回覆；
 送出失敗在打勾前知道就把同一張卡展開回來顯示錯誤，
 打勾結束後才知道就跳回交易說明顯示錯誤、商品放回購物車 */
 var orderMorph = null;
@@ -8065,7 +8074,7 @@ morphFrame(0.28, 0.38, "72px", 1.03, 0.94),
 morphFrame(0.58, 0.72, "46% 54% 58% 42% / 52% 44% 56% 48%", 0.96, 1.05),
 morphFrame(0.82, 1.04, "55% 45% 48% 52% / 45% 55% 45% 55%", 1.05, 0.95),
 morphFrame(1, 1, "50%", 1, 1)
-], { duration: 100, easing: "cubic-bezier(0.55, -0.05, 0.25, 1)", fill: "forwards" });
+], { duration: 1000, easing: "cubic-bezier(0.55, -0.05, 0.25, 1)", fill: "forwards" });
 morph.anim.onfinish = function () {
 if (morph.settled) return;
 morph.morphDone = true;
@@ -8077,16 +8086,16 @@ sheet.style.borderRadius = "50%";
 sheet.style.transform = "scale(1, 1)";
 if (morph.anim) morph.anim.cancel();
 morph.anim = null;
-/* 變成圓形就馬上打勾，不等送出回覆；打勾跟圓停留一秒
+/* 縮成球一秒後才打勾，不等送出回覆；打勾停留一秒
 （Yang 2026-12-20） */
 if (morph.onCircleReady) morph.onCircleReady();
 };
 return morph;
 }
 function finishOrderMorph(morph) {
-/* 卡縮成圓（100ms）就同時打勾，不等送出回覆；
-打勾跟圓停留一秒再消失（Yang 2026-12-20） */
-var wait = Math.max(0, 100 - (Date.now() - morph.startedAt));
+/* 卡先用一秒縮成球，縮完才打勾，不等送出回覆；
+打勾停留一秒再消失（Yang 2026-12-20） */
+var wait = Math.max(0, 1000 - (Date.now() - morph.startedAt));
 setTimeout(function () {
 orderSubmitting = false;
 if (!document.body.contains(morph.overlay)) return;
@@ -8109,7 +8118,7 @@ morph.stage.classList.add("is-on");
 morph.overlay.setAttribute("aria-label", "成功喊單");
 morph.overlay.setAttribute("aria-busy", "false");
 if (orderMorph === morph) orderMorph = null;
-/* 成功喊單：變成圓形同時打勾，打勾跟圓停留一秒再淡出消失
+/* 成功喊單：縮成球一秒後打勾，打勾停留一秒再淡出消失
    （Yang 2026-12-20），沒有叉叉。關之前還原卡片、不走展開回去的動畫 */
 setTimeout(function () {
 if (!document.body.contains(morph.overlay) || modalRoot.firstChild !== morph.overlay) return;
@@ -10145,7 +10154,9 @@ contactFieldsHtml("cart") + deliveryFieldsHtml() + remitHtml +
 }
 var overlay = openModal(
 '<div class="sheet">' +
-'<div class="sheet-head"><div style="flex:1;min-width:0">' +
+'<div class="sheet-head">' +
+'<button type="button" class="cart-back-btn" id="cart-back" aria-label="返回繼續選購"><span class="chev" aria-hidden="true">‹</span>返回</button>' +
+'<div style="flex:1;min-width:0">' +
 '<h2>購物車' + (t.count > 0? '（' + t.count + ' 件）': "") + '</h2>' +
 '</div><button type="button" class="close-btn" data-close aria-label="關閉購物車">✕</button></div>' +
 '<div class="sheet-body">' + checkoutHtml + itemsHtml +
@@ -10178,6 +10189,13 @@ cart.filter(function (i) { return i.boxFee;}).reduce(function (s, i) { return s 
 : "") +
 '</div>', "購物車");
 bindContactFields(overlay);
+/* 返回鍵（Yang 2026-12-20）：先把已填的姓名、信箱、匯款資料存好，
+再關掉購物車回到商品頁繼續加數量、加品項，購物車內容不清空 */
+var cartBackBtn = overlay.querySelector("#cart-back");
+if (cartBackBtn) cartBackBtn.addEventListener("click", function () {
+syncContactFields(overlay);
+closeModal();
+});
 /* 印刷舊客認名字免定金免取貨率：名字填好或舊客資料載入後重算一次 */
 if (checkoutVisible && cart.some(function (i) { return i.newCustomerDeposit; })) {
 var eprintNameInput = overlay.querySelector(".sync-name");
@@ -10320,7 +10338,7 @@ openCart(false);
 });
 
 /* 下單送出：交易說明按同意就把購物車訂單 POST 到 Apps Script，
-同時交易說明卡本身立刻縮成圓，變圓就馬上打勾顯示成功喊單、
+同時交易說明卡本身用一秒縮成球，縮完打勾顯示成功喊單、打勾停留一秒、
 馬上結束並清空購物車，不等回覆、不停在同意鍵等
 （Yang 2026-12-18）；回覆在背景跑，失敗就把商品放回購物車、
 跳回交易說明顯示錯誤 */
@@ -10529,8 +10547,8 @@ throw new Error(orderedChaewon
 if (res.ok === false || !data || data.ok !== true) throw new Error("order submit failed");
 });
 });
-/* 送出一發出去就立刻縮卡，變成圓形就馬上打勾，
-打勾跟圓停留一秒，不等 Apps Script 回覆（Yang 2026-12-20）。
+/* 送出一發出去就立刻縮卡，用一秒縮成球後才打勾，
+打勾停留一秒，不等 Apps Script 回覆（Yang 2026-12-20）。
 回覆在背景繼續跑：成功才記成功喊單；失敗就把商品放回購物車、
 跳回交易說明顯示錯誤，不會默默不見 */
 var morph = null;
@@ -10561,11 +10579,11 @@ if (morph) {
 morph.onCircleReady = function () {
 if (!requestSettled) showOrderSuccess();
 };
-/* 保底：縮圓動畫萬一沒回報完成，也照樣在變圓的時間點打勾，
-打勾跟圓停留一秒 */
+/* 保底：縮圓動畫萬一沒回報完成，也照樣在縮成球一秒的時間點打勾，
+打勾停留一秒 */
 setTimeout(function () {
 if (!requestSettled) showOrderSuccess();
-}, 130);
+}, 1030);
 }
 request.then(function () {
 requestSettled = true;
