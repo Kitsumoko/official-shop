@@ -2,6 +2,111 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8" />
+<!-- 更新不留舊版（Yang 2026-12-21）：每次改這頁，先把 page-version
+改成當下日期時間（例：20261221-1425）。瀏覽器留住的舊頁面、開著
+不關的舊分頁會自己發現新版並換過去，不用手動重刷。客人正在填
+資料或剛操作過就先等，不打斷下單；填完或閒置後才換。 -->
+<meta name="page-version" content="20261221-1425" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="0" />
+<script>
+(function () {
+if (!/(^|\.)github\.io$/.test(window.location.hostname)) return;
+var ownMeta = document.querySelector('meta[name="page-version"]');
+var own = ownMeta ? ownMeta.getAttribute("content") || "" : "";
+var baseTag = null, checking = false, reloaded = false, lastCheck = 0;
+var lastActivity = Date.now();
+["pointerdown", "keydown", "touchstart", "wheel"].forEach(function (type) {
+window.addEventListener(type, function () { lastActivity = Date.now(); }, { passive: true });
+});
+function busy() {
+/* 只看客人自己打字的欄位：下拉選單（月份等）跟程式預填的值本來就
+非空，不能算正在填，不然舊分頁永遠換不了新版 */
+var inputs = document.querySelectorAll("input, textarea");
+for (var i = 0; i < inputs.length; i++) {
+var el = inputs[i], type = (el.getAttribute("type") || "text").toLowerCase();
+if (type === "hidden" || type === "date" || type === "checkbox" ||
+type === "radio" || type === "button" || type === "submit" || type === "file") continue;
+if (el.value && String(el.value).trim() &&
+String(el.value) !== String(el.defaultValue || "")) return true;
+}
+return false;
+}
+var deferSince = 0;
+function reloadToNew(tag, force) {
+if (reloaded) return;
+if (!deferSince) deferSince = Date.now();
+/* 最多等 30 分鐘：閒置滿 1 分鐘還沒換就直接換，舊版不留 */
+var overdue = Date.now() - deferSince > 30 * 60 * 1000 &&
+Date.now() - lastActivity >= 60000;
+if (!force && !overdue && (busy() || Date.now() - lastActivity < 60000)) {
+setTimeout(function () { reloadToNew(tag, false); }, 60000);
+return;
+}
+try {
+if (window.sessionStorage.getItem("jmz-page-reloaded") === tag) return;
+window.sessionStorage.setItem("jmz-page-reloaded", tag);
+} catch (e) {}
+reloaded = true;
+var params = new URLSearchParams(window.location.search);
+params.set("v", tag);
+window.location.replace(window.location.pathname + "?" + params.toString() + window.location.hash);
+}
+function checkStamp() {
+/* 第一次檢查：這頁可能是瀏覽器留住的舊版，只讀最新頁面開頭比版本號 */
+return fetch(window.location.pathname + "?check=" + Date.now(),
+{ cache: "no-store", headers: { Range: "bytes=0-8191" } })
+.then(function (res) {
+if (!res.ok && res.status !== 206) return "";
+if (res.body && res.body.getReader) {
+var reader = res.body.getReader(), decoder = new TextDecoder(), text = "";
+function readMore() {
+return reader.read().then(function (part) {
+if (part.done || text.length > 16384) {
+try { reader.cancel(); } catch (e) {}
+return text;
+}
+text += decoder.decode(part.value, { stream: true });
+return text.indexOf('name="page-version"') >= 0 ? text : readMore();
+});
+}
+return readMore();
+}
+return res.text();
+})
+.then(function (text) {
+var m = String(text || "").match(/name="page-version" content="([0-9A-Za-z._-]+)"/);
+if (m && own && m[1] !== own) reloadToNew(m[1], true);
+})
+.catch(function () {});
+}
+function check(force) {
+var now = Date.now();
+if (checking || reloaded || document.visibilityState === "hidden") return;
+if (!force && now - lastCheck < 30000) return;
+checking = true;
+lastCheck = now;
+fetch(window.location.pathname + "?check=" + now, { method: "HEAD", cache: "no-store" })
+.then(function (res) {
+var tag = res.headers.get("etag") || res.headers.get("last-modified") || "";
+if (!tag) return null;
+if (baseTag === null) { baseTag = tag; return checkStamp(); }
+if (tag !== baseTag) reloadToNew(tag, false);
+return null;
+})
+.catch(function () {})
+.then(function () { checking = false; });
+}
+check(true);
+setInterval(function () { check(false); }, 5 * 60 * 1000);
+document.addEventListener("visibilitychange", function () {
+if (document.visibilityState === "visible") check(false);
+});
+window.addEventListener("pageshow", function (e) { if (e.persisted) check(true); });
+window.addEventListener("focus", function () { check(false); });
+})();
+</script>
 <!-- 畫面固定大小，查詢時不要自己放大（Yang 2026-12-15） -->
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="color-scheme" content="light" />
@@ -11560,7 +11665,6 @@ submitOrder(overlay);
 緞帶繞橘毛子商行一圈飛走、字浮現、照順序點字會亮；只有一點不同，
 蝴蝶結不能進到後台，也不會出現密碼圓。進後台只有查訂單電子郵件格
 打對那串字。這是公開靜態頁，點字順序只比對雜湊值，不是伺服器端驗證。 */
-var PUBLIC_URL = "https://kitsumoko.github.io/jumaozi-shop/";
 /* 蝴蝶結裡面是整頁：後台頁換掉整個畫面，不跳小卡 */
 var ownerUnlocked = false;
 /* 後台圖示顯示旗標（Yang 2026-12-19）：成功進後台就亮著，
