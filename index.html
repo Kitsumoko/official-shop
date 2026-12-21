@@ -12647,19 +12647,21 @@ var overlay = openModal(
 '<div class="iris-form-grid">' +
 '<div class="field"><label for="iris-month">業績月份</label>' +
 '<select class="input" id="iris-month">' +
+'<option value="">不填</option>' +
 monthKeys.map(function (key) {
 return '<option value="' + monthLabel(key) + '"' +
 (key === defaultMonth ? " selected" : "") + '>' + monthFullLabel(key) + '</option>';
 }).join("") + '</select></div>' +
 '<div class="field"><label for="iris-batch">集運批次</label>' +
 '<select class="input" id="iris-batch">' +
-'<option value="">請選集運批次是哪個月</option>' +
+'<option value="">不填</option>' +
 batchOptions.map(function (b) {
 return '<option value="' + esc(b.value) + '"' +
 (b.value === defaultBatch ? " selected" : "") + '>' + esc(b.label) + '</option>';
 }).join("") + '</select></div>' +
 '<div class="field"><label for="iris-company">公司是不是橘毛子</label>' +
 '<select class="input" id="iris-company">' +
+'<option value="">不填</option>' +
 ENTITIES.map(function (e) {
 return '<option value="' + esc(e.match) + '"' +
 (e.match === defaultCompany ? " selected" : "") + '>' + esc(e.match) + '</option>';
@@ -12694,31 +12696,20 @@ var batch = overlay.querySelector("#iris-batch").value;
 var company = overlay.querySelector("#iris-company").value;
 var commonOrderNo = sameOrderNo
 ? overlay.querySelector("#iris-orderno").value.trim() : "";
-var missing = [], firstMissingEl = null;
-function need(el, label) {
-if (el && String(el.value).trim() === "") {
-missing.push(label);
-if (!firstMissingEl) firstMissingEl = el;
-return false;
+/* 這些資料都不要設定成必填（Yang 2026-12-21）：業績月份／
+   集運批次／公司／訂單編號／刷卡成本／單項加收／重量g
+   全部可以留空直接登記，留空就空白送出，不擋、不補 0 */
+function numOrBlank(el) {
+var v = String(el.value).trim();
+return v === "" ? "" : Number(v);
 }
-return true;
-}
-need(overlay.querySelector("#iris-month"), "業績月份");
-need(overlay.querySelector("#iris-batch"), "集運批次");
-need(overlay.querySelector("#iris-company"), "公司");
-if (sameOrderNo) need(overlay.querySelector("#iris-orderno"), "訂單編號");
 var rows = selected.map(function (o, idx) {
 var cardEl = overlay.querySelector('[data-iris-card="' + idx + '"]');
 var surchargeEl = overlay.querySelector('[data-iris-surcharge="' + idx + '"]');
 var weightEl = overlay.querySelector('[data-iris-weight="' + idx + '"]');
-var prefix = selected.length > 1 ? "第" + (idx + 1) + "筆" : "";
-need(cardEl, prefix + "刷卡成本");
-need(surchargeEl, prefix + "單項加收");
-need(weightEl, prefix + "重量g");
 var orderNo = commonOrderNo;
 if (!sameOrderNo) {
 var orderNoEl = overlay.querySelector('[data-iris-orderno="' + idx + '"]');
-need(orderNoEl, prefix + "訂單編號");
 orderNo = orderNoEl.value.trim();
 }
 return {
@@ -12742,19 +12733,13 @@ purchase: "已購買", "購買情況": "已購買",
 registerPurchased: true, websiteRowAction: "grey",
 greyWebsiteRow: true, deleteWebsiteRow: false,
 performanceMonth: month, "業績月份": month,
-cardCost: Number(cardEl.value), "刷卡成本": Number(cardEl.value),
-itemSurcharge: Number(surchargeEl.value), "單項加收": Number(surchargeEl.value),
-weightG: Number(weightEl.value), "重量g": Number(weightEl.value),
+cardCost: numOrBlank(cardEl), "刷卡成本": numOrBlank(cardEl),
+itemSurcharge: numOrBlank(surchargeEl), "單項加收": numOrBlank(surchargeEl),
+weightG: numOrBlank(weightEl), "重量g": numOrBlank(weightEl),
 batch: batch, "集運批次": batch,
 company: company, "公司": company
 };
 });
-if (missing.length) {
-errEl.textContent = "缺：" + missing.join("、") + "，填好再按確認。";
-errEl.hidden = false;
-if (firstMissingEl) firstMissingEl.focus();
-return;
-}
 errEl.hidden = true;
 /* 空間預覽不真的寫銷售清單（跟下單、扭蛋同一套）：
    正式官網按下去才會加進 IRIS總表 */
