@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261221-1449" />
+<meta name="page-version" content="20261221-1511" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -332,13 +332,13 @@ transform: translateY(-50%); transform-origin: center; will-change: transform, t
 .grid.slide-down { animation: grid-slide-down 0.45s ease;}
 .grid {
 display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-gap: 18px 14px; margin: 18px auto 0; max-width: 680px;
+gap: 12px 10px; margin: 18px auto 0; max-width: 680px;
 }
-@media (min-width: 640px) {.grid { gap: 22px;}}
+@media (min-width: 640px) {.grid { gap: 14px;}}
 .sticker-card {
 position: relative; display: flex; flex-direction: column; align-items: stretch;
 text-align: left; background: var(--cream); color: var(--ink);
-border: 0; border-radius: 20px; padding: 16px 14px 0; overflow: hidden;
+border: 0; border-radius: 10px; padding: 16px 14px 0; overflow: hidden;
 box-shadow: 0 14px 30px rgba(124,45,71,0.18);
 min-width: 0; width: 100%;
 transition: transform 0.3s cubic-bezier(0.3,1.3,0.4,1), box-shadow 0.3s ease;
@@ -358,7 +358,7 @@ transition: transform 0.3s cubic-bezier(0.3,1.3,0.4,1), box-shadow 0.3s ease;
 .sticker-card[data-entry="bts-japan"] { background: #e3e9f7;}
 .card-img {
 position: relative; width: 100%; aspect-ratio: 1 / 1; flex: none; overflow: hidden;
-border: 0; border-radius: 14px; display: block; margin-top: 12px; margin-bottom: 14px;
+border: 0; border-radius: 8px; display: block; margin-top: 12px; margin-bottom: 14px;
 }
 /* 商品圖置中完整顯示、不裁切（Yang 2026-12-16） */
 .card-img { background: #fff; }
@@ -1293,13 +1293,13 @@ transform: translateY(-50%); transform-origin: center; will-change: transform, t
 .grid.slide-down { animation: grid-slide-down 0.45s ease;}
 .grid {
 display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-gap: 18px 14px; margin: 18px auto 0; max-width: 680px;
+gap: 12px 10px; margin: 18px auto 0; max-width: 680px;
 }
-@media (min-width: 640px) {.grid { gap: 22px;}}
+@media (min-width: 640px) {.grid { gap: 14px;}}
 .sticker-card {
 position: relative; display: flex; flex-direction: column; align-items: stretch;
 text-align: left; background: var(--cream); color: var(--ink);
-border: 0; border-radius: 20px; padding: 16px 14px 0; overflow: hidden;
+border: 0; border-radius: 10px; padding: 16px 14px 0; overflow: hidden;
 box-shadow: 0 14px 30px rgba(124,45,71,0.18);
 min-width: 0; width: 100%;
 transition: transform 0.3s cubic-bezier(0.3,1.3,0.4,1), box-shadow 0.3s ease;
@@ -1319,7 +1319,7 @@ transition: transform 0.3s cubic-bezier(0.3,1.3,0.4,1), box-shadow 0.3s ease;
 .sticker-card[data-entry="bts-japan"] { background: #e3e9f7;}
 .card-img {
 position: relative; width: 100%; aspect-ratio: 1 / 1; flex: none; overflow: hidden;
-border: 0; border-radius: 14px; display: block; margin-top: 12px; margin-bottom: 14px;
+border: 0; border-radius: 8px; display: block; margin-top: 12px; margin-bottom: 14px;
 }
 /* 商品圖置中完整顯示、不裁切（Yang 2026-12-16） */
 .card-img { background: #fff; }
@@ -3151,6 +3151,27 @@ body.gacha-mode .wrap { min-height: 0; }
 .gacha-want-line { margin: 6px 0 0; font-size: 15px; font-weight: 700; line-height: 1.7; color: var(--dim); overflow-wrap: anywhere; }
 .gacha-want-line b { color: var(--pine-deep); }
 @media (prefers-reduced-motion: reduce) { .gate-circle.shake { animation: none; } }
+
+/* 待購買加到 IRIS總表（Yang 2026-12-21）：勾選卡片、底部按鈕、
+   加之前先確認業績月份／刷卡成本／單項加收／重量g／集運批次／
+   公司／訂單編號的表單 */
+.order-card.add-selected { outline: 3px solid var(--ink); outline-offset: -1px; }
+.add-iris-hint { font-size: 14px; font-weight: 700; color: var(--dim); line-height: 1.7; margin: 0 0 12px; }
+/* 登記已購買（Yang 2026-12-21）：選取後統計總數跟按鈕固定在
+   底部看得到，清單在中間捲，不會被推到畫面外 */
+.add-iris-sheet .sheet-body { flex: 1 1 auto; min-height: 0; }
+.selected-total { margin: 0 0 10px; font-size: 16px; font-weight: 900; line-height: 1.7; color: var(--pine-deep); overflow-wrap: anywhere; }
+.iris-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+@media (max-width: 520px) { .iris-form-grid { grid-template-columns: 1fr; } }
+.iris-item { background: #fff; border: 1px solid var(--border); border-radius: 18px; padding: 14px 16px; margin-top: 12px; }
+.iris-item .order-name { font-weight: 900; color: var(--pine-deep); }
+.iris-item .order-product { font-weight: 700; line-height: 1.6; margin-top: 2px; overflow-wrap: anywhere; }
+.iris-item .order-meta { font-size: 13px; font-weight: 700; color: var(--dim); line-height: 1.9; overflow-wrap: anywhere; }
+.iris-num-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; }
+.iris-num-grid .field { min-width: 0; }
+.iris-num-grid .input { padding: 10px 8px; text-align: center; }
+.iris-error { color: #c81e1e; font-weight: 900; font-size: 15px; line-height: 1.7; margin: 14px 0 0; overflow-wrap: anywhere; }
+.iris-success { font-size: 17px; font-weight: 900; color: var(--pine-deep); line-height: 1.8; margin: 14px 0 0; }
 </style>
 </head>
 <body>
@@ -5351,7 +5372,12 @@ cost: ["銷貨成本", "成本"],
 profit: ["稅前淨利", "淨利"],
 verify: ["對帳狀態", "待對帳"],
 review: ["審核狀態", "待審核"],
-tracking: ["配送編號", "物流編號", "快遞編號"]
+tracking: ["配送編號", "物流編號", "快遞編號"],
+/* 單項加收（Yang 2026-12-21）：表頭由「單項加收總額」改成「單項加收」，
+系統照新表頭認，舊寫法留著當退回，還沒改名的表也讀得到 */
+itemSurcharge: ["單項加收", "單項加收總額"],
+cardCost: ["刷卡成本"],
+weight: ["重量g", "重量"]
 };
 function mapColumns(headerRow) {
 var map = {};
@@ -5658,7 +5684,10 @@ source: source || "orders", historyMark: get("historyMark"),
 sameOrderShipped: sameOrderShipped,
 cost: getHas("cost") ? getNum("cost") : null,
 profit: getHas("profit") ? getNum("profit") : null,
-verify: get("verify"), review: get("review"), tracking: get("tracking")
+verify: get("verify"), review: get("review"), tracking: get("tracking"),
+cardCost: getHas("cardCost") ? getNum("cardCost") : null,
+itemSurcharge: getHas("itemSurcharge") ? getNum("itemSurcharge") : null,
+weight: getHas("weight") ? getNum("weight") : null
 });
 }
 /* 同一批在同一個表寫兩份時，只留有對外寄出時間的那份：
@@ -6843,10 +6872,14 @@ company: "", special: "",
 purchase: "已喊單尚未購買", ship: "", status: "已喊單尚未購買", pickup: "",
 orderNo: String(pick(["orderNo", "訂單編號", "官網訂單編號", "橘毛子訂單編號"]) || ""),
 lastFive: "", originalTotal: 0, pickupRate: "",
-month: parseMonthText(String(pick(["month", "歸屬月份", "月份"]) || "")),
+month: parseMonthText(String(pick(["month", "業績月份", "歸屬月份", "月份"]) || "")),
 segment: "", segmentClosed: false, segmentOut: false,
 source: "website", historyMark: "", sameOrderShipped: false,
-cost: null, profit: null, verify: "", review: "", tracking: ""
+cost: null, profit: null, verify: "", review: "", tracking: "",
+cardCost: pick(["cardCost", "刷卡成本"]) === "" ? null : num(["cardCost", "刷卡成本"]),
+itemSurcharge: pick(["itemSurcharge", "單項加收", "單項加收總額"]) === ""
+? null : num(["itemSurcharge", "單項加收", "單項加收總額"]),
+weight: pick(["weight", "重量g", "重量"]) === "" ? null : num(["weight", "重量g", "重量"])
 };
 }
 function websiteRowsFromPayload(payload) {
@@ -7387,20 +7420,20 @@ blob.className = "flip-blob";
 blob.setAttribute("aria-hidden", "true");
 placeFixed(blob, fromRect);
 blob.style.backgroundColor = opening ? cardBg : sheetBg;
-blob.style.borderRadius = opening ? "20px" : "26px";
+blob.style.borderRadius = opening ? "10px" : "26px";
 blob.style.boxShadow = opening ?
 "0 14px 30px rgba(124,45,71,0.18)" : "0 24px 60px rgba(124,45,71,0.18)";
 overlay.insertBefore(blob, sheet);
 anims.push(blob.animate([
 rectFrame(fromRect, {
-borderRadius: opening ? "20px" : "26px",
+borderRadius: opening ? "10px" : "26px",
 backgroundColor: opening ? cardBg : sheetBg,
 boxShadow: opening ? "0 14px 30px rgba(124,45,71,0.18)" : "0 24px 60px rgba(124,45,71,0.18)",
 transform: "scale(1, 1)"
 }),
 { offset: 0.55, transform: "scale(1.012, 0.988)" },
 rectFrame(toRect, {
-borderRadius: opening ? "26px" : "20px",
+borderRadius: opening ? "26px" : "10px",
 backgroundColor: opening ? sheetBg : cardBg,
 boxShadow: opening ? "0 24px 60px rgba(124,45,71,0.18)" : "0 14px 30px rgba(124,45,71,0.18)",
 transform: "scale(1, 1)"
@@ -7491,17 +7524,17 @@ var footClone = cardFoot.cloneNode(true);
 footClone.className = "card-foot flip-clone flip-clone-foot";
 footClone.removeAttribute("id");
 placeFixed(footClone, footFrom);
-footClone.style.borderRadius = opening ? "0 0 20px 20px" : "0 0 26px 26px";
+footClone.style.borderRadius = opening ? "0 0 10px 10px" : "0 0 26px 26px";
 footClone.style.opacity = opening ? "1" : "0";
 layer.appendChild(footClone);
 anims.push(footClone.animate([
 rectFrame(footFrom, {
-borderRadius: opening ? "0 0 20px 20px" : "0 0 26px 26px",
+borderRadius: opening ? "0 0 10px 10px" : "0 0 26px 26px",
 opacity: opening ? 1 : 0
 }),
 { offset: opening ? 0.62 : 0.38, opacity: opening ? 1 : 1 },
 rectFrame(footTo, {
-borderRadius: opening ? "0 0 26px 26px" : "0 0 20px 20px",
+borderRadius: opening ? "0 0 26px 26px" : "0 0 10px 10px",
 opacity: opening ? 0 : 1
 })
 ], { duration: ms, easing: ease, fill: "forwards" }));
@@ -12494,18 +12527,410 @@ if (/韓國|^韓|KR/i.test(name)) return "KR";
 if (/美國|^美|US/i.test(name)) return "US";
 return "";
 }
+/* 待購買按下去加到 IRIS總表（Yang 2026-12-21）：在待購買明細勾選
+   要加的筆（可以一次勾多筆，同一單的幾筆一起加），按下面
+   「加到 IRIS總表」之後先跳確認表單，Yang 確認過才送出：
+   業績月份（下拉選單）、刷卡成本多少、單項加收、重量大概幾g、
+   集運批次是哪個月（下拉選單）、公司是不是橘毛子、訂單編號多少。
+   業績月份／集運批次／公司整批選一次，刷卡成本／單項加收／重量g
+   每一筆各自填，訂單編號同一單共用一格、各筆不同才逐筆填。
+   送出 POST 到同一個 Apps Script 接收端 action=addToIris，接收端要：
+   照 IRIS總表表頭找欄位（欄位移動也照表頭，不照固定位置；
+   單項加收照新表頭寫，表還沒改名時寫舊表頭單項加收總額那一欄），
+   把每一筆加進 IRIS總表，購買情況寫已購買。登記已購買後這幾筆
+   從待購買刪掉；官網下單表同一筆購買情況改已購買、整行變灰
+   （整列背景改灰色），不要刪行（Yang 2026-12-21，送出帶
+   websiteRowAction:"grey"、greyWebsiteRow:true、
+   deleteWebsiteRow:false，接收端回 greyed:變灰筆數）；同一筆已經在 IRIS總表（照橘毛子訂單
+   編號＋商品對，或銷售清單本來就有的列）就更新那一列確認過的
+   欄位，不要再加一筆重複的。寫好回
+   { ok:true, action:"addToIris", added:新增筆數, updated:更新筆數 }，
+   前台收到確認才顯示加好了；沒寫進去回 { ok:false, error:"原因" }，
+   前台把原因顯示出來、表單留著可以改完再送，不先跳成功 */
+function irisMonthOptions() {
+var seen = {}, keys = [];
+function add(key) {
+if (key && /^\d{4}-\d{2}$/.test(key) && !seen[key]) { seen[key] = true; keys.push(key); }
+}
+monthGroups().forEach(function (g) { add(g.key); });
+uploadedOrders.forEach(function (o) { add(o.month); });
+var cur = currentMonthKey();
+for (var i = -3; i <= 15; i++) add(shiftMonthKey(cur, i));
+keys.sort();
+return keys;
+}
+function irisBatchOptions() {
+/* 集運批次選項照 IRIS總表集運批次欄出現順序（Yang 2026-12-21
+   下拉選單選哪個月）：賣貨便編號不是批次，不放進選單；
+   還沒建的批次補上接下來幾個月的月份可以選新批次 */
+var seen = {}, options = [];
+uploadedOrders.forEach(function (o) {
+var b = String(o.batch || "").trim();
+if (!b || seen[b] || /^CM\d/i.test(b) || b.length > 40) return;
+if (b === "即將賣貨便出貨" || b === "即將出貨") return;
+seen[b] = true;
+options.push({ value: b, label: b });
+});
+var cur = currentMonthKey();
+for (var i = -1; i <= 12; i++) {
+var key = shiftMonthKey(cur, i);
+var value = monthLabel(key);
+if (!seen[value]) {
+seen[value] = true;
+options.push({ value: value, label: monthFullLabel(key) + "（新批次）" });
+}
+}
+return options;
+}
+function openAddToIrisForm(selected) {
+var monthKeys = irisMonthOptions();
+var defaultMonth = selected[0].month && monthKeys.indexOf(selected[0].month) !== -1
+? selected[0].month : currentMonthKey();
+var batchOptions = irisBatchOptions();
+var defaultBatch = "";
+selected.forEach(function (o) {
+if (!defaultBatch && o.batch && batchOptions.some(function (b) {
+return b.value === o.batch;
+})) defaultBatch = o.batch;
+});
+var defaultCompany = "橘毛子";
+selected.forEach(function (o) {
+ENTITIES.forEach(function (e) {
+if (o.company && o.company.indexOf(e.match) !== -1) defaultCompany = e.match;
+});
+});
+var orderNos = selected.map(function (o) { return String(o.orderNo || "").trim(); });
+var sameOrderNo = orderNos.every(function (no) { return no === orderNos[0]; });
+function numValue(v) { return v == null ? "" : String(v); }
+var itemsHtml = selected.map(function (o, idx) {
+var amounts = [];
+if (o.unit) amounts.push("單價 " + money(Math.round(o.unit)));
+if (o.qty) amounts.push("數量 " + o.qty);
+if (orderFinal(o)) amounts.push("最終金額 " + money(Math.round(orderFinal(o))));
+if (o.paid) amounts.push("已匯款 " + money(Math.round(o.paid)));
+return '<div class="iris-item">' +
+'<div class="order-name">' + esc(o.name || o.email || "（未填匿名）") + '</div>' +
+'<div class="order-product">' + esc(o.product) + '</div>' +
+(amounts.length ? '<div class="order-meta">' + amounts.join("・") + '</div>' : "") +
+'<div class="iris-num-grid">' +
+'<div class="field"><label for="iris-card-' + idx + '">刷卡成本</label>' +
+'<input class="input" id="iris-card-' + idx + '" data-iris-card="' + idx + '"' +
+' type="number" inputmode="decimal" min="0" step="any" placeholder="多少"' +
+' value="' + esc(numValue(o.cardCost)) + '" /></div>' +
+'<div class="field"><label for="iris-surcharge-' + idx + '">單項加收</label>' +
+'<input class="input" id="iris-surcharge-' + idx + '" data-iris-surcharge="' + idx + '"' +
+' type="number" inputmode="decimal" min="0" step="any" placeholder="多少"' +
+' value="' + esc(numValue(o.itemSurcharge)) + '" /></div>' +
+'<div class="field"><label for="iris-weight-' + idx + '">重量g</label>' +
+'<input class="input" id="iris-weight-' + idx + '" data-iris-weight="' + idx + '"' +
+' type="number" inputmode="decimal" min="0" step="any" placeholder="大概幾g"' +
+' value="' + esc(numValue(o.weight)) + '" /></div>' +
+'</div>' +
+(sameOrderNo ? "" :
+'<div class="field"><label for="iris-orderno-' + idx + '">訂單編號</label>' +
+'<input class="input" id="iris-orderno-' + idx + '" data-iris-orderno="' + idx + '"' +
+' placeholder="訂單編號多少" value="' + esc(orderNos[idx]) + '" /></div>') +
+'</div>';
+}).join("");
+var selectedQty = selected.reduce(function (sum, o) { return sum + (o.qty || 1); }, 0);
+var selectedFinal = selected.reduce(function (sum, o) { return sum + orderFinal(o); }, 0);
+var selectedPaid = selected.reduce(function (sum, o) { return sum + (o.paid || 0); }, 0);
+var overlay = openModal(
+'<div class="sheet add-iris-sheet">' +
+'<div class="sheet-head"><h2>登記已購買（' + selected.length + ' 筆）</h2>' +
+'<button type="button" class="close-btn" data-close aria-label="關閉">✕</button></div>' +
+'<div class="sheet-body" id="iris-form-body">' +
+'<p class="selected-total">已選取 ' + selected.length + ' 筆・數量共 ' + selectedQty +
+'・最終金額總額 ' + money(Math.round(selectedFinal)) +
+(selectedPaid ? '・已匯款總額 ' + money(Math.round(selectedPaid)) : "") + '</p>' +
+'<p class="add-iris-hint">登記之前先確認下面幾項，確認好按「確認登記已購買」才會加到 IRIS總表；登記後這幾筆從待購買刪掉，官網下單表同一筆整行變灰、不刪行。</p>' +
+'<div class="iris-form-grid">' +
+'<div class="field"><label for="iris-month">業績月份</label>' +
+'<select class="input" id="iris-month">' +
+monthKeys.map(function (key) {
+return '<option value="' + monthLabel(key) + '"' +
+(key === defaultMonth ? " selected" : "") + '>' + monthFullLabel(key) + '</option>';
+}).join("") + '</select></div>' +
+'<div class="field"><label for="iris-batch">集運批次</label>' +
+'<select class="input" id="iris-batch">' +
+'<option value="">請選集運批次是哪個月</option>' +
+batchOptions.map(function (b) {
+return '<option value="' + esc(b.value) + '"' +
+(b.value === defaultBatch ? " selected" : "") + '>' + esc(b.label) + '</option>';
+}).join("") + '</select></div>' +
+'<div class="field"><label for="iris-company">公司是不是橘毛子</label>' +
+'<select class="input" id="iris-company">' +
+ENTITIES.map(function (e) {
+return '<option value="' + esc(e.match) + '"' +
+(e.match === defaultCompany ? " selected" : "") + '>' + esc(e.match) + '</option>';
+}).join("") + '</select></div>' +
+(sameOrderNo
+? '<div class="field"><label for="iris-orderno">訂單編號</label>' +
+'<input class="input" id="iris-orderno" placeholder="訂單編號多少"' +
+' value="' + esc(orderNos[0]) + '" /></div>'
+: "") +
+'</div>' + itemsHtml +
+'<p class="iris-error" id="iris-error" role="alert" hidden></p>' +
+'</div>' +
+'<div class="sheet-foot"><div class="foot-btns">' +
+'<button type="button" class="big-btn soft" id="iris-back">回待購買</button>' +
+'<button type="button" class="big-btn" id="iris-submit">確認登記已購買</button>' +
+'</div></div></div>', "登記已購買");
+var errEl = overlay.querySelector("#iris-error");
+var submitBtn = overlay.querySelector("#iris-submit");
+var backBtn = overlay.querySelector("#iris-back");
+backBtn.addEventListener("click", function () {
+detailModal("待購買", unpurchasedStat().rows);
+});
+/* 同一張表單重送帶同一個識別碼，接收端照這個碼去重，
+   回應遺失再送也不會加出兩筆 */
+var clientAddId = "iris-" + Date.now().toString(36) + "-" +
+Math.random().toString(36).slice(2, 10);
+var submitting = false;
+submitBtn.addEventListener("click", function () {
+if (submitting) return;
+var month = overlay.querySelector("#iris-month").value;
+var batch = overlay.querySelector("#iris-batch").value;
+var company = overlay.querySelector("#iris-company").value;
+var commonOrderNo = sameOrderNo
+? overlay.querySelector("#iris-orderno").value.trim() : "";
+var missing = [], firstMissingEl = null;
+function need(el, label) {
+if (el && String(el.value).trim() === "") {
+missing.push(label);
+if (!firstMissingEl) firstMissingEl = el;
+return false;
+}
+return true;
+}
+need(overlay.querySelector("#iris-month"), "業績月份");
+need(overlay.querySelector("#iris-batch"), "集運批次");
+need(overlay.querySelector("#iris-company"), "公司");
+if (sameOrderNo) need(overlay.querySelector("#iris-orderno"), "訂單編號");
+var rows = selected.map(function (o, idx) {
+var cardEl = overlay.querySelector('[data-iris-card="' + idx + '"]');
+var surchargeEl = overlay.querySelector('[data-iris-surcharge="' + idx + '"]');
+var weightEl = overlay.querySelector('[data-iris-weight="' + idx + '"]');
+var prefix = selected.length > 1 ? "第" + (idx + 1) + "筆" : "";
+need(cardEl, prefix + "刷卡成本");
+need(surchargeEl, prefix + "單項加收");
+need(weightEl, prefix + "重量g");
+var orderNo = commonOrderNo;
+if (!sameOrderNo) {
+var orderNoEl = overlay.querySelector('[data-iris-orderno="' + idx + '"]');
+need(orderNoEl, prefix + "訂單編號");
+orderNo = orderNoEl.value.trim();
+}
+return {
+name: o.name || "", "Line社群名": o.name || "",
+email: o.email || "", "Email": o.email || "",
+product: o.product || "", "商品🔗": o.product || "",
+qty: o.qty || 1, "總數": o.qty || 1,
+unit: o.unit || 0, "單價🇹🇼": o.unit || 0,
+paid: o.paid || 0, "已匯款🇹🇼": o.paid || 0,
+final: orderFinal(o), "最終金額": orderFinal(o),
+unpaid: orderUnpaid(o), "買家未付-賣貨便": orderUnpaid(o),
+second: o.second || 0, "二補": o.second || 0,
+lastFive: o.lastFive || "", "匯款末五碼": o.lastFive || "",
+pickupRate: o.pickupRate || "", "取貨率": o.pickupRate || "",
+special: o.special || "", "特殊出貨方式": o.special || "",
+source: o.source || "",
+websiteOrderNo: String(o.orderNo || "").trim(),
+"橘毛子訂單編號": String(o.orderNo || "").trim(),
+orderNo: orderNo, "訂單編號與備註": orderNo,
+purchase: "已購買", "購買情況": "已購買",
+registerPurchased: true, websiteRowAction: "grey",
+greyWebsiteRow: true, deleteWebsiteRow: false,
+performanceMonth: month, "業績月份": month,
+cardCost: Number(cardEl.value), "刷卡成本": Number(cardEl.value),
+itemSurcharge: Number(surchargeEl.value), "單項加收": Number(surchargeEl.value),
+weightG: Number(weightEl.value), "重量g": Number(weightEl.value),
+batch: batch, "集運批次": batch,
+company: company, "公司": company
+};
+});
+if (missing.length) {
+errEl.textContent = "缺：" + missing.join("、") + "，填好再按確認。";
+errEl.hidden = false;
+if (firstMissingEl) firstMissingEl.focus();
+return;
+}
+errEl.hidden = true;
+/* 空間預覽不真的寫銷售清單（跟下單、扭蛋同一套）：
+   正式官網按下去才會加進 IRIS總表 */
+if (!/\.github\.io$/.test(location.hostname) ||
+typeof ORDER_ENDPOINT !== "string" || !ORDER_ENDPOINT) {
+errEl.textContent = "預覽模式不會真的登記，正式官網按「確認登記已購買」才會加到 IRIS總表。";
+errEl.hidden = false;
+return;
+}
+submitting = true;
+submitBtn.disabled = true;
+backBtn.disabled = true;
+submitBtn.textContent = "登記中…";
+var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 25000) : null;
+var opts = { method: "POST", cache: "no-store",
+headers: { "Content-Type": "text/plain;charset=utf-8" },
+body: JSON.stringify({ action: "addToIris", pv: PAGE_VERSION,
+clientAddId: clientAddId, registerPurchased: true, purchase: "已購買",
+websiteRowAction: "grey", greyWebsiteRow: true, deleteWebsiteRow: false,
+rows: rows }) };
+if (ctrl) opts.signal = ctrl.signal;
+fetch(ORDER_ENDPOINT, opts).then(function (res) {
+if (timer) clearTimeout(timer);
+return res.text().then(function (raw) {
+var data = null;
+try { data = JSON.parse(raw); } catch (e) { data = null; }
+var confirmed = !!(data && data.ok === true &&
+(data.action === "addToIris" || Number(data.added) > 0 ||
+Number(data.updated) > 0 || Number(data.written) > 0 ||
+data.written === true));
+if (res.ok === false || !confirmed) {
+var reason = data && (data.error || data.message)
+? String(data.error || data.message)
+: (data && data.ok === true
+? "接收端沒有確認寫進 IRIS總表"
+: "接收端沒有回覆（HTTP " + res.status + "）");
+throw new Error(reason);
+}
+return data;
+});
+}).then(function (data) {
+/* 接收端確認寫進去才顯示登記好了；登記已購買的幾筆先從
+   待購買刪掉（銷售清單列也先改已購買、官網列先拿掉），
+   再重讀官網下單表跟銷售清單，數字照表裡的算。官網下單表
+   同一筆由接收端整行變灰、不刪行 */
+selected.forEach(function (o) { o.purchase = "已購買"; });
+if (state.pendingReview) {
+if (state.pendingReview.unpurchasedRows) {
+state.pendingReview.unpurchasedRows =
+state.pendingReview.unpurchasedRows.filter(function (o) {
+return selected.indexOf(o) === -1;
+});
+}
+if (state.pendingReview.rows) {
+state.pendingReview.rows = state.pendingReview.rows.filter(function (o) {
+return selected.indexOf(o) === -1;
+});
+state.pendingReview.count = state.pendingReview.rows.length;
+}
+if (state.pendingReview.unpurchasedCount != null &&
+state.pendingReview.unpurchasedRows) {
+state.pendingReview.unpurchasedCount =
+state.pendingReview.unpurchasedRows.length;
+}
+}
+updatePendingReviewRows();
+/* 官網下單整行變灰要接收端回 greyed 筆數才算完成（Yang
+   2026-12-21）：沒回或筆數不夠就不先說變灰好了 */
+var websiteSelected = selected.filter(function (o) {
+return o.source === "website";
+}).length;
+var greyedRaw = !data ? null
+: data.greyed != null ? data.greyed
+: data.greyedCount != null ? data.greyedCount
+: data.grayed != null ? data.grayed
+: data.grayedCount != null ? data.grayedCount : null;
+var greyedCount = greyedRaw === true ? websiteSelected : Number(greyedRaw);
+var greyNote = !websiteSelected ? ""
+: greyedRaw != null && greyedCount >= websiteSelected
+? "官網下單表同一筆整行變灰、不刪行。"
+: "官網下單表整行變灰還沒確認到（已確認 " +
+(greyedRaw != null && isFinite(greyedCount) ? greyedCount : 0) +
+"／" + websiteSelected + " 筆），那幾行先不要刪。";
+var bodyEl = overlay.querySelector("#iris-form-body");
+bodyEl.innerHTML = '<p class="iris-success">已登記已購買（' +
+selected.length + ' 筆），已加到 IRIS總表，待購買已刪掉這幾筆。' +
+greyNote + '</p>';
+submitBtn.hidden = true;
+backBtn.disabled = false;
+backBtn.textContent = "回待購買清單";
+ensurePendingReview(true);
+loadOrdersCsv(true).then(function () {
+if (dataEl.isConnected) renderData();
+});
+}).catch(function (err) {
+submitting = false;
+submitBtn.disabled = false;
+backBtn.disabled = false;
+submitBtn.textContent = "確認登記已購買";
+var reason = String(err && err.message || "");
+errEl.textContent = "沒有登記進去" + (reason ? "：" + reason : "") +
+"。填的都還留著，改好再按一次確認。";
+errEl.hidden = false;
+});
+});
+}
 function detailModal(label, rows) {
+var shown = rows.slice(0, 100);
 var body = rows.length
-? '<div class="order-list">' + rows.slice(0, 100).map(function (o) {
+? '<div class="order-list">' + shown.map(function (o) {
 return orderCardHtml(o, false);
 }).join("") + '</div>' +
 (rows.length > 100 ? '<p class="owner-note">共 ' + rows.length + ' 筆，先顯示前 100 筆</p>' : "")
 : '<p class="owner-note">目前沒有</p>';
-openModal(
-'<div class="sheet">' +
+/* 待購買選取後登記已購買（Yang 2026-12-21）：勾要登記的筆，
+   下面固定顯示統計總數（筆數、數量共、最終金額總額、已匯款
+   總額）跟「登記已購買」按鈕；按下去先確認業績月份等幾項，
+   確認好才加到 IRIS總表，登記後從待購買刪掉，官網下單表
+   同一筆整行變灰、不刪行 */
+var addHint = label === "待購買" && rows.length
+? '<p class="add-iris-hint">勾選要登記已購買的筆，可以一次勾多筆；' +
+'選取後下面會統計總數，按「登記已購買」會先跟你確認業績月份、' +
+'刷卡成本、單項加收、重量g、集運批次、公司、訂單編號，' +
+'確認好才加到 IRIS總表。</p>'
+: "";
+var addFoot = addHint
+? '<div class="sheet-foot"><p class="selected-total" id="selected-total" ' +
+'aria-live="polite">已選取 0 筆・數量共 0・最終金額總額 NT$0</p>' +
+'<button type="button" class="big-btn" ' +
+'id="add-to-iris" disabled>勾選後登記已購買</button></div>'
+: "";
+var overlay = openModal(
+'<div class="sheet' + (addFoot ? " add-iris-sheet" : "") + '">' +
 '<div class="sheet-head"><h2>' + esc(label) + '（' + rows.length + ' 筆）</h2>' +
 '<button type="button" class="close-btn" data-close aria-label="關閉">✕</button></div>' +
-'<div class="sheet-body">' + body + '</div></div>', label);
+'<div class="sheet-body">' + addHint + body + '</div>' +
+addFoot + '</div>', label);
+if (!addFoot) return;
+var addBtn = overlay.querySelector("#add-to-iris");
+var totalEl = overlay.querySelector("#selected-total");
+var cards = overlay.querySelectorAll(".order-card");
+function selectedRows() {
+var picked = [];
+cards.forEach(function (card, idx) {
+var box = card.querySelector("[data-select-order]");
+if (box && box.checked && shown[idx]) picked.push(shown[idx]);
+});
+return picked;
+}
+function syncAddBtn() {
+var picked = selectedRows();
+cards.forEach(function (card) {
+var box = card.querySelector("[data-select-order]");
+card.classList.toggle("add-selected", !!(box && box.checked));
+});
+var qtyTotal = picked.reduce(function (sum, o) { return sum + (o.qty || 1); }, 0);
+var finalTotal = picked.reduce(function (sum, o) { return sum + orderFinal(o); }, 0);
+var paidTotal = picked.reduce(function (sum, o) { return sum + (o.paid || 0); }, 0);
+totalEl.textContent = "已選取 " + picked.length + " 筆・數量共 " + qtyTotal +
+"・最終金額總額 " + money(Math.round(finalTotal)) +
+(paidTotal ? "・已匯款總額 " + money(Math.round(paidTotal)) : "");
+addBtn.disabled = !picked.length;
+addBtn.textContent = picked.length
+? "登記已購買（" + picked.length + " 筆）"
+: "勾選後登記已購買";
+}
+cards.forEach(function (card) {
+var box = card.querySelector("[data-select-order]");
+if (box) box.addEventListener("change", syncAddBtn);
+});
+addBtn.addEventListener("click", function () {
+var picked = selectedRows();
+if (picked.length) openAddToIrisForm(picked);
+});
+syncAddBtn();
 }
 function perfRowHtml(g) {
 var profitKnown = g.profit != null;
@@ -13255,6 +13680,10 @@ updateTodayStatsCard();
 要回傳這兩種列、每列帶 purchase 寫表裡原文，前台照原文分流：
 { ok:true, rows:[{ name, product, qty, unit, paid, final, unpaid,
 lastFive, pickupRate, orderNo, batch, purchase }] }，rows 一列一筆；
+待購買加到 IRIS總表（Yang 2026-12-21）還要帶 email、company、month
+（業績月份）、cardCost（刷卡成本）、itemSurcharge（單項加收，照新
+表頭讀、舊表頭單項加收總額也認）、weight（重量g），確認表單才
+預填得出來，沒帶的欄位表單留空白讓 Yang 填；
 分開回 unpurchased:{ count, rows }（已喊單尚未購買那批）也認，
 也認 todayStats 回傳裡同格式的 pendingReview。
 接收端還沒回傳前，待審核訂單顯示「—」加尚未連上，
@@ -13303,8 +13732,11 @@ final: final,
 unpaid: num(["unpaid", "買家未付-賣貨便", "買家未付"]),
 second: num(["second", "二補"]),
 batch: String(pick(["batch", "集運批次"]) || ""),
-company: "",
-special: "",
+company: String(pick(["company", "公司"]) || ""),
+special: String(pick(["special", "特殊出貨方式"]) || ""),
+email: String(pick(["email", "Email", "電子郵件", "信箱"]) || ""),
+outbound: String(pick(["outbound", "對外寄出時間"]) || ""),
+outboundRaw: String(pick(["outbound", "對外寄出時間"]) || ""),
 /* 後台照表裡原文顯示（Yang 2026-12-21）：待審核就寫待審核，
 已喊單 尚未購買統一寫已喊單尚未購買，兩批在後台分得出來 */
 purchase: reviewKind === "pending" ? "待審核"
@@ -13316,8 +13748,12 @@ pickup: "",
 orderNo: String(pick(["orderNo", "訂單編號", "官網訂單編號", "橘毛子訂單編號", "海外官網訂單編號"]) || ""),
 lastFive: String(pick(["lastFive", "匯款末五碼", "末五碼"]) || ""),
 pickupRate: String(pick(["pickupRate", "取貨率"]) || ""),
-month: "",
-historyMark: ""
+month: parseMonthText(String(pick(["month", "業績月份", "歸屬月份", "月份"]) || "")),
+historyMark: "",
+cardCost: pick(["cardCost", "刷卡成本"]) === "" ? null : num(["cardCost", "刷卡成本"]),
+itemSurcharge: pick(["itemSurcharge", "單項加收", "單項加收總額"]) === ""
+? null : num(["itemSurcharge", "單項加收", "單項加收總額"]),
+weight: pick(["weight", "重量g", "重量"]) === "" ? null : num(["weight", "重量g", "重量"])
 };
 }
 function normalizePendingReview(payload) {
