@@ -2,27 +2,42 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8" />
-<!-- 更新不留舊版（Yang 2026-12-21）：每次改這頁，先把 page-version
-改成當下日期時間（例：20261221-1425）。瀏覽器留住的舊頁面、開著
-不關的舊分頁會自己發現新版並換過去，不用手動重刷。客人正在填
-資料或剛操作過就先等，不打斷下單；填完或閒置後才換。 -->
-<meta name="page-version" content="20261221-1425" />
+<!-- 更新不留舊版（Yang 2026-12-21）：舊版網頁也有後台，不可以留。
+每次改這頁，先把 page-version 改成當下日期時間（例：20261221-1449），
+格式固定 YYYYMMDD-HHMM，版本比大小照字串比。開著的舊分頁每 30 秒、
+切回來、聚焦、連上網路、從上一頁快取回來都檢查；發現新版立刻換，
+在後台／蝴蝶結密碼／扭蛋頁打字也直接換，不等閒置。客人下單填到一半
+或購物車有東西時最多等 2 分鐘，閒置 10 秒就換，時間到直接換。
+2026-12-21 14:25 以前的更舊分頁沒有這支檢查，自己不會換，靠接收端擋：
+這頁所有讀資料／查訂單／下單／後台／扭蛋請求都帶 pv=page-version，
+接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
+也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
+CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
+<meta name="page-version" content="20261221-1449" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
 <script>
 (function () {
-if (!/(^|\.)github\.io$/.test(window.location.hostname)) return;
 var ownMeta = document.querySelector('meta[name="page-version"]');
 var own = ownMeta ? ownMeta.getAttribute("content") || "" : "";
-var baseTag = null, checking = false, reloaded = false, lastCheck = 0;
+window.JMZ_PAGE_VERSION = own;
+if (!/(^|\.)github\.io$/.test(window.location.hostname)) return;
+var checking = false, reloaded = false, lastCheck = 0;
+var deferSince = 0, pendingTag = "", deferTimer = null;
 var lastActivity = Date.now();
 ["pointerdown", "keydown", "touchstart", "wheel"].forEach(function (type) {
 window.addEventListener(type, function () { lastActivity = Date.now(); }, { passive: true });
 });
+function inBackend() {
+/* 後台、蝴蝶結密碼圓、扭蛋頁都在舊版裡，發現新版立刻換，不等打完 */
+return !!(document.body && /(^|\s)(owner-mode|gate-mode|gacha-mode)(\s|$)/.test(document.body.className || ""));
+}
 function busy() {
-/* 只看客人自己打字的欄位：下拉選單（月份等）跟程式預填的值本來就
-非空，不能算正在填，不然舊分頁永遠換不了新版 */
+/* 只看客人自己打字的欄位跟購物車：下拉選單（月份等）跟程式預填的
+值本來就非空，不能算正在填，不然舊分頁永遠換不了新版 */
+var badge = document.getElementById("cart-count");
+if (badge && !badge.hidden && Number(badge.textContent) > 0) return true;
 var inputs = document.querySelectorAll("input, textarea");
 for (var i = 0; i < inputs.length; i++) {
 var el = inputs[i], type = (el.getAttribute("type") || "text").toLowerCase();
@@ -33,29 +48,50 @@ String(el.value) !== String(el.defaultValue || "")) return true;
 }
 return false;
 }
-var deferSince = 0;
-function reloadToNew(tag, force) {
-if (reloaded) return;
-if (!deferSince) deferSince = Date.now();
-/* 最多等 30 分鐘：閒置滿 1 分鐘還沒換就直接換，舊版不留 */
-var overdue = Date.now() - deferSince > 30 * 60 * 1000 &&
-Date.now() - lastActivity >= 60000;
-if (!force && !overdue && (busy() || Date.now() - lastActivity < 60000)) {
-setTimeout(function () { reloadToNew(tag, false); }, 60000);
-return;
-}
+function reloadNow(tag) {
+if (reloaded) return true;
+/* 同一版 5 分鐘內最多自動換 5 次：新版還在傳播、伺服器還回舊頁時
+不要無限重刷；但也不能只換一次就放棄，之前就是這樣舊版還看得到 */
 try {
-if (window.sessionStorage.getItem("jmz-page-reloaded") === tag) return;
-window.sessionStorage.setItem("jmz-page-reloaded", tag);
+var guard = JSON.parse(window.sessionStorage.getItem("jmz-reload-guard") || "null");
+var now = Date.now();
+if (!guard || guard.tag !== tag || now - guard.at > 5 * 60 * 1000)
+guard = { tag: tag, count: 0, at: now };
+if (guard.count >= 5) return false;
+guard.count += 1;
+window.sessionStorage.setItem("jmz-reload-guard", JSON.stringify(guard));
 } catch (e) {}
 reloaded = true;
 var params = new URLSearchParams(window.location.search);
 params.set("v", tag);
+params.set("fresh", String(Date.now()));
 window.location.replace(window.location.pathname + "?" + params.toString() + window.location.hash);
+return true;
 }
-function checkStamp() {
-/* 第一次檢查：這頁可能是瀏覽器留住的舊版，只讀最新頁面開頭比版本號 */
-return fetch(window.location.pathname + "?check=" + Date.now(),
+function reloadToNew(tag) {
+if (reloaded) return;
+if (!deferSince) deferSince = Date.now();
+pendingTag = tag;
+var waited = Date.now() - deferSince;
+if (inBackend() || !busy() || waited > 2 * 60 * 1000 ||
+Date.now() - lastActivity >= 10000) {
+if (reloadNow(tag)) return;
+/* 換太多次先停一下，1 分鐘後再檢查，不要卡在舊版不動 */
+deferSince = 0; pendingTag = "";
+setTimeout(function () { check(true); }, 60000);
+return;
+}
+if (deferTimer) clearTimeout(deferTimer);
+deferTimer = setTimeout(function () { if (pendingTag) reloadToNew(pendingTag); }, 5000);
+}
+function check(force) {
+var now = Date.now();
+if (checking || reloaded || document.visibilityState === "hidden") return;
+if (!force && now - lastCheck < 25000) return;
+checking = true;
+lastCheck = now;
+/* 只讀最新頁面開頭比版本號，不用整頁下載；no-store 不吃快取 */
+fetch(window.location.pathname + "?check=" + now,
 { cache: "no-store", headers: { Range: "bytes=0-8191" } })
 .then(function (res) {
 if (!res.ok && res.status !== 206) return "";
@@ -77,34 +113,19 @@ return res.text();
 })
 .then(function (text) {
 var m = String(text || "").match(/name="page-version" content="([0-9A-Za-z._-]+)"/);
-if (m && own && m[1] !== own) reloadToNew(m[1], true);
-})
-.catch(function () {});
-}
-function check(force) {
-var now = Date.now();
-if (checking || reloaded || document.visibilityState === "hidden") return;
-if (!force && now - lastCheck < 30000) return;
-checking = true;
-lastCheck = now;
-fetch(window.location.pathname + "?check=" + now, { method: "HEAD", cache: "no-store" })
-.then(function (res) {
-var tag = res.headers.get("etag") || res.headers.get("last-modified") || "";
-if (!tag) return null;
-if (baseTag === null) { baseTag = tag; return checkStamp(); }
-if (tag !== baseTag) reloadToNew(tag, false);
-return null;
+if (m && own && m[1] > own) reloadToNew(m[1]);
 })
 .catch(function () {})
 .then(function () { checking = false; });
 }
 check(true);
-setInterval(function () { check(false); }, 5 * 60 * 1000);
+setInterval(function () { check(false); }, 30 * 1000);
 document.addEventListener("visibilitychange", function () {
-if (document.visibilityState === "visible") check(false);
+if (document.visibilityState === "visible") check(true);
 });
 window.addEventListener("pageshow", function (e) { if (e.persisted) check(true); });
 window.addEventListener("focus", function () { check(false); });
+window.addEventListener("online", function () { check(true); });
 })();
 </script>
 <!-- 畫面固定大小，查詢時不要自己放大（Yang 2026-12-15） -->
@@ -1103,10 +1124,9 @@ height: 40px; align-items: center; border-bottom: 1px solid var(--border);
 .owner-page .pill-row { margin-top: 16px;}
 .owner-page .pill { white-space: normal; line-height: 1.5;}
 .owner-lock { margin-top: 28px;}
-/* 密碼整頁：只有蝴蝶結跟橘毛子商行五個字，不寫後台字樣，
-不出現小卡、沒有面板背景，就是原先的背景（禮物圖加雪）變模糊，
-蝴蝶結浮在模糊背景上輕輕搖。拉掉蝴蝶結，五個字直排浮上來，
-照順序點字就進後台，沒有輸入格、沒有確認鍵（Yang 2026-12-17） */
+/* 蝴蝶結密碼整頁：只有蝴蝶結，拉開跳扭蛋密碼圓（Yang 2026-12-20），
+不寫後台字樣、不出現小卡、沒有面板背景，就是原先的背景變模糊。
+舊版點字／輸入格＋確認鍵的密碼頁已刪，不留舊版（Yang 2026-12-21） */
 body.owner-mode.gate-mode .bg-art,
 body.owner-mode.gate-mode .snow-layer { display: block;}
 body.owner-mode.gate-mode .bg-art {
@@ -1166,16 +1186,15 @@ filter: drop-shadow(0 3px 4px rgba(153,57,85,0.28));
 animation: none; pointer-events: none; filter: none; opacity: 0;
 transition: opacity 0.3s ease;
 }
-/* 橘毛子商行直排（Yang 2026-12-17）：橘、毛、子、商、行由上到下，
-不用框，只有字浮在水面上，只浮現一次。密碼改成照順序
-點這五個字，點對的字亮起來，點錯就默默重來、不提醒 */
+/* 密碼圓浮現區（Yang 2026-12-20）：蝴蝶結拉開後密碼圓浮上來，
+不用框、沒有確認鍵，密碼打對自動進扭蛋頁 */
 .gate-surface {
 margin-top: 14px;
 display: flex; justify-content: center;
 transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.3,1.3,0.4,1);
 }
-/* 橘毛子商行等蝴蝶結拉掉之後才顯示（Yang 2026-12-17）：
-   拉掉前只有蝴蝶結，字佔著原位但看不見、點不到，版面不跳 */
+/* 密碼圓等蝴蝶結拉掉之後才顯示（Yang 2026-12-20）：
+   拉掉前只有蝴蝶結，圓佔著原位但看不見、點不到，版面不跳 */
 .owner-gate:not(.bow-open) .gate-surface {
 opacity: 0; visibility: hidden; pointer-events: none;
 transform: translateY(14px) scale(0.98);
@@ -1183,27 +1202,6 @@ transform: translateY(14px) scale(0.98);
 .gate-word {
 position: relative; z-index: 2;
 display: flex; flex-direction: column; align-items: center; gap: 0;
-}
-.gate-char {
-border: 0; background: transparent; padding: 4px 22px;
-font-size: 30px; font-weight: 900; line-height: 1.25;
-color: var(--pink-deep); cursor: pointer;
-text-shadow: 0 1px 0 rgba(255,255,255,0.92), 0 0 16px rgba(233,236,245,0.95);
--webkit-tap-highlight-color: transparent;
-transition: color 0.18s ease, text-shadow 0.18s ease;
-position: relative;
-}
-/* 點字不變大也不變色（Yang 2026-12-17） */
-.owner-gate.bow-open .gate-char { pointer-events: auto;}
-.gate-char:focus-visible {
-outline: 2px solid var(--pink); outline-offset: 2px; border-radius: 999px;
-}
-/* 點對的字亮起來（Yang 2026-12-17）：顏色變深發光、不變大，
-知道自己點到第幾個；點錯全部暗回去，不跳提醒 */
-.gate-char.lit {
-color: var(--pine-deep);
-text-shadow: 0 1px 0 rgba(255,255,255,0.95), 0 0 10px rgba(255,255,255,0.95),
-0 0 22px rgba(174,118,166,0.75);
 }
 .owner-gate.bow-open .gate-word { animation: gate-surface-in 0.7s cubic-bezier(0.3,1.35,0.4,1) both;}
 @keyframes gate-surface-in {
@@ -2086,10 +2084,9 @@ height: 40px; align-items: center; border-bottom: 1px solid var(--border);
 .owner-page .pill-row { margin-top: 16px;}
 .owner-page .pill { white-space: normal; line-height: 1.5;}
 .owner-lock { margin-top: 28px;}
-/* 密碼整頁：只有蝴蝶結跟橘毛子商行五個字，不寫後台字樣，
-不出現小卡、沒有面板背景，就是原先的背景（禮物圖加雪）變模糊，
-蝴蝶結浮在模糊背景上輕輕搖。拉掉蝴蝶結，五個字直排浮上來，
-照順序點字就進後台，沒有輸入格、沒有確認鍵（Yang 2026-12-17） */
+/* 蝴蝶結密碼整頁：只有蝴蝶結，拉開跳扭蛋密碼圓（Yang 2026-12-20），
+不寫後台字樣、不出現小卡、沒有面板背景，就是原先的背景變模糊。
+舊版點字／輸入格＋確認鍵的密碼頁已刪，不留舊版（Yang 2026-12-21） */
 body.owner-mode.gate-mode .bg-art,
 body.owner-mode.gate-mode .snow-layer { display: block;}
 body.owner-mode.gate-mode .bg-art {
@@ -2149,16 +2146,15 @@ filter: drop-shadow(0 3px 4px rgba(153,57,85,0.28));
 animation: none; pointer-events: none; filter: none; opacity: 0;
 transition: opacity 0.3s ease;
 }
-/* 橘毛子商行直排（Yang 2026-12-17）：橘、毛、子、商、行由上到下，
-不用框，只有字浮在水面上，只浮現一次。密碼改成照順序
-點這五個字，點對的字亮起來，點錯就默默重來、不提醒 */
+/* 密碼圓浮現區（Yang 2026-12-20）：蝴蝶結拉開後密碼圓浮上來，
+不用框、沒有確認鍵，密碼打對自動進扭蛋頁 */
 .gate-surface {
 margin-top: 14px;
 display: flex; justify-content: center;
 transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.3,1.3,0.4,1);
 }
-/* 橘毛子商行等蝴蝶結拉掉之後才顯示（Yang 2026-12-17）：
-   拉掉前只有蝴蝶結，字佔著原位但看不見、點不到，版面不跳 */
+/* 密碼圓等蝴蝶結拉掉之後才顯示（Yang 2026-12-20）：
+   拉掉前只有蝴蝶結，圓佔著原位但看不見、點不到，版面不跳 */
 .owner-gate:not(.bow-open) .gate-surface {
 opacity: 0; visibility: hidden; pointer-events: none;
 transform: translateY(14px) scale(0.98);
@@ -2166,27 +2162,6 @@ transform: translateY(14px) scale(0.98);
 .gate-word {
 position: relative; z-index: 2;
 display: flex; flex-direction: column; align-items: center; gap: 0;
-}
-.gate-char {
-border: 0; background: transparent; padding: 4px 22px;
-font-size: 30px; font-weight: 900; line-height: 1.25;
-color: var(--pink-deep); cursor: pointer;
-text-shadow: 0 1px 0 rgba(255,255,255,0.92), 0 0 16px rgba(233,236,245,0.95);
--webkit-tap-highlight-color: transparent;
-transition: color 0.18s ease, text-shadow 0.18s ease;
-position: relative;
-}
-/* 點字不變大也不變色（Yang 2026-12-17） */
-.owner-gate.bow-open .gate-char { pointer-events: auto;}
-.gate-char:focus-visible {
-outline: 2px solid var(--pink); outline-offset: 2px; border-radius: 999px;
-}
-/* 點對的字亮起來（Yang 2026-12-17）：顏色變深發光、不變大，
-知道自己點到第幾個；點錯全部暗回去，不跳提醒 */
-.gate-char.lit {
-color: var(--pine-deep);
-text-shadow: 0 1px 0 rgba(255,255,255,0.95), 0 0 10px rgba(255,255,255,0.95),
-0 0 22px rgba(174,118,166,0.75);
 }
 .owner-gate.bow-open .gate-word { animation: gate-surface-in 0.7s cubic-bezier(0.3,1.35,0.4,1) both;}
 @keyframes gate-surface-in {
@@ -2197,7 +2172,7 @@ text-shadow: 0 1px 0 rgba(255,255,255,0.95), 0 0 10px rgba(255,255,255,0.95),
 @media (prefers-reduced-motion: reduce) {
 .owner-gate, .owner-gate .gate-bow, .owner-gate .gate-bow.bow-untied,
 .owner-gate.bow-open .gate-word { animation: none;}
-.gate-char, .gate-surface { transition: none;}
+.gate-surface { transition: none;}
 }
 body.gate-mode #gate-close {
 background: linear-gradient(145deg, #E9ECF5, #CCD6EB); color: var(--pink-deep);
@@ -3616,6 +3591,9 @@ setTimeout(function () { lock(true); }, 60);
 });
 })();
 (function () {
+/* 這頁版本（Yang 2026-12-21）：所有送接收端的請求都帶 pv，
+   接收端只接受 pv >= 20261221-1449，沒帶 pv 的舊版讀不到後台、送不出單 */
+var PAGE_VERSION = window.JMZ_PAGE_VERSION || "";
 var LINE_URL = "https://lin.ee/wtnLMEJ";
 var MYSHIP_URL = "https://myship.7-11.com.tw/general/detail/GM2604187822419";
 
@@ -3852,9 +3830,6 @@ if (!target || !target.closest) return null;
 var el = target.closest(SELECTOR);
 /* 查訂單撞擊震動用的隱藏開關不是按鍵，程式點它不要出聲 */
 if (el && el.getAttribute && el.getAttribute("aria-hidden") === "true") return null;
-/* 橘毛子商行五個字點選不能有聲音（Yang 2026-12-17）：有聲別人就
-知道這幾個字可以做什麼，點字全程靜音，其他按鍵聲音照舊 */
-if (el && el.classList && el.classList.contains("gate-char")) return null;
 return el;
 }
 /* 滑動不小心點到不要有音效：按下先不播，放開時確認是點按
@@ -5285,11 +5260,13 @@ if (filterBtn) filterBtn.addEventListener("click", function () { jump("filter");
 資料還是同一份，不用透過任何人轉傳。 */
 var TRACK_URL = "https://yannnnng2.appsmith.com/app/my-first-application/page-6aba315671c4033791caed67?environment=production";
 
-/* 公開頁資料：先即時讀 Apps Script 的 action=data（試算表不公開，由它讀），
-回傳五份 CSV 文字餵同一套 parser；還沒部署、讀不到或格式不對就退回原本
-GitHub 五份 CSV，不白屏、不顯示錯誤給客人。缺一不可：orders.csv（IRIS總表）查訂單與後台訂單、performance.csv（業績）
+/* 公開頁資料：即時讀 Apps Script 的 action=data（試算表不公開，由它讀），
+回傳五份 CSV 文字餵同一套 parser。缺一不可：orders.csv（IRIS總表）查訂單與後台訂單、performance.csv（業績）
 總業績與淨利、freight.csv（集運收益）待報出貨、closed.csv（已結案）與
 xuan.csv（瑄總表）歷史與瑄的金額（已含在業績的行號拆分裡，不重複加）。
+不再退回任何 CSV 檔案（Yang 2026-12-21）：舊版網頁也有後台，CSV
+檔案留著舊版就讀得到舊後台資料，而且是舊數字；五份 CSV 檔案已刪，
+讀不到即時資料就顯示等待同步，不拿舊數字充數。
 表頭認欄位、黑色分隔條分月份。還沒讀到資料時查訂單照原本開貨況查詢頁，
 後台顯示等待同步。 */
 var uploadedOrders = [];
@@ -5903,8 +5880,7 @@ return true;
 var DATA_FILES = ["orders.csv", "performance.csv", "freight.csv", "closed.csv", "xuan.csv"];
 var LIVE_DATA_URL = "https://script.google.com/macros/s/AKfycby5Y6ynpy0syTPuOg1S5iP3Cl9FAxh5Mt6YOnnUWZNApIp4OqhUZ3TMIwvVttx3zn3qZA/exec?action=data";
 function fetchDataFile(fileName) {
-var candidates = /\.github\.io$/.test(location.hostname)
-? [fileName, "assets/" + fileName] : ["assets/" + fileName, fileName];
+var candidates = []; /* CSV 備援已刪（Yang 2026-12-21），只讀即時資料 */
 function attempt(idx) {
 if (idx >= candidates.length) return Promise.resolve(null);
 var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -5950,16 +5926,16 @@ if (isNaN(d.getTime())) d = new Date(String(value).trim().replace(" ", "T"));
 }
 return isNaN(d.getTime()) ? null : d;
 }
-/* 即時讀試算表：加時間戳破快取、no-store。Apps Script 還沒更新部署前
-action=data 會回 ok:true 但沒有 files；fetch 失敗、ok 不是 true、五份
-CSV 缺任何一份，都回 null 改走原本 GitHub 五份 CSV，不顯示錯誤給客人 */
+/* 即時讀試算表：帶 pv 版本、加時間戳破快取、no-store。fetch 失敗、
+ok 不是 true、五份 CSV 缺任何一份，都回 null，不退回 CSV 檔案
+（舊版後台不能留，Yang 2026-12-21） */
 function fetchLiveData() {
 var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
 var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
 var opts = { cache: "no-store" };
 if (ctrl) opts.signal = ctrl.signal;
 var cacheBust = Date.now() + "-" + Math.random().toString(36).slice(2);
-return fetch(LIVE_DATA_URL + "&t=" + cacheBust, opts).then(function (res) {
+return fetch(LIVE_DATA_URL + "&pv=" + encodeURIComponent(PAGE_VERSION) + "&t=" + cacheBust, opts).then(function (res) {
 if (timer) clearTimeout(timer);
 if (!res.ok) return null;
 return res.json();
@@ -6903,7 +6879,7 @@ return Promise.resolve(null);
 return fetchJsonWithTimeout(ORDER_ENDPOINT, {
 method: "POST",
 headers: { "Content-Type": "text/plain;charset=utf-8" },
-body: JSON.stringify({ action: "websiteLookup", name: name, email: email })
+body: JSON.stringify({ action: "websiteLookup", name: name, email: email, pv: PAGE_VERSION })
 }, 12000).then(function (payload) {
 var rows = websiteRowsFromPayload(payload);
 if (!rows) throw new Error("websiteLookup unavailable");
@@ -8247,7 +8223,7 @@ bySheet[entry.sheet].rows.push(entry.row);
 bySheet[entry.sheet].values.push(entry.values);
 });
 Object.keys(bySheet).forEach(function (sheet) {
-var body = JSON.stringify({ action: "analytics", sheet: sheet,
+var body = JSON.stringify({ action: "analytics", pv: PAGE_VERSION, sheet: sheet,
 headers: bySheet[sheet].headers, rows: bySheet[sheet].rows, values: bySheet[sheet].values });
 try {
 if (useBeacon && navigator.sendBeacon) {
@@ -9680,7 +9656,7 @@ updateOsakaKimachiCard();
 if (typeof ORDER_ENDPOINT !== "string" || !ORDER_ENDPOINT) return;
 if (Date.now() - osakaKimachiStockCheckedAt < 30000) return;
 osakaKimachiStockCheckedAt = Date.now();
-fetch(ORDER_ENDPOINT + "?action=stock&key=osaka-christmas-kimachi&t=" + Date.now(),
+fetch(ORDER_ENDPOINT + "?action=stock&key=osaka-christmas-kimachi&pv=" + encodeURIComponent(PAGE_VERSION) + "&t=" + Date.now(),
 { cache: "no-store" }).then(function (res) { return res.json(); })
 .then(function (data) {
 if (!data) return;
@@ -9803,7 +9779,7 @@ updateChaewonReleaseCard();
 if (typeof ORDER_ENDPOINT !== "string" || !ORDER_ENDPOINT) return;
 if (Date.now() - chaewonReleaseStockCheckedAt < 30000) return;
 chaewonReleaseStockCheckedAt = Date.now();
-fetch(ORDER_ENDPOINT + "?action=stock&key=chaewon-release&t=" + Date.now(),
+fetch(ORDER_ENDPOINT + "?action=stock&key=chaewon-release&pv=" + encodeURIComponent(PAGE_VERSION) + "&t=" + Date.now(),
 { cache: "no-store" }).then(function (res) { return res.json(); })
 .then(function (data) {
 if (!data) return;
@@ -10114,7 +10090,7 @@ if (typeof ORDER_ENDPOINT !== "string" || !ORDER_ENDPOINT) return;
 if (Date.now() - telecaStockCheckedAt < 30000) return;
 telecaStockCheckedAt = Date.now();
 ["black", "white"].forEach(function (key) {
-fetch(ORDER_ENDPOINT + "?action=stock&key=teleca-" + key + "&t=" + Date.now(),
+fetch(ORDER_ENDPOINT + "?action=stock&key=teleca-" + key + "&pv=" + encodeURIComponent(PAGE_VERSION) + "&t=" + Date.now(),
 { cache: "no-store" }).then(function (res) { return res.json(); })
 .then(function (data) {
 if (!data) return;
@@ -11292,6 +11268,7 @@ return share;
 return idx === 0? confirmDeposit: 0;
 });
 return {
+pv: PAGE_VERSION,
 lineName: customer.name.trim(),
 email: customer.email.trim(),
 lastFive: paid? customer.lastFive.trim(): "",
@@ -11721,15 +11698,8 @@ showTab(lastTab);
 document.addEventListener("keydown", function (e) {
 if (e.key === "Escape" && !ownerView.hidden) leaveOwnerPage();
 });
-/* 點字順序的每一截雜湊（Yang 2026-12-17）：點對一字亮一字，
-跟之前一樣；但順序全對也不進後台、不跳密碼圓（Yang 2026-12-19），
-順序本身不寫在程式裡，只比對雜湊 */
-var OWNER_GATE_HASHES = [204797, 6785912, 223962707, 3095836927, 3378392613, 4112797205, 2578344965];
-function pinHash(s) {
-var h = 5381;
-for (var i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0;
-return h;
-}
+/* 舊版點字密碼頁已刪（Yang 2026-12-21）：舊版頁面不用留，
+蝴蝶結拉開只有扭蛋密碼圓，進後台只有查訂單電子郵件格那串字 */
 /* 蝴蝶結是一整條緞帶畫成的（Yang 2026-12-17）：從左邊尾巴
 進結、繞右圈、回結、繞左圈、回結、從右邊尾巴出來，整條
 只有一條線，解開後也是一整條波浪緞帶，不會斷成兩半。
@@ -12288,7 +12258,7 @@ return false;
 fetch(ORDER_ENDPOINT, {
 method: "POST",
 headers: { "Content-Type": "text/plain;charset=utf-8" },
-body: JSON.stringify({ action: "gachaAuth", password: v })
+body: JSON.stringify({ action: "gachaAuth", password: v, pv: PAGE_VERSION })
 }).then(function (res) { return res.json(); }).then(function (data) {
 tryGachaPassword.busy = false;
 if (data && data.ok === true && data.token) unlock(String(data.token));
@@ -13237,7 +13207,7 @@ var opts = { cache: "no-store" };
 if (ctrl) opts.signal = ctrl.signal;
 var url = ORDER_ENDPOINT + "?action=todayStats&env=" +
 encodeURIComponent("公開官網") + "&date=" + encodeURIComponent(selected) +
-"&day=" + encodeURIComponent(selected) + "&t=" + now;
+"&day=" + encodeURIComponent(selected) + "&pv=" + encodeURIComponent(PAGE_VERSION) + "&t=" + now;
 fetch(url, opts).then(function (res) {
 if (timer) clearTimeout(timer);
 if (!res.ok) throw new Error("today stats " + res.status);
@@ -13521,11 +13491,11 @@ var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 12000) : null;
 var opts = usePost
 ? { method: "POST", cache: "no-store",
 headers: { "Content-Type": "text/plain;charset=utf-8" },
-body: JSON.stringify({ action: "pendingReview" }) }
+body: JSON.stringify({ action: "pendingReview", pv: PAGE_VERSION }) }
 : { cache: "no-store" };
 if (ctrl) opts.signal = ctrl.signal;
 var url = usePost ? ORDER_ENDPOINT
-: ORDER_ENDPOINT + "?action=pendingReview&t=" + Date.now();
+: ORDER_ENDPOINT + "?action=pendingReview&pv=" + encodeURIComponent(PAGE_VERSION) + "&t=" + Date.now();
 return fetch(url, opts).then(function (res) {
 if (timer) clearTimeout(timer);
 if (!res.ok) throw new Error("pending review " + res.status);
@@ -14590,7 +14560,7 @@ var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null
 var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
 var opts = { method: "POST", cache: "no-store",
 headers: { "Content-Type": "text/plain;charset=utf-8" },
-body: JSON.stringify({ action: "gachaOrders", token: gachaToken }) };
+body: JSON.stringify({ action: "gachaOrders", token: gachaToken, pv: PAGE_VERSION }) };
 if (ctrl) opts.signal = ctrl.signal;
 fetch(ORDER_ENDPOINT, opts).then(function (res) {
 if (timer) clearTimeout(timer);
@@ -14717,7 +14687,7 @@ gachaState.pendingGachaId = "gacha-" + Date.now().toString(36) + "-"
 + Math.random().toString(36).slice(2, 10);
 }
 var payload = {
-action: "gachaResult", sheet: "扭蛋分配", token: gachaToken,
+action: "gachaResult", sheet: "扭蛋分配", token: gachaToken, pv: PAGE_VERSION,
 clientGachaId: gachaState.pendingGachaId,
 time: analyticsNow(), "輸入時間": analyticsNow(),
 buyer: gachaState.buyer.trim(), "輸入者": gachaState.buyer.trim(),
