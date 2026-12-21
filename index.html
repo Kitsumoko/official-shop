@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261221-2019" />
+<meta name="page-version" content="20261222-0000" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -11018,13 +11018,14 @@ return '<p style="margin:14px 0 0;font-size:14px;font-weight:900;color:var(--dim
 '<div class="field"><label for="cart-address">地址<span class="req" aria-hidden="true">＊</span></label>' +
 '<textarea class="input" id="cart-address" aria-label="地址" rows="2" autocomplete="street-address" placeholder="請填宅配地址">' + esc(customer.address) + '</textarea></div>';
 }
-/* 客人填的確認定金金額跟計算的定金共不同時紅字提醒（Yang 2026-12-16），只提醒不擋下單 */
+/* 定金不能低，只能高或一樣（Yang 2026-12-22）：客人填的確認金額
+低於計算的定金共才紅字提醒並擋下單，一樣或更高直接通過不提醒 */
 function enteredDepositMismatch(depositTotal) {
 if (customer.remitMode !== "paid") return false;
 var raw = customer.depositAmount.replace(/[,，\s]/g, "");
 if (!raw) return false;
 if (!/^\d+(\.\d+)?$/.test(raw)) return true;
-return Number(raw) !== depositTotal;
+return Number(raw) < depositTotal;
 }
 function remitFieldHtml() {
 var paid = customer.remitMode === "paid";
@@ -11056,7 +11057,7 @@ return '<div class="field">' +
 : '<input class="input" id="cart-discuss-note" aria-label="填寫您的需求" autocomplete="off" ' +
 'placeholder="填寫您的需求" value="' + esc(customer.discussNote) + '" />') +
 '<p class="deposit-warning" id="cart-deposit-warning" role="alert" aria-live="polite"' + (depositMismatch? "": " hidden") + '>' +
-(depositMismatch? "您填的金額與" + dueLabel + " " + money(depositTotal) + " 不同，請確認！": "") + '</p>' +
+(depositMismatch? "您填的金額低於" + dueLabel + " " + money(depositTotal) + "，不能低，只能一樣或更高，請確認！": "") + '</p>' +
 '</div>';
 }
 /* 舊客自動偵測（Yang 2026-12-20）：只看匿名有沒有在舊客名單裡，
@@ -11332,7 +11333,7 @@ var warn = overlay.querySelector("#cart-deposit-warning");
 if (warn) {
 var wasHidden = warn.hidden;
 warn.hidden = !mismatch;
-warn.textContent = mismatch? "您填的金額與" + remitDueLabel(ct) + " " + money(depositTotal) + " 不同，請確認！": "";
+warn.textContent = mismatch? "您填的金額低於" + remitDueLabel(ct) + " " + money(depositTotal) + "，不能低，只能一樣或更高，請確認！": "";
 if (mismatch && wasHidden) warn.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 });
@@ -11371,6 +11372,13 @@ return fail(confirmAmountLabel(now) + "請填數字金額", overlay.querySelecto
 if (remitReq && customer.remitMode === "paid" && customer.depositAmount.trim() &&
 !(Number(customer.depositAmount.replace(/[,，\s]/g, "")) > 0))
 return fail(confirmAmountLabel(now) + "請填實際匯款的金額", overlay.querySelector("#cart-deposit-amount"));
+/* 定金不能低，只能高或一樣（Yang 2026-12-22）：低於應匯金額擋下單，
+一樣或更高通過；選待討論的不走這裡 */
+if (remitReq && customer.remitMode === "paid" &&
+enteredDepositMismatch(remitDepositTotal(now)))
+return fail(confirmAmountLabel(now) + "不能低於" + remitDueLabel(now) + " " +
+money(remitDepositTotal(now)) + "，只能填一樣或更高的金額",
+overlay.querySelector("#cart-deposit-amount"));
 if (now.needsPickup) {
 /* 名單還在讀、還沒確定是不是舊客：先等讀好再判，不先擋著要客人填 */
 if (!oldCustomerDataSettled()) {
