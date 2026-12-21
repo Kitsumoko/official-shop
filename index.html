@@ -563,6 +563,10 @@ padding: 10px clamp(10px, 2vw, 18px); min-height: clamp(50px, 7vw, 64px);
 font-size: clamp(16px, 2.4vw, 18px); letter-spacing: 0;
 }
 .track-form .input::placeholder { color: #8a4a72; font-size: min(0.94em, 2.9vw);}
+/* email 提示字完整顯示（Yang 2026-12-21）：email格較寬、提示字略小，沒提供過可不填全看得到 */
+.track-form #track-name { flex: 0.85 1 0;}
+.track-form #track-email { flex: 1.35 1 0; padding-left: 8px; padding-right: 8px;}
+.track-form #track-email::placeholder { font-size: min(0.88em, 2.55vw);}
 .track-submit {
 flex-shrink: 0; border: 0; border-radius: 16px; background: var(--ink);
 color: #fff; padding: 0 clamp(16px, 3vw, 30px);
@@ -1524,6 +1528,10 @@ padding: 10px clamp(10px, 2vw, 18px); min-height: clamp(50px, 7vw, 64px);
 font-size: clamp(16px, 2.4vw, 18px); letter-spacing: 0;
 }
 .track-form .input::placeholder { color: #8a4a72; font-size: min(0.94em, 2.9vw);}
+/* email 提示字完整顯示（Yang 2026-12-21）：email格較寬、提示字略小，沒提供過可不填全看得到 */
+.track-form #track-name { flex: 0.85 1 0;}
+.track-form #track-email { flex: 1.35 1 0; padding-left: 8px; padding-right: 8px;}
+.track-form #track-email::placeholder { font-size: min(0.88em, 2.55vw);}
 .track-submit {
 flex-shrink: 0; border: 0; border-radius: 16px; background: var(--ink);
 color: #fff; padding: 0 clamp(16px, 3vw, 30px);
@@ -3386,7 +3394,7 @@ body.gacha-mode .wrap { min-height: 0; }
 </div>
 <form class="track-form" id="track-form">
 <input class="input" id="track-name" aria-label="LINE社群匿名" placeholder="LINE社群匿名" autocomplete="off" />
-<input class="input" id="track-email" aria-label="電子郵件（密碼）" type="email" inputmode="email" placeholder="電子郵件（密碼）" autocomplete="email" />
+<input class="input" id="track-email" aria-label="email (沒提供過可不填）" type="email" inputmode="email" placeholder="email (沒提供過可不填）" autocomplete="email" />
 <button type="submit" class="track-submit">查詢</button>
 </form>
 <p class="track-error" id="track-error" role="alert" hidden></p>
