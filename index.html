@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261221-1636" />
+<meta name="page-version" content="20261221-2019" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -3385,8 +3385,8 @@ body.gacha-mode .wrap { min-height: 0; }
 <h2>查我的訂單</h2>
 </div>
 <form class="track-form" id="track-form">
-<input class="input" id="track-name" aria-label="LINE社群匿名" placeholder="LINE社群匿名（選填）" autocomplete="off" />
-<input class="input" id="track-email" aria-label="電子郵件" type="email" inputmode="email" placeholder="電子郵件（選填）" autocomplete="email" />
+<input class="input" id="track-name" aria-label="LINE社群匿名" placeholder="LINE社群匿名" autocomplete="off" />
+<input class="input" id="track-email" aria-label="電子郵件（密碼）" type="email" inputmode="email" placeholder="電子郵件（密碼）" autocomplete="email" />
 <button type="submit" class="track-submit">查詢</button>
 </form>
 <p class="track-error" id="track-error" role="alert" hidden></p>
@@ -3397,7 +3397,7 @@ body.gacha-mode .wrap { min-height: 0; }
 </li>
 <li>
 <svg class="bow" aria-hidden="true" viewBox="0 0 40 44"><path fill="#993955" d="M18 12C12 3 3 1 2 7c-.8 5 4 9 10 7l6-2Zm4 0c6-9 15-11 16-5 .8 5-4 9-10 7l-6-2Z"/><path fill="#993955" opacity="0.8" d="M16.5 14c-2.5 8-5.5 16-9 24l5.5-2.2L17 40c.8-8 1.2-16 .8-24l-1.3-2Z"/><path fill="#993955" opacity="0.8" d="M23.5 14c2.5 8 5.5 16 9 24L27 35.8 23 40c-.8-8-1.2-16-.8-24l1.3-2Z"/><circle cx="20" cy="12" r="3.4" fill="#993955"/><circle cx="20" cy="12" r="1.4" fill="#ffffff" opacity="0.85"/></svg>
-<span>兩格擇一填寫即可</span>
+<span>有提供過電子郵件的話，則需要兩格都輸入才查詢的到</span>
 </li>
 </ul>
 <div class="track-results" id="track-results" hidden></div>
@@ -5289,7 +5289,7 @@ if (refreshBtn) refreshBtn.addEventListener("click", function () { jump("refresh
 if (filterBtn) filterBtn.addEventListener("click", function () { jump("filter"); });
 })();
 
-/* 查訂單查詢：跟一開始的空間一樣，匿名或信箱填一個就可以。
+/* 查訂單查詢：匿名必填，表裡有 email 的人電子郵件（密碼）也要打對，沒 email 的只打匿名（Yang 2026-12-21）。
 這支公開網頁沒有自己的後台，查詢結果開原本的貨況查詢頁看，
 資料還是同一份，不用透過任何人轉傳。 */
 var TRACK_URL = "https://yannnnng2.appsmith.com/app/my-first-application/page-6aba315671c4033791caed67?environment=production";
@@ -5320,9 +5320,10 @@ function normKey(s) {
 return String(s == null ? "" : s).replace(/[\s　🔗🇹🇼🇯🇵🇰🇷🇺🇸]/g, "").toLowerCase();
 }
 /* 總表電子郵件對客人（Yang 2026-12-20）：信箱在總表常常只寫在
-其中一列，其他列空白。查訂單只打電子郵件時，先用三個表
+其中一列，其他列空白。查訂單認證時，先用三個表
 （IRIS總表、瑄總表、已結案）裡寫著這個信箱的列對出客人名字，
-再把三個表同名的訂單全部帶出來，不能只顯示那一列自己。
+跟打的匿名對到才把三個表同名的訂單全部帶出來，
+不能只顯示那一列自己。
 信箱格裡混著備註或一次寫兩個信箱也認，照信箱本身比對 */
 function extractEmails(text) {
 /* 全形＠／．也認，總表打成全形不能查不到 */
@@ -5630,7 +5631,7 @@ return idx != null && hasNum(row[idx]);
 var product = get("product");
 var name = get("name");
 /* 信箱單獨寫一列、名字跟商品都空白的，是上一位客人登記的信箱，
-不能在這裡就跳過，不然查訂單只打電子郵件對不到人（Yang 2026-12-20） */
+不能在這裡就跳過，不然查訂單認證時信箱對不到人（Yang 2026-12-20） */
 if (!product && !name) {
 var emailOnlyRow = row.some(function (cell) {
 return extractEmails(cellText(cell)).length > 0;
@@ -6642,8 +6643,8 @@ var name = document.getElementById("track-name").value.trim();
 var email = document.getElementById("track-email").value.trim();
 var errEl = document.getElementById("track-error");
 var resultsEl = document.getElementById("track-results");
-if (!name && !email) {
-errEl.textContent = "LINE社群匿名或電子郵件至少填一個";
+if (!name) {
+errEl.textContent = "請填LINE社群匿名";
 errEl.hidden = false;
 return;
 }
@@ -6679,18 +6680,25 @@ document.getElementById("track-email").value.trim() !== email) {
 finishLookup();
 return;
 }
-var salesHits = trackPoolHits(name, email);
-/* 官網下單表也要認（Yang 2026-12-20，四個表表頭都是 Email）：
-只打電子郵件、官網表用信箱沒對到時，用三個總表 Email
-對出來的客人名字再去官網下單表找一次，尚未購買卡照樣出現。
-接收端沒回（null）就不重打，不讓客人多等一次逾時 */
-var resolvedNames = (!name && email && Array.isArray(parts[1]) && !parts[1].length)
-? Object.keys(resolvedNamesForEmail(email)).map(function (key) {
-return resolvedNamesForEmail(email)[key];
-}) : [];
-var websitePromise = resolvedNames.length
-? fetchWebsiteOrders(resolvedNames[0], "")
-: Promise.resolve(parts[1]);
+/* 查訂單認證（Yang 2026-12-21）：表裡有 email 的人，匿名跟
+電子郵件（密碼）兩個都打、而且對到同一個人才查得到，只知道
+別人 email 或只打匿名都看不到；表裡沒 email 的人只打匿名
+就可以。email 在三個總表或官網下單表任一列有登記就算有，
+信箱常只寫在其中一列，其他列空白，配對對到就帶出同名
+全部訂單。新客人只在官網下過單的，官網列的匿名跟信箱
+都對到才算配對 */
+var websiteRowsAll = Array.isArray(parts[1]) ? parts[1] : [];
+var pairInSales = !!email && !!resolvedNamesForEmail(email)[normKey(name)];
+var pairInWebsite = !!email && websiteRowsAll.some(function (o) {
+return normKey(o.name) === normKey(name) && emailCellMatches(o.email, email);
+});
+var hasRecordedEmail = nameHasRecordedEmail(name) || websiteRowsAll.some(function (o) {
+return normKey(o.name) === normKey(name) && extractEmails(o.email).length > 0;
+});
+var lookupAllowed = !hasRecordedEmail || pairInSales || pairInWebsite;
+trackLookupAllowKey = lookupAllowed ? normKey(name) + "|" + normKey(email) : "";
+var salesHits = trackPoolHits(name, email, lookupAllowed);
+var websitePromise = Promise.resolve(parts[1]);
 websitePromise.then(function (websiteRows) {
 if (seq !== trackLookupSeq ||
 document.getElementById("track-name").value.trim() !== name ||
@@ -6699,7 +6707,13 @@ finishLookup();
 return;
 }
 finishLookup();
-var websiteHits = mergeWebsiteHits(salesHits, websiteRows);
+/* 官網列跟總表同一套認證：認證沒過（有 email 卻沒打或打錯）
+一列都不顯示；認證過了就顯示同名的官網列 */
+var websiteMatched = lookupAllowed
+? (Array.isArray(websiteRows) ? websiteRows : []).filter(function (o) {
+return normKey(o.name) === normKey(name);
+}) : [];
+var websiteHits = mergeWebsiteHits(salesHits, websiteMatched);
 var poolHits = salesHits.concat(websiteHits);
 if (!uploadedOrders.length && !closedOrders.length && !xuanOrders.length && !poolHits.length) {
 logLookup(name, email, "資料未載入", "");
@@ -6715,7 +6729,7 @@ lastTrackGroups = [];
 lastHistoryGroups = [];
 resultsEl.hidden = true;
 resultsEl.innerHTML = "";
-errEl.textContent = "查不到這個匿名或信箱的訂單，確認名字跟 LINE 社群裡一樣，或私訊 LINE @367gitns";
+errEl.textContent = "查不到訂單，確認匿名填對；有登記電子郵件的也要填電子郵件（密碼），或私訊 LINE @367gitns";
 errEl.hidden = false;
 return;
 }
@@ -6779,12 +6793,14 @@ return isShippedOrder(o) || o.sameOrderShipped || !isNotPastMonthOrder(o);
 /* 三個表一起查、同一個人全部品項先去重再分主結果／歷史，
 同一筆同時出現在兩個表只寫一次；同一份資料裡真的買兩次
 一樣的，不合併。
-只打電子郵件也要查得到全部（Yang 2026-12-20）：四個表
+有 email 的人匿名＋電子郵件（密碼）對到才查得到全部
+（Yang 2026-12-21），沒 email 的只打匿名：四個表
 （IRIS總表、瑄總表、已結案、官網下單表）表頭都是 Email，
 信箱常常只寫在其中一列。先掃 IRIS總表、瑄總表、
 已結案全部列（去重之前掃，寫信箱那列被去重擋掉也對得到），
-用 Email 對出客人名字，再把三個表同名的訂單全部帶出來；
-信箱寫在沒有商品的登記列也認（emailNamesBySource） */
+用 Email 對出客人名字，跟打的匿名對到再把三個表同名的
+訂單全部帶出來；信箱寫在沒有商品的登記列也認
+（emailNamesBySource） */
 /* 用電子郵件對客人名字：掃三個表全部列＋沒有商品的登記列 */
 function resolvedNamesForEmail(email) {
 var names = {};
@@ -6802,15 +6818,35 @@ names[normKey(registry[key])] = registry[key];
 });
 return names;
 }
-function trackPoolHits(name, email) {
+/* 這個人在三個總表有沒有登記 email（任一列有、或登記列有） */
+function nameHasRecordedEmail(name) {
+if (!name) return false;
+var key = normKey(name);
+var inRows = uploadedOrders.concat(closedOrders, xuanOrders).some(function (o) {
+return normKey(o.name) === key && extractEmails(o.email).length > 0;
+});
+if (inRows) return true;
+return Object.keys(emailNamesBySource).some(function (source) {
+var registry = emailNamesBySource[source] || {};
+return Object.keys(registry).some(function (emailKey) {
+return normKey(registry[emailKey]) === key;
+});
+});
+}
+/* 上一次查詢認證過的匿名＋信箱，已出貨歷史沿用同一組，
+不用再對一次官網下單表；改了任一格就不算 */
+var trackLookupAllowKey = "";
+function trackPoolHits(name, email, allowed) {
+if (!name) return [];
+if (allowed === undefined) {
+allowed = !nameHasRecordedEmail(name) ||
+(!!email && !!resolvedNamesForEmail(email)[normKey(name)]);
+}
+if (!allowed) return [];
 var pool = uploadedOrders.concat(closedOrders, xuanOrders);
-var resolvedNames = resolvedNamesForEmail(email);
 var seen = {};
 return pool.filter(function (o) {
-var nameHit = name && normKey(o.name) === normKey(name);
-var emailHit = email && emailCellMatches(o.email, email);
-var resolvedHit = !!resolvedNames[normKey(o.name)];
-if (!nameHit && !emailHit && !resolvedHit) return false;
+if (normKey(o.name) !== normKey(name)) return false;
 var key = [normKey(o.name), normKey(o.product), o.qty, o.unit, o.paid,
 orderFinal(o), o.month].join("|");
 if (seen[key] && seen[key] !== o.source) return false;
@@ -6819,7 +6855,7 @@ return true;
 });
 }
 /* 官網訂單進查訂單（Yang 2026-12-20）：官網下單表裡的都還沒買，
-有人在官網下單，查訂單打匿名或電子郵件就要跑出結果，
+有人在官網下單，查訂單認證過了就要跑出結果，
 放在「尚未購買」區域卡、狀況寫未購買。接收端照
 action=websiteLookup 收 { name, email }，回官網下單表裡
 匿名或電子郵件對到、而且還沒買的列（購買情況已購買／已出貨的
@@ -6970,7 +7006,8 @@ return !salesKeys[keys[0]] && !salesKeys[keys[1]];
 });
 }
 function shippedHistoryHits(name, email) {
-var pool = trackPoolHits(name, email);
+var pool = trackPoolHits(name, email,
+trackLookupAllowKey === normKey(name) + "|" + normKey(email) ? true : undefined);
 return pool.filter(function (o) { return isHistoryOrder(o, pool);});
 }
 function renderShippedHistory() {
@@ -6978,9 +7015,9 @@ var name = document.getElementById("track-name").value.trim();
 var email = document.getElementById("track-email").value.trim();
 shippedHistoryPanel.hidden = false;
 shippedHistoryBtn.setAttribute("aria-expanded", "true");
-if (!name && !email) {
+if (!name) {
 shippedHistoryPanel.innerHTML =
-'<p class="shipped-history-msg">LINE社群匿名或電子郵件至少填一個，再點已出貨歷史</p>';
+'<p class="shipped-history-msg">請填LINE社群匿名，再點已出貨歷史</p>';
 return;
 }
 if (!uploadedOrders.length && !closedOrders.length && !xuanOrders.length) {
@@ -6997,7 +7034,7 @@ if (!hits.length) {
 lastHistoryGroups = [];
 initTrackDial();
 shippedHistoryPanel.innerHTML =
-'<p class="shipped-history-msg">查不到這個匿名或信箱的已出貨歷史，確認名字跟 LINE 社群裡一樣，或私訊 LINE @367gitns</p>';
+'<p class="shipped-history-msg">查不到已出貨歷史，確認匿名填對；有登記電子郵件的也要填電子郵件（密碼），或私訊 LINE @367gitns</p>';
 return;
 }
 shippedHistoryPanel.innerHTML = trackResultsHtml(hits, true);
