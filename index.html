@@ -6555,7 +6555,16 @@ syncVisibility();
 }
 /* 店主入口（Yang 2026-12-19）：查訂單只有電子郵件格打對那串字才進後台，
 匿名格打了不算；不用按查詢，蝴蝶結不能進到後台，這是唯一入口。
-字本身不寫進程式，只比對雜湊；進去前先清掉格子，也不記進查詢紀錄 */
+字本身不寫進程式，只比對雜湊；進去前先清掉格子，也不記進查詢紀錄。
+pinHash 原本跟舊密碼頁寫在一起，2026-12-21 刪舊密碼頁時被一起刪掉，
+入口每次打字都出錯、打對也進不去（Yang 2026-12-21 還是進不去），
+把比對函式補回來，雜湊算法照舊不變 */
+function pinHash(text) {
+var h = 5381;
+var s = String(text || "");
+for (var i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0;
+return h;
+}
 var OWNER_TRACK_HASH = 2323017061;
 function tryOwnerFromTrack() {
 var el = document.getElementById("track-email");
@@ -14429,9 +14438,11 @@ processRow(item, { name: name, cap: cap });
 return;
 }
 /* 一列一個角色的官網下單列（原本的格式，照舊接） */
-var product = String(gachaPick(row, ["product", "商品", "商品🔗", "title", "item"]) || "");
+var product = String(gachaPick(row, ["product", "商品", "商品🔗", "商品名稱",
+"品名", "productName", "title", "item"]) || "");
 var kind = String(gachaPick(row, ["kind", "type", "類別", "group"]) || "");
 var variant = gachaMemberOf(gachaPick(row, ["option", "variant", "規格",
+"商品規格", "規格選項", "選項規格", "spec", "specification",
 "角色", "成員", "member", "款式", "選項", "許願角色"])) ||
 gachaMemberOf(product);
 var isRelease = product.indexOf("等釋出") >= 0 || kind.indexOf("等釋出") >= 0 ||
@@ -14448,12 +14459,50 @@ bucket[variant] = (bucket[variant] || 0) + qty;
 if (cap > flatPerson.cap) flatPerson.cap = cap;
 return;
 }
+/* 許願明細寫在沒認得的欄位時（Yang 2026-12-21：上限 10 顆讀得到、
+   他要卻寫 0 顆、每款都寫沒要這款），整列再掃一次：哪個欄位的值
+   有寫到角色就照那欄算，數量沒寫 ×幾就照這列的數量欄。
+   名字、信箱、訂單編號那幾欄不掃，免得把客人名字裡的字當許願 */
+var rowQty = gachaNum(gachaPick(row, ["qty", "總數", "數量", "quantity",
+"count", "顆數", "件數", "totalQty", "訂購數量"]));
+var scannedWish = {}, scannedRelease = {};
+Object.keys(row).forEach(function (key) {
+if (/name|匿名|客人|買家|姓名|email|信箱|郵件|order|訂單|編號|date|日期|時間|phone|電話|地址/i.test(key)) return;
+var value = row[key];
+var counts = null;
+if (typeof value === "string" && gachaMemberOf(value)) {
+counts = gachaCountsFromValue(value);
+if (gachaSum(counts) === 1 && rowQty > 1 && !/[×xX*]\s*\d+|\d+\s*顆/.test(value)) {
+Object.keys(counts).forEach(function (m) { counts[m] = rowQty; });
+}
+} else if (value && typeof value === "object" &&
+/wish|spec|detail|規格|許願|角色|成員|款式|選項|member|variant|option|release|等釋出/i.test(key)) {
+counts = gachaCountsFromValue(value);
+}
+if (!counts || gachaSum(counts) <= 0) return;
+var toRelease = isRelease || key.indexOf("等釋出") >= 0 ||
+(typeof value === "string" && value.indexOf("等釋出") >= 0);
+gachaAddCounts(toRelease ? scannedRelease : scannedWish, counts);
+});
+if (gachaSum(scannedWish) > 0 || gachaSum(scannedRelease) > 0) {
+var scannedPerson = personOf(name);
+gachaAddCounts(scannedPerson.wishes, scannedWish);
+gachaAddCounts(scannedPerson.release, scannedRelease);
+if (cap > scannedPerson.cap) scannedPerson.cap = cap;
+return;
+}
 /* 只回人數跟總顆數、沒回角色明細時，人跟顆數照樣顯示，
-   不因為沒明細就整個人消失變 0 */
+   不因為沒明細就整個人消失變 0。總顆數也認數量欄（總數／數量），
+   不然只有上限讀得到、顆數變 0（Yang 2026-12-21） */
 var wantQty = gachaNum(gachaPick(row, ["wishQty", "wantQty", "wishTotal",
-"許願數量", "隨機數量", "要幾顆"]));
+"許願數量", "隨機數量", "隨機顆數", "要幾顆", "totalQty", "訂購數量",
+"qty", "總數", "數量", "quantity", "count", "顆數", "件數"]));
 var releaseQty = gachaNum(gachaPick(row, ["releaseQty", "releaseTotal",
-"等釋出數量"]));
+"等釋出數量", "等釋出顆數"]));
+if (isRelease && releaseQty <= 0 && wantQty > 0) {
+releaseQty = wantQty;
+wantQty = 0;
+}
 if (wantQty > 0 || releaseQty > 0 || cap > 0) {
 var summaryPerson = personOf(name);
 summaryPerson.wantQty += wantQty;
@@ -14822,7 +14871,9 @@ var want = wish > 0 || release > 0
 ? '要：' + (wish > 0 ? '許願 ' + wish + ' 顆' : '') +
 (wish > 0 && release > 0 ? '・' : '') +
 (release > 0 ? '等釋出 ' + release + ' 顆' : '')
-: '這個人沒要這款';
+: (gachaSum(person.wishes) + gachaSum(person.release) <= 0 &&
+(person.wantQty > 0 || person.releaseQty > 0 || person.cap > 0)
+? '許願明細沒讀到，照實際拿到輸入' : '這個人沒要這款');
 return '<div class="gacha-member-row">' +
 '<img src="' + m.img + '" alt="' + esc(m.name) + ' 商品圖" />' +
 '<span class="gacha-member-name">' + esc(m.name) +
@@ -14881,7 +14932,8 @@ return '<div class="gacha-person"><div class="gacha-person-top">' +
 (person.manual ? '<span class="gacha-badge done">手動新增</span>' : '') +
 '<button type="button" class="del-btn" data-del-person="' + idx + '" aria-label="移除 ' + esc(person.name) + '">移除</button></div>' +
 '<p class="gacha-person-line">' +
-(gachaSum(person.wishes) > 0 ? '隨機許願 <b>' + esc(gachaCountsText(person.wishes)) + '</b>・' : '') +
+(gachaSum(person.wishes) > 0 ? '隨機許願 <b>' + esc(gachaCountsText(person.wishes)) + '</b>・'
+: (person.wantQty > 0 ? '要 <b>' + person.wantQty + ' 顆</b>（明細沒讀到）・' : '')) +
 (gachaSum(person.release) > 0 ? '等釋出 <b>' + esc(gachaCountsText(person.release)) + '</b>・' : '') +
 (person.cap > 0 ? '上限 ' + person.cap : '未寫上限') + '</p></div>';
 }).join("")
@@ -14938,7 +14990,9 @@ return '<div class="gacha-person"><div class="gacha-person-top">' +
 : '<span class="gacha-badge missing">還沒輸入</span>') +
 (idx === curIdx ? '<span class="gacha-badge done">輸入中</span>' : '') +
 '<button type="button" class="del-btn" data-gacha-jump="' + idx + '" aria-label="輸入' + esc(gachaPersonLabel(idx)) + '">輸入這個人</button></div>' +
-'<p class="gacha-person-line">要 <b>' + esc(gachaCountsText(r.person.wishes)) + '</b>' +
+'<p class="gacha-person-line">要 <b>' +
+(gachaSum(r.person.wishes) > 0 ? esc(gachaCountsText(r.person.wishes))
+: (r.person.wantQty > 0 ? r.person.wantQty + ' 顆（明細沒讀到）' : '明細沒讀到')) + '</b>' +
 (gachaSum(r.person.release) > 0 ? '（等釋出 <b>' + esc(gachaCountsText(r.person.release)) + '</b>）' : '') +
 '・拿到 <b>' + esc(gachaCountsText(r.got)) + '</b>，共 ' + r.total + ' 顆' +
 (r.missingWishTotal > 0 ? '・還缺許願 <b>' + esc(gachaCountsText(r.missingWish)) + '</b>' : '') +
@@ -14946,8 +15000,14 @@ return '<div class="gacha-person"><div class="gacha-person-top">' +
 }).join("");
 entryHtml =
 '<p class="gacha-total">' + esc(gachaPersonLabel(curIdx)) + '／共 ' + gachaState.people.length + ' 人</p>' +
-'<p class="gacha-person-line">他要 <b>' + gachaSum(curPerson.wishes) + ' 顆</b>：<b>' + esc(gachaCountsText(curPerson.wishes)) + '</b>' +
-(gachaSum(curPerson.release) > 0 ? '・等釋出：<b>' + esc(gachaCountsText(curPerson.release)) + '</b>（不用扭）' : '') +
+'<p class="gacha-person-line">' +
+(gachaSum(curPerson.wishes) > 0
+? '他要 <b>' + gachaSum(curPerson.wishes) + ' 顆</b>：<b>' + esc(gachaCountsText(curPerson.wishes)) + '</b>'
+: (curPerson.wantQty > 0
+? '他要 <b>' + curPerson.wantQty + ' 顆</b>（許願角色明細沒讀到，照實際拿到輸入）'
+: '這個人的許願明細沒讀到，照實際拿到輸入')) +
+(gachaSum(curPerson.release) > 0 ? '・等釋出：<b>' + esc(gachaCountsText(curPerson.release)) + '</b>（不用扭）'
+: (curPerson.releaseQty > 0 ? '・等釋出 ' + curPerson.releaseQty + ' 顆（不用扭）' : '')) +
 (curPerson.cap > 0 ? '・上限總額 ' + curPerson.cap + ' 顆' : '') + '</p>' +
 '<p class="gacha-note">輸入這個人實際拿到哪幾個，沒拿到想要的也照實輸入，拿到 0 顆就全部留 0 再按確認。</p>' +
 gachaGotRowsHtml(curPerson, gachaGotOf(curIdx)) +
