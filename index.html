@@ -2238,7 +2238,17 @@ font-size: 14px; min-height: 0;
 都寫人數＋次數，字小一點才塞得下手機寬度，
 下面接來源統計與點選商品前五名，手機不左右滑 */
 .today-stats-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px;}
-.today-stats-date { font-size: 13px; font-weight: 900; color: var(--dim); white-space: nowrap;}
+/* 右上角日期可以選（Yang 2026-12-21）：點日期跳手機日期選擇，
+   選哪天就看哪天的進站、查訂單、下單、來源、點選 */
+.today-stats-date-wrap {
+position: relative; display: inline-flex; align-items: center; gap: 3px;
+font-size: 13px; font-weight: 900; color: var(--dim); white-space: nowrap;
+cursor: pointer; padding: 4px 2px; margin: -4px -2px;
+}
+.today-stats-date-wrap input[type="date"] {
+position: absolute; inset: 0; width: 100%; height: 100%;
+opacity: 0; cursor: pointer; font: inherit;
+}
 .today-stats-msg { margin: 10px 0 2px; font-size: 14px; font-weight: 700; color: var(--dim); line-height: 1.65;}
 .today-stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 12px;}
 .today-stat-main {
@@ -12252,6 +12262,9 @@ showHistory: false,
 showAsset: false,
 sheetMsg: "",
 todayStats: null,
+todayStatsDate: "",
+todayStatsCache: {},
+todayStatsReq: 0,
 todayOrdersOpen: false,
 todayVisitsOpen: false,
 todayLookupsOpen: false,
@@ -13056,42 +13069,85 @@ if (visitsPanel) visitsPanel.classList.toggle("open", state.todayVisitsOpen);
 if (lookupsPanel) lookupsPanel.classList.toggle("open", state.todayLookupsOpen);
 if (ordersPanel) ordersPanel.classList.toggle("open", state.todayOrdersOpen);
 });
+/* 右上角日期選擇：委派綁在 dataEl 上，統計卡重畫也不失效 */
+dataEl.addEventListener("change", function (e) {
+if (!e.target || e.target.id !== "today-stats-date-input") return;
+var value = String(e.target.value || "");
+if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
+if (value > taipeiDateKey()) value = taipeiDateKey();
+state.todayStatsDate = value;
+state.todayStatsStatus = "idle";
+ensureTodayStats(true);
+updateTodayStatsCard();
+});
+/* 右上角日期可以選（Yang 2026-12-21）：選哪天就向接收端要哪天的
+   todayStats（date 帶選的那天），進站、查訂單、下單、來源、點選
+   全部照那天顯示。換日期先清掉上一天的數字，不把別天的數字
+   掛在選的日期下面；接收端回的日期跟選的不一樣（還沒照日期
+   彙總）就寫這天尚未連上，不拿今天的數字假裝那天 */
 function ensureTodayStats(force) {
-if (state.todayStatsStatus === "loading") return;
+var selected = state.todayStatsDate || taipeiDateKey();
+state.todayStatsDate = selected;
 var now = Date.now();
-if (!force && state.todayStatsStatus === "ready" &&
+if (!force && state.todayStatsLoadingDate === selected &&
+now - state.todayStatsAttemptAt < 15000) return;
+if (!force && state.todayStats && state.todayStats.date === selected &&
+state.todayStatsStatus === "ready" &&
 now - state.todayStatsLoadedAt < 60000) return;
 if (!force && state.todayStatsStatus === "error" &&
+state.todayStatsErrorDate === selected &&
 now - state.todayStatsAttemptAt < 60000) return;
 if (typeof ORDER_ENDPOINT !== "string" || !ORDER_ENDPOINT) {
 state.todayStatsStatus = "error";
+state.todayStatsErrorDate = selected;
 state.todayStatsAttemptAt = now;
 return;
 }
+var cached = state.todayStatsCache[selected];
+if (cached && (!state.todayStats || state.todayStats.date !== selected)) {
+state.todayStats = cached;
+state.todayStatsStatus = "ready";
+state.todayStatsLoadedAt = 0;
+} else if (!state.todayStats || state.todayStats.date !== selected) {
+state.todayStats = null;
 state.todayStatsStatus = "loading";
+}
 state.todayStatsAttemptAt = now;
+state.todayStatsLoadingDate = selected;
+var req = ++state.todayStatsReq;
 var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
 var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
 var opts = { cache: "no-store" };
 if (ctrl) opts.signal = ctrl.signal;
 var url = ORDER_ENDPOINT + "?action=todayStats&env=" +
-encodeURIComponent("公開官網") + "&date=" + encodeURIComponent(taipeiDateKey()) +
-"&t=" + now;
+encodeURIComponent("公開官網") + "&date=" + encodeURIComponent(selected) +
+"&day=" + encodeURIComponent(selected) + "&t=" + now;
 fetch(url, opts).then(function (res) {
 if (timer) clearTimeout(timer);
 if (!res.ok) throw new Error("today stats " + res.status);
 return res.json();
 }).then(function (payload) {
+if (req !== state.todayStatsReq || state.todayStatsDate !== selected) return;
+state.todayStatsLoadingDate = "";
 var stats = normalizeTodayStats(payload);
-if (!stats) throw new Error("today stats unavailable");
+if (!stats || stats.date !== selected) {
+throw new Error("today stats date mismatch");
+}
 state.todayStats = stats;
+state.todayStatsCache[selected] = stats;
 state.todayStatsStatus = "ready";
 setPendingReview(payload);
 state.todayStatsLoadedAt = Date.now();
 updateTodayStatsCard();
 }).catch(function () {
 if (timer) clearTimeout(timer);
+if (req !== state.todayStatsReq || state.todayStatsDate !== selected) return;
+state.todayStatsLoadingDate = "";
 state.todayStatsStatus = "error";
+state.todayStatsErrorDate = selected;
+if (!state.todayStats || state.todayStats.date !== selected) {
+state.todayStats = null;
+}
 updateTodayStatsCard();
 });
 }
@@ -13340,10 +13396,10 @@ return '<div class="today-chart" role="img" aria-label="點選商品前五名：
 function todayLookupsDetailHtml(stats) {
 var names = stats.lookupNames;
 var body;
-if (!names || (!names.length && stats.lookupCount > 0)) {
-body = '<p class="today-orders-empty">今日查訂單名字尚未連上</p>';
-} else if (!names.length) {
-body = '<p class="today-orders-empty">今日還沒有人查訂單</p>';
+if (stats.lookupCount === 0) {
+body = '<p class="today-orders-empty">這天還沒有人查訂單</p>';
+} else if (!names || !names.length) {
+body = '<p class="today-orders-empty">查訂單名字尚未連上</p>';
 } else {
 body = names.map(function (name) {
 return '<div class="today-orders-row">' +
@@ -13357,11 +13413,10 @@ return '<div class="today-orders-detail' + (state.todayLookupsOpen ? " open" : "
 function todayOrdersDetailHtml(stats) {
 var details = stats.orderDetails;
 var body;
-if (!details) {
-body = '<p class="today-orders-empty">今日下單明細尚未連上</p>';
-} else if (!details.length) {
-body = '<p class="today-orders-empty">' +
-(stats.orderCount === 0 ? "今日還沒有人下單" : "今日下單明細尚未連上") + '</p>';
+if (stats.orderCount === 0 || stats.orderPeople === 0) {
+body = '<p class="today-orders-empty">這天還沒有人下單</p>';
+} else if (!details || !details.length) {
+body = '<p class="today-orders-empty">下單明細尚未連上</p>';
 } else {
 var totalQty = 0, totalAmount = 0, allQty = true, allAmount = true;
 var rows = details.map(function (item) {
@@ -13518,20 +13573,29 @@ trendSectionHtml("本月趨勢", stats.monthTrend, "month") +
 }
 function todayStatsHtml() {
 var stats = state.todayStats;
-var dateKey = stats && stats.date ? stats.date : taipeiDateKey();
+var todayKey = taipeiDateKey();
+var dateKey = state.todayStatsDate || todayKey;
+var isToday = dateKey === todayKey;
 var dateParts = String(dateKey).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-/* 上面的日期寫 12/19（六）這種格式（Yang 2026-12-19） */
+/* 上面的日期寫 12/19（六）這種格式（Yang 2026-12-19），
+   而且可以點開選日期（Yang 2026-12-21） */
 var dateLabel = dateParts
 ? Number(dateParts[2]) + "/" + Number(dateParts[3]) + "（" +
 "日一二三四五六"[new Date(Date.UTC(Number(dateParts[1]),
 Number(dateParts[2]) - 1, Number(dateParts[3]))).getUTCDay()] + "）"
 : String(dateKey);
-var head = '<div class="today-stats-head"><h3 style="font-size:18px">今日網站統計</h3>' +
-'<span class="today-stats-date">' + esc(dateLabel) + '</span></div>';
+var head = '<div class="today-stats-head"><h3 style="font-size:18px">' +
+(isToday ? "今日網站統計" : "網站統計") + '</h3>' +
+'<label class="today-stats-date-wrap"><span>' + esc(dateLabel) +
+'</span><span aria-hidden="true">▾</span>' +
+'<input type="date" id="today-stats-date-input" value="' + esc(dateKey) +
+'" max="' + esc(todayKey) + '" aria-label="選擇統計日期" /></label></div>';
 if (!stats) {
 return '<div class="admin-card" id="today-stats-card">' + head +
 '<p class="today-stats-msg">' +
-(state.todayStatsStatus === "error" ? "今日統計尚未連上" : "今日統計讀取中…") +
+(state.todayStatsStatus === "error"
+? esc(dateLabel) + " 統計尚未連上"
+: esc(dateLabel) + " 統計讀取中…") +
 '</p></div>';
 }
 var sourceRows = todayAreaChartHtml(stats.sources);
@@ -13541,21 +13605,21 @@ return '<div class="admin-card" id="today-stats-card">' + head +
 '<button type="button" class="today-stat-main" id="today-visits-btn" ' +
 'aria-expanded="' + (state.todayVisitsOpen ? "true" : "false") +
 '" aria-controls="today-visits-detail" ' +
-'aria-label="今日進站，點開看本週趨勢跟本月趨勢">' +
-'<div class="today-stat-label">今日進站' +
+'aria-label="進站，點開看本週趨勢跟本月趨勢">' +
+'<div class="today-stat-label">' + (isToday ? "今日進站" : "進站") +
 '<span class="today-stat-chev" aria-hidden="true">▾</span></div>' +
 '<div class="today-stat-value">' + stats.visitPeople + ' 人・' +
 stats.visitCount + ' 次</div></button>' +
 '<button type="button" class="today-stat-main" id="today-lookups-btn" ' +
 'aria-expanded="' + (state.todayLookupsOpen ? "true" : "false") +
-'" aria-controls="today-lookups-detail" aria-label="查訂單，點開看今天誰查了訂單">' +
+'" aria-controls="today-lookups-detail" aria-label="查訂單，點開看誰查了訂單">' +
 '<div class="today-stat-label">查訂單' +
 '<span class="today-stat-chev" aria-hidden="true">▾</span></div>' +
 '<div class="today-stat-value">' + stats.lookupPeople + ' 人・' +
 stats.lookupCount + ' 次</div></button>' +
 '<button type="button" class="today-stat-main" id="today-orders-btn" ' +
 'aria-expanded="' + (state.todayOrdersOpen ? "true" : "false") +
-'" aria-controls="today-orders-detail" aria-label="下單，點開看今日買了什麼">' +
+'" aria-controls="today-orders-detail" aria-label="下單，點開看買了什麼">' +
 '<div class="today-stat-label">下單<span class="today-stat-chev" aria-hidden="true">▾</span></div>' +
 '<div class="today-stat-value">' +
 (stats.orderPeople == null ? "—" : stats.orderPeople) + ' 人・' +
@@ -14064,34 +14128,207 @@ function gachaNum(v) {
 var n = Number(String(v == null ? "" : v).replace(/NT\$|[$,，\s]/g, ""));
 return isFinite(n) ? Math.round(n) : 0;
 }
+/* 接收端 gachaOrders 回傳格式跟前台原本猜的不一樣（Yang 2026-12-21：
+   接收端讀到 1 人 2 筆，前台卻顯示總共要 0 顆共 0 人）：接收端是
+   照人／照訂單回（每筆帶 wishes／release，或扭蛋分配表的
+   「許願角色」文字如「櫻花×1（等釋出：采源×1）」、「許願數量」、
+   「扭蛋上限」），不是一列一個角色的官網下單列。照人、照訂單、
+   照列三種都接，解析出人就顯示人數跟顆數，不再篩成 0 */
+function gachaCountsFromValue(value) {
+var counts = {};
+function add(member, qty) {
+if (!member) return;
+var n = gachaNum(qty);
+if (n <= 0) n = 1;
+counts[member] = (counts[member] || 0) + n;
+}
+if (value == null || value === "") return counts;
+if (Array.isArray(value)) {
+value.forEach(function (item) {
+if (item == null) return;
+if (Array.isArray(item)) { add(gachaMemberOf(item[0]), item[1]); return; }
+if (typeof item === "object") {
+var member = gachaMemberOf(gachaPick(item,
+["member", "name", "option", "variant", "角色", "成員", "規格", "款式"]));
+if (member) add(member, gachaPick(item,
+["qty", "count", "quantity", "數量", "總數", "顆數", "件數"]));
+else Object.keys(item).forEach(function (k) { add(gachaMemberOf(k), item[k]); });
+return;
+}
+var sub = gachaCountsFromValue(String(item));
+Object.keys(sub).forEach(function (k) { add(k, sub[k]); });
+});
+return counts;
+}
+if (typeof value === "object") {
+Object.keys(value).forEach(function (k) {
+var member = gachaMemberOf(k);
+if (!member) return;
+var v = value[k];
+if (v && typeof v === "object") {
+v = gachaPick(v, ["qty", "count", "quantity", "數量", "總數", "顆數"]);
+}
+add(member, v);
+});
+return counts;
+}
+String(value).split(/[、,，;；\/\n]+/).forEach(function (segment) {
+var text = segment.trim();
+if (!text || text === "無") return;
+var member = gachaMemberOf(text);
+if (!member) return;
+var match = text.match(/[×xX*]\s*(\d+)/) || text.match(/(\d+)\s*顆/) ||
+text.match(/[:：]\s*(\d+)\s*$/);
+add(member, match ? match[1] : 1);
+});
+return counts;
+}
+function gachaAddCounts(bucket, counts) {
+Object.keys(counts || {}).forEach(function (k) {
+bucket[k] = (bucket[k] || 0) + counts[k];
+});
+}
 function gachaPeopleFromRows(rows) {
 var order = [], byName = {};
-(rows || []).forEach(function (row) {
-if (!row || typeof row !== "object") return;
-var product = String(gachaPick(row, ["product", "商品", "商品🔗", "title", "item"]) || "");
-var kind = String(gachaPick(row, ["kind", "type", "類別", "group"]) || "");
-var variant = gachaMemberOf(gachaPick(row, ["option", "variant", "規格", "角色", "成員", "member"]));
-if (!variant) return;
-var isRelease = product.indexOf("等釋出") >= 0 || kind.indexOf("等釋出") >= 0 || kind === "gacha-release";
-if (!isRelease && product && product.indexOf("扭蛋") < 0 && kind !== "gacha") return;
-var name = String(gachaPick(row, ["name", "Line社群名", "line社群名", "LINE社群匿名", "匿名", "buyer"]) || "（未填匿名）");
-var qty = gachaNum(gachaPick(row, ["qty", "總數", "數量", "quantity"]));
-if (qty <= 0) qty = 1;
-var cap = gachaNum(gachaPick(row, ["cap", "隨機扭蛋總上限", "上限總額", "maxQty", "上限"]));
+function personOf(name) {
 if (!byName[name]) {
-byName[name] = { name: name, wishes: {}, release: {}, cap: 0, manual: false };
+byName[name] = { name: name, wishes: {}, release: {}, cap: 0,
+wantQty: 0, releaseQty: 0, manual: false };
 order.push(byName[name]);
 }
-var person = byName[name];
-var bucket = isRelease ? person.release : person.wishes;
-bucket[variant] = (bucket[variant] || 0) + qty;
+return byName[name];
+}
+function processRow(row, inherited) {
+if (!row || typeof row !== "object") return;
+inherited = inherited || {};
+var name = String(gachaPick(row, ["name", "Line社群名", "line社群名",
+"LINE社群名", "LINE社群匿名", "line社群匿名", "匿名", "匿名名稱",
+"buyer", "customer", "customerName", "客人", "買家", "姓名", "lineName"]) ||
+inherited.name || "（未填匿名）").trim();
+var cap = gachaNum(gachaPick(row, ["cap", "隨機扭蛋總上限", "上限總額",
+"maxQty", "上限", "扭蛋上限", "capQty", "limit", "randomCap"]));
+if (cap <= 0) cap = inherited.cap || 0;
+/* 照人回傳：wishes／release 物件，或分配表「許願角色」文字
+   （等釋出寫在同一格括號裡，分開算） */
+var wishCounts = {}, releaseCounts = {};
+var wishValue = gachaPick(row, ["wishes", "wish", "wishCounts",
+"randomWishes", "許願角色", "許願明細", "隨機許願", "許願"]);
+if (typeof wishValue === "string" && wishValue.indexOf("等釋出") >= 0) {
+var splitAt = wishValue.indexOf("等釋出");
+releaseCounts = gachaCountsFromValue(wishValue.slice(splitAt + 3));
+wishValue = wishValue.slice(0, splitAt);
+}
+gachaAddCounts(wishCounts, gachaCountsFromValue(wishValue));
+var releaseValue = gachaPick(row, ["release", "releases", "releaseCounts",
+"等釋出角色", "等釋出明細", "等釋出", "waiting"]);
+gachaAddCounts(releaseCounts, gachaCountsFromValue(releaseValue));
+if (gachaSum(wishCounts) > 0 || gachaSum(releaseCounts) > 0) {
+var person = personOf(name);
+gachaAddCounts(person.wishes, wishCounts);
+gachaAddCounts(person.release, releaseCounts);
 if (cap > person.cap) person.cap = cap;
+return;
+}
+/* 照訂單回傳：一筆訂單裡面再帶品項明細，照明細逐列算，
+   名字跟上限沿用訂單那一層 */
+var nested = null;
+["items", "details", "rows", "orders", "lines", "明細", "品項"].forEach(function (key) {
+if (!nested && Array.isArray(row[key]) && row[key].length) nested = row[key];
 });
+if (nested) {
+nested.forEach(function (item) {
+processRow(item, { name: name, cap: cap });
+});
+return;
+}
+/* 一列一個角色的官網下單列（原本的格式，照舊接） */
+var product = String(gachaPick(row, ["product", "商品", "商品🔗", "title", "item"]) || "");
+var kind = String(gachaPick(row, ["kind", "type", "類別", "group"]) || "");
+var variant = gachaMemberOf(gachaPick(row, ["option", "variant", "規格",
+"角色", "成員", "member", "款式", "選項", "許願角色"])) ||
+gachaMemberOf(product);
+var isRelease = product.indexOf("等釋出") >= 0 || kind.indexOf("等釋出") >= 0 ||
+kind === "gacha-release";
+if (variant) {
+if (!isRelease && product && product.indexOf("扭蛋") < 0 &&
+kind !== "gacha" && !inherited.name) return;
+var qty = gachaNum(gachaPick(row, ["qty", "總數", "數量", "quantity",
+"count", "顆數", "件數"]));
+if (qty <= 0) qty = 1;
+var flatPerson = personOf(name);
+var bucket = isRelease ? flatPerson.release : flatPerson.wishes;
+bucket[variant] = (bucket[variant] || 0) + qty;
+if (cap > flatPerson.cap) flatPerson.cap = cap;
+return;
+}
+/* 只回人數跟總顆數、沒回角色明細時，人跟顆數照樣顯示，
+   不因為沒明細就整個人消失變 0 */
+var wantQty = gachaNum(gachaPick(row, ["wishQty", "wantQty", "wishTotal",
+"許願數量", "隨機數量", "要幾顆"]));
+var releaseQty = gachaNum(gachaPick(row, ["releaseQty", "releaseTotal",
+"等釋出數量"]));
+if (wantQty > 0 || releaseQty > 0 || cap > 0) {
+var summaryPerson = personOf(name);
+summaryPerson.wantQty += wantQty;
+summaryPerson.releaseQty += releaseQty;
+if (cap > summaryPerson.cap) summaryPerson.cap = cap;
+}
+}
+(rows || []).forEach(function (row) { processRow(row, null); });
 return order;
 }
+/* gachaOrders 回傳裡找許願名單：people／perPerson／rows／orders
+   哪個有就用哪個，先用解析得出人的那一份，不把同一批人重複算 */
+function gachaPeopleFromPayload(payload) {
+var roots = [payload, payload && payload.gacha, payload && payload.data,
+payload && payload.result,
+payload && typeof payload.gachaOrders === "object" ? payload.gachaOrders : null];
+var keys = ["people", "persons", "customers", "buyers", "perPerson",
+"allocations", "allocationRows", "rows", "orders", "items", "list",
+"details", "gachaOrders"];
+var sawList = false;
+for (var r = 0; r < roots.length; r++) {
+var root = roots[r];
+if (!root || typeof root !== "object") continue;
+if (Array.isArray(root)) {
+sawList = true;
+var fromArray = gachaPeopleFromRows(root);
+if (fromArray.length) return fromArray;
+continue;
+}
+for (var k = 0; k < keys.length; k++) {
+var value = root[keys[k]];
+var list = null;
+if (Array.isArray(value)) list = value;
+else if (value && typeof value === "object") {
+list = Object.keys(value).map(function (nameKey) {
+var entry = value[nameKey];
+if (entry && typeof entry === "object" && !Array.isArray(entry) &&
+!entry.name && !entry["Line社群名"]) {
+var copy = {};
+Object.keys(entry).forEach(function (field) { copy[field] = entry[field]; });
+copy.name = nameKey;
+return copy;
+}
+return entry;
+});
+}
+if (!list) continue;
+sawList = true;
+var people = gachaPeopleFromRows(list);
+if (people.length) return people;
+}
+}
+return sawList ? [] : null;
+}
 function gachaTotalsFromPayload(root, payload) {
-var raw = root.twisted || root.totals || root.cumulative || root.gachaTotals ||
-payload.twisted || payload.totals || payload.cumulative || payload.gachaTotals;
+var raw = null;
+[root, payload, payload && payload.gacha, payload && payload.data].forEach(function (src) {
+if (raw || !src || typeof src !== "object") return;
+var candidate = src.twistedTotals || src.totals || src.cumulative ||
+src.gachaTotals || src.twisted;
+if (candidate && typeof candidate === "object") raw = candidate;
+});
 if (!raw) return null;
 var totals = {};
 GACHA_MEMBERS.forEach(function (m) { totals[m.name] = 0; });
@@ -14104,7 +14341,12 @@ if (member) totals[member] += gachaNum(gachaPick(row, ["qty", "count", "數量",
 } else if (typeof raw === "object") {
 Object.keys(raw).forEach(function (k) {
 var member = gachaMemberOf(k);
-if (member) totals[member] += gachaNum(raw[k]);
+if (!member) return;
+var v = raw[k];
+if (v && typeof v === "object") {
+v = gachaPick(v, ["qty", "count", "quantity", "數量", "總數", "顆數"]);
+}
+totals[member] += gachaNum(v);
 });
 } else return null;
 return totals;
@@ -14140,13 +14382,8 @@ return res.json();
 }).then(function (payload) {
 if (!payload || typeof payload !== "object" || payload.ok === false) throw new Error("gacha unavailable");
 var root = payload.gacha || payload.data || payload;
-var rows = Array.isArray(root.rows) ? root.rows
-: Array.isArray(root.items) ? root.items
-: Array.isArray(root.list) ? root.list
-: Array.isArray(root.orders) ? root.orders
-: Array.isArray(root.gachaOrders) ? root.gachaOrders : null;
-if (!rows) throw new Error("gacha rows missing");
-var fetched = gachaPeopleFromRows(rows);
+var fetched = gachaPeopleFromPayload(payload);
+if (!fetched) throw new Error("gacha rows missing");
 var manual = gachaState.people.filter(function (person) { return person.manual; });
 var oldGot = {}, oldEntered = {};
 gachaState.people.forEach(function (person, idx) {
@@ -14470,17 +14707,18 @@ var wantSummaryHtml;
 if (gachaState.people.length) {
 var wantTotalAll = 0, capTotalAll = 0, releaseTotalAll = 0, anyCap = false;
 var wantLines = gachaState.people.map(function (person, idx) {
-var want = gachaSum(person.wishes);
-var release = gachaSum(person.release);
+var want = gachaSum(person.wishes) || person.wantQty || 0;
+var release = gachaSum(person.release) || person.releaseQty || 0;
 wantTotalAll += want;
 releaseTotalAll += release;
 capTotalAll += person.cap > 0 ? person.cap : want;
 if (person.cap > 0 && person.cap !== want) anyCap = true;
 return '<p class="gacha-want-line">' + esc(gachaPersonLabel(idx)) +
 '：要 <b>' + want + ' 顆</b>' +
-(want > 0 ? '（' + esc(gachaCountsText(person.wishes)) + '）' : '') +
+(gachaSum(person.wishes) > 0 ? '（' + esc(gachaCountsText(person.wishes)) + '）' : '') +
 (person.cap > 0 && person.cap !== want ? '・上限 <b>' + person.cap + ' 顆</b>' : '') +
-(release > 0 ? '・等釋出 ' + release + ' 顆（' + esc(gachaCountsText(person.release)) + '，不用扭）' : '') +
+(release > 0 ? '・等釋出 ' + release + ' 顆' +
+(gachaSum(person.release) > 0 ? '（' + esc(gachaCountsText(person.release)) + '，不用扭）' : '（不用扭）') : '') +
 '</p>';
 }).join("");
 wantSummaryHtml = '<div class="gacha-want-summary">' +
