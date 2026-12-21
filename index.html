@@ -5925,8 +5925,15 @@ return isShippedOrder(o) || isOutOfStockOrder(o);
 function isShippingSoon(o) {
 return /即將/.test(orderText(o));
 }
+/* 待購買邏輯（Yang 2026-12-21）：購買情況寫未購買／待購買的算，
+寫已喊單尚未購買（中間有沒有空格都算）的也算待購買；
+缺貨、沒買到、等補貨與已出貨的不算。官網下單表寫待審核的
+只算待審核訂單，不算進待購買，見下面 pendingReview 分流 */
 function isUnpurchasedOrder(o) {
-return /未購買|待購買/.test(o.purchase) && !isOutOfStockOrder(o) && !isShippedOrder(o);
+var purchase = String(o.purchase || "").replace(/[\s　]/g, "");
+return (/未購買|待購買/.test(purchase) ||
+purchase.indexOf("已喊單尚未購買") !== -1) &&
+!isOutOfStockOrder(o) && !isShippedOrder(o);
 }
 function isOpenOrder(o) {
 return !isShippedOrder(o) && !isOutOfStockOrder(o);
@@ -12495,21 +12502,12 @@ return uploadedOrders.filter(isBackendOpenOrder);
 空白才顯示，不再用月份或已出貨擋（瑄總表舊月份但還沒成為歷史的
 也要查得到）；篩選選項與多選總額都照這個顯示中的池子算。
 總業績、本月營收與稅金、定金不走這裡，照舊不算瑄總表 */
-function queryOrders() {
-var sales = uploadedOrders.concat(xuanOrders).filter(function (o) {
-return !String(o.historyMark || "").trim();
-});
-/* 官網新下單也要進後台訂單查詢（Yang 2026-12-20）：之前這裡只讀
-IRIS總表＋瑄總表，客人剛下單只在查訂單看得到、後台查不到。
-待審核列（官網下單表）併進來放最前面；已經進銷售清單的同一筆
-照匿名、商品、數量、單價、已匯款、最終金額去重，不重複出現，
-訂單編號對到也算同一筆。總業績、營收、定金照舊只算銷售清單，
-不因為併進查詢就重複算錢 */
-var pending = state.pendingReview ? state.pendingReview.rows : [];
-if (!pending.length) return sales;
-/* 逐筆配對不整批擋（Yang 2026-12-20）：一筆銷售列只能扣掉
-一筆待審核列，訂單編號對上跟內容對上是同一筆時只扣一次；
-同客人再下一次一模一樣的新單（新編號）照樣顯示在後台 */
+/* 官網下單表的列跟銷售清單去重（Yang 2026-12-20）：已經進
+銷售清單的同一筆照匿名、商品、數量、單價、已匯款、最終金額
+對，訂單編號對到也算同一筆。逐筆配對不整批擋：一筆銷售列
+只能扣掉一筆官網列，訂單編號對上跟內容對上是同一筆時只扣
+一次；同客人再下一次一模一樣的新單（新編號）照樣留著 */
+function freshWebsiteRows(websiteRows, sales) {
 function contentKey(o) {
 return [normKey(o.name), normKey(o.product), o.qty, o.unit, o.paid,
 orderFinal(o)].join("|");
@@ -12518,7 +12516,7 @@ var pool = sales.map(function (o) {
 return { key: contentKey(o),
 no: o.orderNo ? String(o.orderNo).trim() : "", used: false };
 });
-var fresh = pending.filter(function (o) {
+return websiteRows.filter(function (o) {
 var no = o.orderNo ? String(o.orderNo).trim() : "";
 var key = contentKey(o);
 var match = null;
@@ -12535,7 +12533,21 @@ if (!pool[j].used && pool[j].key === key) { match = pool[j]; break; }
 if (match) { match.used = true; return false; }
 return true;
 });
-return fresh.concat(sales);
+}
+function queryOrders() {
+var sales = uploadedOrders.concat(xuanOrders).filter(function (o) {
+return !String(o.historyMark || "").trim();
+});
+/* 官網新下單也要進後台訂單查詢（Yang 2026-12-20）：之前這裡只讀
+IRIS總表＋瑄總表，客人剛下單只在查訂單看得到、後台查不到。
+官網下單表的待審核列跟已喊單尚未購買列都併進來放最前面，
+跟銷售清單同一筆的去重不重複出現。總業績、營收、定金照舊
+只算銷售清單，不因為併進查詢就重複算錢 */
+var pending = state.pendingReview
+? state.pendingReview.rows.concat(state.pendingReview.unpurchasedRows || [])
+: [];
+if (!pending.length) return sales;
+return freshWebsiteRows(pending, sales).concat(sales);
 }
 /* 兩表的 _i 都從 0 開始，多選要用來源加編號才不會撞號 */
 function orderKey(o) {
@@ -13151,13 +13163,16 @@ state.todayStats = null;
 updateTodayStatsCard();
 });
 }
-/* 官網待審核（Yang 2026-12-20）：官網下單表「購買情況」寫待審核的列
-就是待審核，一列算一筆（截圖當下雲1列、吉米。jimmie4列含A4紙盒，
-共5列）。銷售清單五份資料沒有審核狀態欄，之前照銷售清單算永遠是0。
+/* 官網待審核與待購買分流（Yang 2026-12-21）：只看官網下單表
+「購買情況」這一欄寫什麼，一列算一筆。寫待審核的只算待審核訂單；
+寫已喊單尚未購買（中間有沒有空格都算）的算進待購買，不算待審核。
+銷售清單五份資料沒有審核狀態欄，之前照銷售清單算待審核永遠是0。
 後台開了才向同一個 Apps Script 讀 action=pendingReview，接收端照
 官網下單表表頭找「購買情況」欄（欄位有移動也照表頭，不照固定位置），
-回傳 { ok:true, count:5, rows:[{ name, product, qty, unit, paid, final,
-unpaid, lastFive, pickupRate, orderNo, batch }] }，rows 一列一筆；
+要回傳這兩種列、每列帶 purchase 寫表裡原文，前台照原文分流：
+{ ok:true, rows:[{ name, product, qty, unit, paid, final, unpaid,
+lastFive, pickupRate, orderNo, batch, purchase }] }，rows 一列一筆；
+分開回 unpurchased:{ count, rows }（已喊單尚未購買那批）也認，
 也認 todayStats 回傳裡同格式的 pendingReview。
 接收端還沒回傳前，待審核訂單顯示「—」加尚未連上，
 不拿0假裝沒有待審核（Yang 2026-12-20：審核就在上面，
@@ -13187,6 +13202,12 @@ var final = num(["final", "最終金額", "amount", "total"]);
 if (unit > 0 && final > 0 && qty > 1 && Math.abs(unit * qty - final) < 0.5) unit = final;
 if (!final && unit > 0) final = unit;
 var purchaseRaw = String(pick(["purchase", "購買情況"]) || "").trim();
+var purchaseKey = purchaseRaw.replace(/[\s　]/g, "");
+/* 分流只認購買情況原文（Yang 2026-12-21）：待審核進待審核訂單，
+已喊單尚未購買進待購買，其他寫法兩邊都不算。接收端舊格式沒帶
+購買情況的列，是接收端已照待審核篩過才回的，照待審核算 */
+var reviewKind = purchaseKey === "待審核" || !purchaseKey ? "pending"
+: purchaseKey.indexOf("已喊單尚未購買") !== -1 ? "unpurchased" : "other";
 return {
 _i: -1000 - idx,
 source: "website",
@@ -13201,11 +13222,12 @@ second: num(["second", "二補"]),
 batch: String(pick(["batch", "集運批次"]) || ""),
 company: "",
 special: "",
-/* 下單後的狀態寫已喊單尚未購買（Yang 2026-12-20），
-官網表裡寫待審核／未購買的，後台一樣這樣顯示 */
-purchase: /^(待審核|未購買|尚未購買)?$/.test(purchaseRaw)
-? "已喊單尚未購買" : purchaseRaw,
-status: "已喊單尚未購買",
+/* 後台照表裡原文顯示（Yang 2026-12-21）：待審核就寫待審核，
+已喊單 尚未購買統一寫已喊單尚未購買，兩批在後台分得出來 */
+purchase: reviewKind === "pending" ? "待審核"
+: reviewKind === "unpurchased" ? "已喊單尚未購買" : purchaseRaw,
+status: reviewKind === "pending" ? "待審核" : "已喊單尚未購買",
+reviewKind: reviewKind,
 ship: "",
 pickup: "",
 orderNo: String(pick(["orderNo", "訂單編號", "官網訂單編號", "橘毛子訂單編號", "海外官網訂單編號"]) || ""),
@@ -13222,48 +13244,137 @@ var root = payload.pendingReview != null ? payload.pendingReview
 : payload.pending != null ? payload.pending
 : payload.data != null ? payload.data : payload;
 if (typeof root === "number") {
-return isFinite(root) && root >= 0 ? { count: Math.round(root), rows: [] } : null;
+return isFinite(root) && root >= 0
+? { count: Math.round(root), rows: [], unpurchasedCount: null,
+unpurchasedRows: [], hasRows: false, hasUnpurchasedRows: false } : null;
 }
 if (!root || typeof root !== "object") return null;
-var rawRows = Array.isArray(root.rows) ? root.rows
-: Array.isArray(root.items) ? root.items
-: Array.isArray(root.list) ? root.list
-: Array.isArray(root.orders) ? root.orders
-: Array.isArray(root.details) ? root.details
-: Array.isArray(root.websiteOrders) ? root.websiteOrders : null;
-var rows = rawRows ? rawRows.map(pendingReviewRow).filter(Boolean) : [];
+function rowsOf(obj) {
+if (!obj || typeof obj !== "object") return null;
+return Array.isArray(obj.rows) ? obj.rows
+: Array.isArray(obj.items) ? obj.items
+: Array.isArray(obj.list) ? obj.list
+: Array.isArray(obj.orders) ? obj.orders
+: Array.isArray(obj.details) ? obj.details
+: Array.isArray(obj.websiteOrders) ? obj.websiteOrders : null;
+}
+var rawRows = rowsOf(root);
+/* 已喊單尚未購買那批分開回也認：unpurchased / pendingPurchase
+可以是 { count, rows } 或直接是列陣列，放在 root 或 payload 都算 */
+var unpurchasedRoot = root.unpurchased != null ? root.unpurchased
+: root.pendingPurchase != null ? root.pendingPurchase
+: root.websiteUnpurchased != null ? root.websiteUnpurchased
+: payload.unpurchased != null ? payload.unpurchased
+: payload.pendingPurchase != null ? payload.pendingPurchase
+: payload.websiteUnpurchased != null ? payload.websiteUnpurchased : null;
+var rawUnpurchasedRows = Array.isArray(unpurchasedRoot)
+? unpurchasedRoot : rowsOf(unpurchasedRoot);
+var allRows = rawRows ? rawRows.map(pendingReviewRow).filter(Boolean) : [];
+/* 照購買情況原文分流（Yang 2026-12-21）：待審核只進待審核訂單，
+已喊單尚未購買只進待購買，其他寫法兩邊都不算 */
+var rows = allRows.filter(function (o) { return o.reviewKind === "pending"; });
+var unpurchasedRows = allRows.filter(function (o) {
+return o.reviewKind === "unpurchased";
+});
+if (rawUnpurchasedRows) {
+unpurchasedRows = rawUnpurchasedRows.map(function (raw, idx) {
+var row = pendingReviewRow(raw, 10000 + idx);
+/* 分開回的那批就是已喊單尚未購買，沒帶購買情況也照這批算 */
+if (row && row.reviewKind === "pending" &&
+!String(raw.purchase || raw["購買情況"] || "").trim()) {
+row.reviewKind = "unpurchased";
+row.purchase = "已喊單尚未購買";
+row.status = "已喊單尚未購買";
+}
+return row;
+}).filter(function (o) { return o && o.reviewKind === "unpurchased"; });
+}
 var count = todayStatsNumber([root.count, root.total, root.pendingCount,
 root.pendingReviewCount, payload.pendingCount]);
+/* 有回列就照分流後的待審核列數算，不照接收端 count：
+接收端 count 若把已喊單尚未購買也加進去，待審核會多算。
+只回數字沒回列（舊格式／今日統計）才照接收端數字 */
+if (rawRows && rawRows.length) count = rows.length;
 if (count == null && rawRows) count = rows.length;
 if (count == null) return null;
-return { count: count, rows: rows };
+var unpurchasedCount = todayStatsNumber([
+unpurchasedRoot && !Array.isArray(unpurchasedRoot)
+? unpurchasedRoot.count : null,
+root.unpurchasedCount, root.pendingPurchaseCount,
+payload.unpurchasedCount, payload.pendingPurchaseCount]);
+if (rawUnpurchasedRows ||
+(rawRows && rawRows.length && unpurchasedCount == null)) {
+unpurchasedCount = unpurchasedRows.length;
+}
+return { count: count, rows: rows,
+unpurchasedCount: unpurchasedCount, unpurchasedRows: unpurchasedRows,
+hasRows: !!rawRows, hasUnpurchasedRows: !!rawUnpurchasedRows };
 }
 function pendingStatHint() {
-return state.pendingReview ? "客人新下單" : "官網下單待審核尚未連上";
+return state.pendingReview ? "官網下單表寫待審核" : "官網下單待審核尚未連上";
+}
+/* 待購買（Yang 2026-12-21）：銷售清單未購買／已喊單尚未購買的列，
+加上官網下單表購買情況寫已喊單尚未購買的列。官網列已經進銷售
+清單的同一筆去重只算一次，寫待審核的官網列不進待購買。
+接收端只回已喊單尚未購買的數字、沒回列時，數字照樣加進去 */
+function unpurchasedStat() {
+var salesUnpurchased = uploadedOrders.filter(function (o) {
+return isUnpurchasedOrder(o) && isNotPastMonthOrder(o) && !o.sameOrderShipped;
+});
+var websiteRows = state.pendingReview
+? (state.pendingReview.unpurchasedRows || []) : [];
+var freshRows = freshWebsiteRows(websiteRows,
+uploadedOrders.concat(xuanOrders).filter(function (o) {
+return !String(o.historyMark || "").trim();
+}));
+var rows = salesUnpurchased.concat(freshRows);
+var value = rows.length +
+(state.pendingReview && state.pendingReview.unpurchasedCount != null &&
+state.pendingReview.unpurchasedCount > websiteRows.length
+? state.pendingReview.unpurchasedCount - websiteRows.length : 0);
+return { rows: rows, value: value };
 }
 function updatePendingReviewRows() {
 if (!dataEl.isConnected) return;
 var btn = dataEl.querySelector('[data-stat-label="待審核訂單"]');
-if (!btn) return;
+if (btn) {
 var numEl = btn.querySelector(".stat-num");
 var hintEl = btn.querySelector(".stat-hint");
 if (numEl) numEl.textContent = state.pendingReview ? state.pendingReview.count : "—";
 if (hintEl) hintEl.textContent = pendingStatHint();
 }
+var unpurchasedBtn = dataEl.querySelector('[data-stat-label="待購買"]');
+if (unpurchasedBtn) {
+var unpurchasedNum = unpurchasedBtn.querySelector(".stat-num");
+if (unpurchasedNum) unpurchasedNum.textContent = unpurchasedStat().value;
+}
+}
 function setPendingReview(payload) {
 var pending = normalizePendingReview(payload);
 if (!pending) return false;
 /* 今日統計可能只帶待審核數字、沒帶列：不要蓋掉已經讀到的列，
-也不要因此擋住下面把列讀回來 */
-if (!pending.rows.length && state.pendingReview &&
-state.pendingReview.rows.length) {
-pending = { count: pending.count, rows: state.pendingReview.rows };
+也不要因此擋住下面把列讀回來。有回列（就算空的）就照新的列，
+待審核跟已喊單尚未購買兩批分開保留 */
+if (state.pendingReview) {
+if (!pending.hasRows && state.pendingReview.rows.length) {
+pending.rows = state.pendingReview.rows;
 }
-var before = state.pendingReview
-? state.pendingReview.count + "|" + state.pendingReview.rows.map(function (o) {
-return o.name + o.product + o.orderNo; }).join("|") : "";
-var after = pending.count + "|" + pending.rows.map(function (o) {
-return o.name + o.product + o.orderNo; }).join("|");
+if (!pending.hasRows && !pending.hasUnpurchasedRows &&
+(state.pendingReview.unpurchasedRows || []).length) {
+pending.unpurchasedRows = state.pendingReview.unpurchasedRows;
+if (pending.unpurchasedCount == null) {
+pending.unpurchasedCount = state.pendingReview.unpurchasedCount;
+}
+}
+}
+function pendingSignature(p) {
+if (!p) return "";
+return p.count + "|" + p.unpurchasedCount + "|" +
+p.rows.concat(p.unpurchasedRows || []).map(function (o) {
+return o.reviewKind + o.name + o.product + o.orderNo; }).join("|");
+}
+var before = pendingSignature(state.pendingReview);
+var after = pendingSignature(pending);
 state.pendingReview = pending;
 state.pendingReviewStatus = "ready";
 state.pendingReviewLoadedAt = Date.now();
@@ -13283,8 +13394,10 @@ if (state.pendingReviewStatus === "loading") return;
 var now = Date.now();
 if (!force && state.pendingReviewStatus === "ready" &&
 now - state.pendingReviewLoadedAt < 60000 &&
-!(state.pendingReview && state.pendingReview.count > 0 &&
-!state.pendingReview.rows.length)) return;
+!(state.pendingReview && ((state.pendingReview.count > 0 &&
+!state.pendingReview.rows.length) ||
+(state.pendingReview.unpurchasedCount > 0 &&
+!(state.pendingReview.unpurchasedRows || []).length)))) return;
 if (!force && state.pendingReviewStatus === "error" &&
 now - state.pendingReviewAttemptAt < 60000) return;
 if (typeof ORDER_ENDPOINT !== "string" || !ORDER_ENDPOINT) {
@@ -13660,7 +13773,7 @@ var monthOptions = groups.map(function (g) { return g.key; });
 if (monthOptions.indexOf(cur) === -1) monthOptions.push(cur);
 monthOptions.sort();
 var open = openOrders();
-/* 待審核照官網下單表購買情況待審核的列（Yang 2026-12-20），
+/* 待審核只算官網下單表購買情況寫待審核的列（Yang 2026-12-21），
 不照銷售清單；接收端還沒回傳時顯示「—」，不顯示0 */
 var pendingRows = state.pendingReview ? state.pendingReview.rows : [];
 var pendingValue = state.pendingReview ? state.pendingReview.count : "—";
@@ -13668,9 +13781,9 @@ var discuss = uploadedOrders.filter(function (o) {
 return /待討論/.test([o.verify, o.lastFive, o.purchase, o.ship, o.orderNo].join(" ")) &&
 isBackendOpenOrder(o);
 });
-var unpurchased = uploadedOrders.filter(function (o) {
-return isUnpurchasedOrder(o) && isNotPastMonthOrder(o) && !o.sameOrderShipped;
-});
+var unpurchasedResult = unpurchasedStat();
+var unpurchased = unpurchasedResult.rows;
+var unpurchasedValue = unpurchasedResult.value;
 var pendingShip = uploadedOrders.filter(function (o) {
 return isPendingShipment(o) && isNotPastMonthOrder(o) && !o.sameOrderShipped;
 });
@@ -13741,7 +13854,7 @@ return !String(o.historyMark || "").trim();
 var stats = [
 { label: "待審核訂單", value: pendingValue, hint: pendingStatHint(), rows: pendingRows },
 { label: "匯款待討論", value: discuss.length, hint: "延後/金額調整", rows: discuss },
-{ label: "待購買", value: unpurchased.length, hint: "紅底未購買", rows: unpurchased, red: true },
+{ label: "待購買", value: unpurchasedValue, hint: "紅底未購買＋已喊單尚未購買", rows: unpurchased, red: true },
 { label: "待報出貨", value: ready.length,
 hint: "日 " + readyCount("JP") + " 批・韓 " + readyCount("KR") + " 批・美 " + readyCount("US") + " 批",
 rows: [] },
