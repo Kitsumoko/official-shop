@@ -9749,7 +9749,9 @@ title: "BTS instax SQUARE 2聯名 " + p.name,
 variant: "宅配掛號",
 price: p.price, deposit: p.price, pickupDeposit: 0, pickupCheck: false,
 fullPay: true, delivery: "宅配掛號",
-qty: q, maxQty: 0, note: "不含稅運・全款・2027年3月底-4月中宅配出貨", img: p.img });
+/* 購物車不寫備註（Yang 2026-12-21）：這不是買家備註的，
+買家沒備註就不要寫，這些資訊也不重要，直接移除 */
+qty: q, maxQty: 0, note: "", img: p.img });
 });
 if (items.length === 0) return showOrderError(errEl, "先把想要的商品數量加起來", overlay.querySelector("#bts-instax-items"), "start");
 errEl.hidden = true;
