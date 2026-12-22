@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261222-1102" />
+<meta name="page-version" content="20261222-1130" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -5442,11 +5442,13 @@ function mapColumns(headerRow) {
 var map = {};
 /* 單價、已匯款認🇹🇼那欄（Yang 2026-12-22 單價顯示0）：
 表裡同時有其他國旗的同名欄時，照順序拿第一欄會拿到
-外幣欄、台幣金額變0，先把🇹🇼欄定下來 */
+外幣欄、台幣金額變0，先把🇹🇼欄定下來。表頭後面加括號
+說明（單價🇹🇼（台幣）這種）也算同一欄，先把括號拿掉再認，
+不然括號版認不到、又退回去拿排在前面的外幣欄 */
 headerRow.forEach(function (cell, idx) {
 var text = String(cell == null ? "" : cell);
 if (text.indexOf("🇹🇼") === -1) return;
-var key = normKey(cell);
+var key = normKey(text.replace(/[（(][^）)]*[）)]/g, ""));
 if (key === "單價" && map.unit == null) map.unit = idx;
 if (key === "已匯款" && map.paid == null) map.paid = idx;
 });
@@ -6276,7 +6278,9 @@ group.items.push(o);
 var soon = !historyMode && (shippingNow || trackShipLabel(o) === "即將出貨");
 if (soon) group.soonCount += 1;
 group.total += orderFinal(o);
-group.unpaid += orderFinal(o) - o.unit;
+/* 單價沒讀到、最終金額有讀到時，單價照最終金額算，
+不顯示0（Yang 2026-12-22），未付也照同一個單價算 */
+group.unpaid += orderFinal(o) - (o.unit || orderFinal(o));
 });
 groups.sort(function (a, b) { return a.sortKey - b.sortKey;});
 if (historyMode) lastHistoryGroups = groups;
@@ -6298,8 +6302,11 @@ esc(o.product) + "</div>";
 }).join("");
 var rows = g.items.map(function (o) {
 var st = trackStatus(o);
+/* 單價欄沒讀到金額時照最終金額顯示，不硬顯示0
+（Yang 2026-12-22：表裡單價NT$185，查訂單顯示單價0） */
+var shownUnit = o.unit || orderFinal(o);
 return '<div class="track-fixed-row" style="grid-template-columns:' + cols + '">' +
-'<span class="track-num track-unit">' + Math.round(o.unit).toLocaleString("en-US") + "</span>" +
+'<span class="track-num track-unit">' + Math.round(shownUnit).toLocaleString("en-US") + "</span>" +
 '<span class="track-qty" aria-label="數量 ' + o.qty + '">' + o.qty + "</span>" +
 '<span class="track-num" aria-label="已匯款 ' + Math.round(o.paid) + '">' +
 Math.round(o.paid).toLocaleString("en-US") + "</span>" +
