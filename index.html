@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261222-1605" />
+<meta name="page-version" content="20261222-1657" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -6835,7 +6835,12 @@ lastTrackGroups = [];
 lastHistoryGroups = [];
 resultsEl.hidden = true;
 resultsEl.innerHTML = "";
-errEl.textContent = "查不到訂單，確認匿名填對；有登記電子郵件的也要填電子郵件（密碼），或私訊 LINE @367gitns";
+/* 有登記 email、查詢時 email 沒填，就是這個原因擋住，
+直接顯示需填寫email（Yang 2026-12-22）；email 有填但對不到、
+或匿名本身查不到，維持原本的查不到訂單提示 */
+errEl.textContent = (!email && hasRecordedEmail)
+? "需填寫email"
+: "查不到訂單，確認匿名填對；有登記電子郵件的也要填電子郵件（密碼），或私訊 LINE @367gitns";
 errEl.hidden = false;
 return;
 }
