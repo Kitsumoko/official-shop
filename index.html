@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261222-1130" />
+<meta name="page-version" content="20261222-1213" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -14810,21 +14810,23 @@ var ready = readyBatches();
 var readyCount = function (c) {
 return ready.filter(function (b) { return batchCountry(b.name) === c; }).length;
 };
-/* 已出未領（Yang 2026-12-16）：只算總表裡該列自己的
-「對外寄出時間」格子寫即將賣貨便出貨、未成為歷史的列，
-空白不繼承上一列的值（outboundRaw，不用往下填的 outbound），
-而且「訂單編號與711寄取時間」格子（o.pickup）有寫
-3天未取才算一單；只有賣貨便訂單編號、沒寫3天未取的不算，
+/* 已出未領（Yang 2026-12-16，2026-12-22 更正）：只算總表裡
+未成為歷史、而且「訂單編號與711寄取時間」格子（o.pickup）
+有寫 3天未取的列，寫了這個標記就是已出未領，不再要求
+「對外寄出時間」寫即將賣貨便出貨——真的寄出後那格會變成
+2026/12 這種月份，照舊條件三筆全被擋掉、3日未領變 0 筆
+（Yang 2026-12-22 截圖「你異常」）。
+只有賣貨便訂單編號、沒寫3天未取的不算，
 寫已取貨／已領取的也不算。三天未取／三天內未取／
 3天內未取都算同一種標記，編號前有日期時間
-（例如「12/16 10:00 三天內未取 CM…」）一樣算。
-同一個賣貨便訂單編號出現在多列只算一單，
+（例如「12/16 10:00 三天內未取 CM…」）、
+標記寫在編號後面（「CM… 3天未取」，系統同步就是這樣寫）
+一樣算。同一個賣貨便訂單編號出現在多列只算一單，
 沒寫編號但有寫3天未取的一列算一單。
 顯示單數與這些列的最終金額總額 */
 var shippedUnpickedOrders = {};
 var shippedUnpicked = uploadedOrders.filter(function (o) {
 if (String(o.historyMark || "").trim()) return false;
-if (String(o.outboundRaw || "").indexOf("即將賣貨便出貨") === -1) return false;
 var text = String(o.pickup || "");
 var expired = /[3３三]\s*天\s*內?\s*未\s*[取領]/;
 var picked = /(已取|已領)/;
