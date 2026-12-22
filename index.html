@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261223-0145" />
+<meta name="page-version" content="20261223-0230" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -15949,6 +15949,8 @@ return isFinite(parsed) ? parsed : Date.now();
 })(),
 people: gachaState.people.map(function (person) {
 return { key: gachaPersonKey(person),
+orderNo: person.orderNo || "",
+orderKey: person.orderKey || "",
 orderTime: person.orderTime || "",
 wishes: person.wishes,
 release: person.release, cap: person.cap,
@@ -16452,6 +16454,20 @@ if (person.recordKey) return person.recordKey;
 if (person.orderKey) return gachaNameKey(person.orderKey);
 return gachaNameKey(person.name);
 }
+/* 照許願＋等釋出＋上限認同一單（Yang 2026-12-23 這些都已經有
+   資料了為什麼不見）：訂單編號欄位換了、留底沒存名字時，
+   照這一單要什麼對回去，紀錄不因為對不到編號就消失 */
+function gachaPersonSignature(person) {
+if (!person) return "";
+function part(obj) {
+return GACHA_MEMBERS.map(function (m) {
+return (obj && obj[m.name]) || 0;
+}).join(",");
+}
+var sig = part(person.wishes) + "|" + part(person.release) + "|" +
+(person.cap || 0);
+return /[1-9]/.test(sig) ? sig : "";
+}
 function gachaApplyTransfer(from, to, member, qty) {
 var donorGot = gachaGotOf(from);
 var receiverGot = gachaGotOf(to);
@@ -16635,11 +16651,11 @@ if (!rowDate) rowDate = gachaDateOfValue(row[key]);
 });
 if (!rowDate) {
 rowDate = gachaDateOfValue(gachaPick(row, ["橘毛子訂單編號",
-"orderNo", "orderNumber", "訂單編號"]));
+"官網訂單編號", "orderNo", "orderNumber", "訂單編號"]));
 }
 if (!rowDate) rowDate = inherited.date || "";
-var orderNo = String(gachaPick(row, ["橘毛子訂單編號", "orderNo",
-"orderNumber", "訂單編號", "orderId", "order_id"]) ||
+var orderNo = String(gachaPick(row, ["橘毛子訂單編號", "官網訂單編號",
+"orderNo", "orderNumber", "訂單編號", "orderId", "order_id"]) ||
 inherited.orderNo || "").trim();
 var orderTimeRaw = String(gachaPick(row, ["喊單時間", "下單時間",
 "訂單時間", "createdAt", "timestamp"]) ||
@@ -16835,7 +16851,10 @@ var keys = ["people", "persons", "customers", "buyers", "perPerson",
 "allocations", "allocationRows", "rows", "orders", "items", "list",
 "details", "gachaOrders", "history", "records", "rounds",
 "previous", "previousRecords", "pastRecords", "allocationHistory",
-"gachaHistory", "紀錄", "歷史紀錄", "以前紀錄", "分配紀錄"];
+"gachaHistory", "紀錄", "歷史紀錄", "以前紀錄", "分配紀錄",
+"gachaAllocation", "gachaAllocations", "allocation", "扭蛋分配",
+"扭蛋分配表", "分配表", "releaseList", "等釋出名單", "waitingList",
+"releasePeople", "等釋出"];
 var candidates = [], seenLists = [];
 function addCandidate(list, key) {
 if (!list || !list.length || seenLists.indexOf(list) >= 0) return;
@@ -16862,6 +16881,22 @@ return copy;
 return entry;
 }), key);
 }
+});
+/* 接收端用別的欄位名回扭蛋分配表／等釋出列時也接（Yang
+   2026-12-23 表裡第 2 至 6 列有資料、等釋出兩列，畫面卻不見）：
+   只要是帶名字／許願／等釋出欄位的陣列就解析，不因為欄位名
+   沒猜中就把整份資料丟掉 */
+Object.keys(root).forEach(function (key) {
+var value = root[key];
+if (!Array.isArray(value) || !value.length) return;
+var looksGacha = value.some(function (row) {
+if (!row || typeof row !== "object") return false;
+return Object.keys(row).some(function (field) {
+return /Line社群名|匿名|許願|等釋出|扭蛋上限|已分配|還缺|分配明細|wishes|release/i
+.test(field);
+});
+});
+if (looksGacha) addCandidate(value, key);
 });
 });
 if (!candidates.length) return null;
@@ -16912,11 +16947,29 @@ target = candidatePerson;
 });
 }
 if (!target) {
-if (gachaSum(person.serverGot) > 0 || (person.serverAllocQty || 0) > 0) {
+/* 對不到就照一單一個人留著（Yang 2026-12-23 不要看名字）：
+   同名字下了五單就是五個人，扭蛋分配表第 2 至 6 列、等釋出
+   兩列長得一模一樣也是兩單，不因為名字一樣、許願一樣、
+   已分配還是 0 就把其他單丟掉 */
 base.push(person);
 usedBase[base.length - 1] = true;
-}
 return;
+}
+/* 同一單在另一份資料裡有許願／等釋出／上限，補進來不覆蓋 */
+GACHA_MEMBERS.forEach(function (m) {
+if (((person.wishes || {})[m.name] || 0) >
+((target.wishes || {})[m.name] || 0)) {
+target.wishes[m.name] = person.wishes[m.name];
+}
+if (((person.release || {})[m.name] || 0) >
+((target.release || {})[m.name] || 0)) {
+target.release[m.name] = person.release[m.name];
+}
+});
+if ((person.cap || 0) > (target.cap || 0)) target.cap = person.cap;
+if (!target.orderNo && person.orderNo) target.orderNo = person.orderNo;
+if (!target.orderTime && person.orderTime) {
+target.orderTime = person.orderTime;
 }
 GACHA_MEMBERS.forEach(function (m) {
 var incoming = (person.serverGot || {})[m.name] || 0;
@@ -17024,6 +17077,31 @@ old = entry;
 }
 });
 }
+if (!old) {
+/* 留底沒存名字、訂單編號又對不到時，照這一單要什麼對回去，
+   以前確認的紀錄不消失（Yang 2026-12-23） */
+var personSig = gachaPersonSignature(person);
+if (personSig) {
+oldEntries.forEach(function (entry) {
+if (!old && !entry.used &&
+(entry.entered || entry.restored || gachaSum(entry.got) > 0) &&
+gachaPersonSignature(entry.person) === personSig) {
+old = entry;
+}
+});
+}
+}
+if (old) {
+/* 讀回來這份明細缺了就用之前那份，許願／等釋出／上限不變空 */
+if (!gachaSum(person.wishes) && gachaSum(old.person.wishes)) {
+person.wishes = old.person.wishes;
+}
+if (!gachaSum(person.release) && gachaSum(old.person.release)) {
+person.release = old.person.release;
+}
+if (!person.cap && old.person.cap) person.cap = old.person.cap;
+if (!person.name && old.person.name) person.name = old.person.name;
+}
 if (old) old.used = true;
 var serverGot = person.serverGot || {};
 var hasServerRecord = gachaSum(serverGot) > 0 ||
@@ -17052,6 +17130,31 @@ gachaState.entered[idx] = false;
 gachaState.savedGot[idx] = {};
 gachaState.restored[idx] = false;
 }
+});
+/* 對不到讀回名單的以前紀錄照樣留著顯示、可以修改（Yang
+   2026-12-23 不能消失、要讓我看到且可編輯），但 Yang 把下單
+   後台資訊刪掉的那一單不復活：舊紀錄有訂單編號、讀回來的
+   名單每一單也都有訂單編號、就是沒有這一單，才算後台已
+   確認刪掉；編號沒讀全時分不出是刪掉還是沒回傳，先留著 */
+var fetchedAllIdentified = fetched.length > 0 && fetched.every(function (p) {
+return !!(p.orderNo || (p.orderKey && p.orderKey.indexOf("order:") === 0));
+});
+oldEntries.forEach(function (entry) {
+if (entry.used) return;
+if (!(entry.entered || entry.restored || gachaSum(entry.got) > 0)) return;
+var oldOrderNo = entry.person.orderNo ||
+(entry.person.orderKey && entry.person.orderKey.indexOf("order:") === 0
+? entry.person.orderKey.slice(6) : "");
+if (oldOrderNo && fetchedAllIdentified && !fetched.some(function (p) {
+return p.orderNo === oldOrderNo ||
+p.orderKey === "order:" + oldOrderNo;
+})) return;
+entry.used = true;
+gachaState.people.push(entry.person);
+gachaState.got.push(entry.got || {});
+gachaState.entered.push(!!entry.entered);
+gachaState.savedGot.push(entry.savedGot || {});
+gachaState.restored.push(!!entry.restored);
 });
 if (gachaState.personIdx >= gachaState.people.length) gachaState.personIdx = 0;
 var totals = gachaTotalsFromPayload(root, payload);
@@ -17095,7 +17198,7 @@ gachaState.transfers.push(entry);
 });
 });
 gachaState.loadStatus = "ready";
-gachaState.loadMsg = "已讀官網下單表：扭蛋許願 " + fetched.length + " 人" +
+gachaState.loadMsg = "已讀官網下單表：扭蛋許願 " + gachaState.people.length + " 人" +
 (totals ? "，累計扭到已同步" : "") + "。之前的紀錄在結果區，可以按修改。";
 gachaSaveRecords();
 renderGachaPage();
@@ -17306,6 +17409,7 @@ perPerson: results.map(function (r, idx) {
 return { index: idx + 1, name: r.person.name, "Line社群名": r.person.name,
 orderKey: r.person.orderKey || "", orderNo: r.person.orderNo || "",
 "訂單編號": r.person.orderNo || "",
+"官網訂單編號": r.person.orderNo || "",
 orderTime: r.person.orderTime || "", "下單時間": r.person.orderTime || "",
 date: gachaTaipeiToday(), "日期": gachaTaipeiToday(),
 recordDate: gachaTaipeiToday(), "紀錄日期": gachaTaipeiToday(),
@@ -17334,6 +17438,7 @@ var summary = gachaTransferSummary(idx);
 var releaseGotTotal = gachaSum(gachaReleaseGotCounts(r));
 return { "Line社群名": r.person.name,
 "訂單編號": r.person.orderNo || "",
+"官網訂單編號": r.person.orderNo || "",
 orderKey: r.person.orderKey || "",
 "下單時間": r.person.orderTime || "",
 "日期": gachaTaipeiToday(), "紀錄日期": gachaTaipeiToday(),
