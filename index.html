@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261222-0000" />
+<meta name="page-version" content="20261222-0818" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -3180,6 +3180,43 @@ body.gacha-mode .wrap { min-height: 0; }
 .iris-num-grid .input { padding: 10px 8px; text-align: center; }
 .iris-error { color: #c81e1e; font-weight: 900; font-size: 15px; line-height: 1.7; margin: 14px 0 0; overflow-wrap: anywhere; }
 .iris-success { font-size: 17px; font-weight: 900; color: var(--pine-deep); line-height: 1.8; margin: 14px 0 0; }
+
+/* 後台明細彈窗（Yang 2026-12-22）：按 X 沒反應、行列間隔太大。
+   標題列跟 X 拉到最上層、X 加大觸控範圍；明細卡片收緊內距、
+   行高跟卡片間距，待審核／待購買一屏看得到更多筆 */
+.sheet-head { position: relative; z-index: 5; }
+.close-btn {
+  position: relative; z-index: 6; pointer-events: auto; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  width: 44px; height: 44px;
+}
+.detail-sheet .sheet-head { padding: 12px 14px 2px; gap: 8px; align-items: center; }
+.detail-sheet .sheet-head h2 { font-size: 19px; line-height: 1.3; }
+.detail-sheet .sheet-body { padding: 4px 12px 10px; }
+.detail-sheet .sheet-foot {
+  padding: 8px 12px calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+}
+.detail-sheet .add-iris-hint { font-size: 13px; line-height: 1.45; margin: 0 0 6px; }
+.detail-sheet .order-list { gap: 6px; margin-top: 6px; }
+.detail-sheet .order-card { border-radius: 12px; padding: 8px 10px; }
+.detail-sheet .owner-order { gap: 8px; }
+.detail-sheet .owner-order input[type="checkbox"] { width: 20px; height: 20px; margin-top: 1px; }
+.detail-sheet .order-card .order-name { line-height: 1.35; }
+.detail-sheet .order-card .order-product { line-height: 1.4; margin-top: 0; }
+.detail-sheet .order-card .order-meta { line-height: 1.45; }
+.detail-sheet .selected-total { font-size: 15px; line-height: 1.4; margin: 0 0 6px; }
+.detail-sheet .big-btn { min-height: 46px; padding: 10px 14px; font-size: 16px; }
+.detail-select-row { display: flex; gap: 8px; margin: 0 0 6px; }
+.detail-select-row .big-btn { flex: 1; min-height: 40px; padding: 7px 10px; font-size: 15px; }
+.detail-action-row { display: flex; gap: 8px; }
+.detail-action-row .big-btn { flex: 1.6; width: auto; }
+.detail-action-row .big-btn.danger { flex: 0.8; background: #f6d7de; color: #c81e1e; }
+.detail-action-row .big-btn.danger.armed { background: #c81e1e; color: #fff; }
+.detail-action-status { margin: 0 0 6px; font-size: 14px; font-weight: 900; line-height: 1.45; color: #c81e1e; overflow-wrap: anywhere; }
+.detail-notice { margin: 0 0 6px; font-size: 14px; font-weight: 900; line-height: 1.45; color: var(--pine-deep); overflow-wrap: anywhere; }
+.add-iris-sheet .iris-item { border-radius: 12px; padding: 9px 11px; margin-top: 7px; }
+.add-iris-sheet .iris-item .order-product { line-height: 1.4; margin-top: 0; }
+.add-iris-sheet .iris-item .order-meta { line-height: 1.45; }
 </style>
 </head>
 <body>
@@ -7690,9 +7727,14 @@ modalRoot.innerHTML = '<div class="overlay" role="dialog" aria-label="' + esc(la
 document.body.style.overflow = "hidden";
 if (pageScroll) pageScroll.style.overflowY = "hidden";
 var overlay = modalRoot.firstChild;
-overlay.addEventListener("click", function (e) { if (e.target === overlay) closeModal();});
-var closeBtn = overlay.querySelector("[data-close]");
-if (closeBtn) closeBtn.addEventListener("click", closeModal);
+/* X 按了沒反應（Yang 2026-12-22）：不要只綁第一顆 [data-close]，
+   整個彈窗用委派接，任何一顆 X（包含後來重畫進來的）都關得掉；
+   點彈窗外面的霧面一樣關 */
+overlay.addEventListener("click", function (e) {
+if (e.target === overlay) { closeModal(); return; }
+var closeEl = e.target && e.target.closest ? e.target.closest("[data-close]") : null;
+if (closeEl && overlay.contains(closeEl)) closeModal();
+});
 startProductView(label);
 var flip = pendingFlip;
 pendingFlip = null;
@@ -7739,8 +7781,13 @@ if (activeFlip) activeFlip.finishOpen = null;
 return overlay;
 }
 function closeModal() {
-/* 同意送出中，交易說明卡正在縮圓等結果，這時不能被點背景或 Esc 關掉 */
-if (modalClosing || orderSubmitting) return;
+/* 同意送出中，交易說明卡正在縮圓等結果，這時不能被點背景或 Esc 關掉。
+   只擋正在縮圓的那張卡（aria-busy）：orderSubmitting 若卡住沒清掉，
+   不能連後台明細的 X 都一起擋死（Yang 2026-12-22 按 X 沒反應） */
+var busyOverlay = modalRoot.firstChild;
+if (modalClosing) return;
+if (orderSubmitting && busyOverlay &&
+busyOverlay.getAttribute("aria-busy") === "true") return;
 /* 關掉商品頁（或從商品頁進的購物車），網址回到 #shop（Yang 2026-12-20）；
 用 replace 不多留一頁，上一頁不會又跳回剛關掉的商品 */
 if (currentProductEntry) {
@@ -13014,41 +13061,88 @@ errEl.hidden = false;
 });
 });
 }
-function detailModal(label, rows) {
+/* 待審核一鍵改狀態＋刪除（Yang 2026-12-22）：待審核明細勾選後
+   按「改成已喊單 尚未購買」，送 POST 到同一個 Apps Script 接收端
+   action=approvePendingReview，接收端要照表頭找「購買情況」欄，
+   在官網下單表找到勾選的那幾列（照橘毛子訂單編號＋商品＋匿名對，
+   同一單多列逐列對、內容一模一樣的列一對一扣，不整批亂改），
+   只改目前寫「待審核」的那格，改成「已喊單 尚未購買」（中間一個
+   空格，照 Yang 寫的原文），寫好回
+   { ok:true, action:"approvePendingReview", updated:改好筆數 }。
+   「刪除」送 action=deleteWebsiteOrders，接收端只刪官網下單表
+   勾選的那幾列（待審核、或已喊單 尚未購買／已喊單尚未購買的列），
+   已購買變灰的列跟 IRIS總表永遠不刪，刪好回
+   { ok:true, action:"deleteWebsiteOrders", deleted:刪除筆數 }。
+   沒改到／沒刪到回 { ok:false, error:"原因" }。前台收到確認筆數
+   才把那幾筆從清單拿掉、更新待審核／待購買數字，不先假裝成功；
+   筆數不夠就停在原地顯示只處理到幾筆。空間預覽不真的改 Excel，
+   正式官網按下去才會改（跟登記已購買同一套） */
+function detailModal(label, rows, notice) {
 var shown = rows.slice(0, 100);
-var body = rows.length
+var isPending = label === "待審核訂單" && rows.length &&
+rows[0].source === "website";
+var isUnpurchased = label === "待購買" && rows.length;
+var selectable = isPending || isUnpurchased;
+var body = (notice ? '<p class="detail-notice" role="status">' +
+esc(notice) + '</p>' : "") + (rows.length
 ? '<div class="order-list">' + shown.map(function (o) {
 return orderCardHtml(o, false);
 }).join("") + '</div>' +
 (rows.length > 100 ? '<p class="owner-note">共 ' + rows.length + ' 筆，先顯示前 100 筆</p>' : "")
-: '<p class="owner-note">目前沒有</p>';
+: '<p class="owner-note">目前沒有</p>');
 /* 待購買選取後登記已購買（Yang 2026-12-21）：勾要登記的筆，
    下面固定顯示統計總數（筆數、數量共、最終金額總額、已匯款
    總額）跟「登記已購買」按鈕；按下去先確認業績月份等幾項，
    確認好才加到 IRIS總表，登記後從待購買刪掉，官網下單表
-   同一筆整行變灰、不刪行 */
-var addHint = label === "待購買" && rows.length
+   同一筆整行變灰、不刪行。待審核（Yang 2026-12-22）同一套
+   勾選，下面多「全選／取消全選」、一鍵改成已喊單 尚未購買
+   跟刪除；待購買也加全選／取消全選跟刪除（只刪官網下單的筆） */
+var hint = isUnpurchased
 ? '<p class="add-iris-hint">勾選要登記已購買的筆，可以一次勾多筆；' +
 '選取後下面會統計總數，按「登記已購買」會先跟你確認業績月份、' +
 '刷卡成本、單項加收、重量g、集運批次、公司、訂單編號，' +
-'確認好才加到 IRIS總表。</p>'
+'確認好才加到 IRIS總表。官網下單的筆不要了可以勾選刪除，' +
+'銷售清單的筆不能在這裡刪。</p>'
+: isPending
+? '<p class="add-iris-hint">勾選要通過的筆，按「改成已喊單 尚未購買」' +
+'Excel 購買情況那格就從待審核改成已喊單 尚未購買；' +
+'不要的勾選後按「刪除」。</p>'
 : "";
-var addFoot = addHint
-? '<div class="sheet-foot"><p class="selected-total" id="selected-total" ' +
-'aria-live="polite">已選取 0 筆・數量共 0・最終金額總額 NT$0</p>' +
-'<button type="button" class="big-btn" ' +
-'id="add-to-iris" disabled>勾選後登記已購買</button></div>'
+var foot = selectable
+? '<div class="sheet-foot">' +
+'<div class="detail-select-row">' +
+'<button type="button" class="big-btn soft" id="detail-select-all">全選</button>' +
+'<button type="button" class="big-btn soft" id="detail-select-none">取消全選</button>' +
+'</div>' +
+'<p class="detail-action-status" id="detail-action-status" role="alert" hidden></p>' +
+'<p class="selected-total" id="selected-total" aria-live="polite">' +
+'已選取 0 筆・數量共 0・最終金額總額 NT$0</p>' +
+'<div class="detail-action-row">' +
+(isPending
+? '<button type="button" class="big-btn" id="detail-approve" disabled>' +
+'勾選後改成已喊單 尚未購買</button>'
+: '<button type="button" class="big-btn" id="add-to-iris" disabled>' +
+'勾選後登記已購買</button>') +
+'<button type="button" class="big-btn danger" id="detail-delete" disabled>刪除</button>' +
+'</div></div>'
 : "";
 var overlay = openModal(
-'<div class="sheet' + (addFoot ? " add-iris-sheet" : "") + '">' +
+'<div class="sheet detail-sheet' + (foot ? " add-iris-sheet" : "") + '">' +
 '<div class="sheet-head"><h2>' + esc(label) + '（' + rows.length + ' 筆）</h2>' +
 '<button type="button" class="close-btn" data-close aria-label="關閉">✕</button></div>' +
-'<div class="sheet-body">' + addHint + body + '</div>' +
-addFoot + '</div>', label);
-if (!addFoot) return;
+'<div class="sheet-body">' + hint + body + '</div>' +
+foot + '</div>', label);
+if (!foot) return;
 var addBtn = overlay.querySelector("#add-to-iris");
+var approveBtn = overlay.querySelector("#detail-approve");
+var deleteBtn = overlay.querySelector("#detail-delete");
+var selectAllBtn = overlay.querySelector("#detail-select-all");
+var selectNoneBtn = overlay.querySelector("#detail-select-none");
+var statusEl = overlay.querySelector("#detail-action-status");
 var totalEl = overlay.querySelector("#selected-total");
 var cards = overlay.querySelectorAll(".order-card");
+var submitting = false;
+var deleteArmed = false;
 function selectedRows() {
 var picked = [];
 cards.forEach(function (card, idx) {
@@ -13057,7 +13151,11 @@ if (box && box.checked && shown[idx]) picked.push(shown[idx]);
 });
 return picked;
 }
-function syncAddBtn() {
+function setStatus(msg) {
+statusEl.textContent = msg || "";
+statusEl.hidden = !msg;
+}
+function syncSelection() {
 var picked = selectedRows();
 cards.forEach(function (card) {
 var box = card.querySelector("[data-select-order]");
@@ -13069,20 +13167,203 @@ var paidTotal = picked.reduce(function (sum, o) { return sum + (o.paid || 0); },
 totalEl.textContent = "已選取 " + picked.length + " 筆・數量共 " + qtyTotal +
 "・最終金額總額 " + money(Math.round(finalTotal)) +
 (paidTotal ? "・已匯款總額 " + money(Math.round(paidTotal)) : "");
-addBtn.disabled = !picked.length;
+if (addBtn) {
+addBtn.disabled = submitting || !picked.length;
 addBtn.textContent = picked.length
 ? "登記已購買（" + picked.length + " 筆）"
 : "勾選後登記已購買";
 }
+if (approveBtn) {
+approveBtn.disabled = submitting || !picked.length;
+approveBtn.textContent = picked.length
+? "改成已喊單 尚未購買（" + picked.length + " 筆）"
+: "勾選後改成已喊單 尚未購買";
+}
+deleteBtn.disabled = submitting || !picked.length;
+deleteBtn.classList.toggle("armed", deleteArmed && !!picked.length);
+deleteBtn.textContent = deleteArmed && picked.length
+? "確定刪除（" + picked.length + " 筆）"
+: picked.length ? "刪除（" + picked.length + " 筆）" : "刪除";
+selectAllBtn.disabled = submitting;
+selectNoneBtn.disabled = submitting;
+}
 cards.forEach(function (card) {
 var box = card.querySelector("[data-select-order]");
-if (box) box.addEventListener("change", syncAddBtn);
+if (box) box.addEventListener("change", function () {
+deleteArmed = false;
+syncSelection();
 });
-addBtn.addEventListener("click", function () {
+});
+selectAllBtn.addEventListener("click", function () {
+cards.forEach(function (card) {
+var box = card.querySelector("[data-select-order]");
+if (box) box.checked = true;
+});
+deleteArmed = false;
+syncSelection();
+});
+selectNoneBtn.addEventListener("click", function () {
+cards.forEach(function (card) {
+var box = card.querySelector("[data-select-order]");
+if (box) box.checked = false;
+});
+deleteArmed = false;
+syncSelection();
+});
+if (addBtn) addBtn.addEventListener("click", function () {
 var picked = selectedRows();
 if (picked.length) openAddToIrisForm(picked);
 });
-syncAddBtn();
+function payloadRows(picked) {
+return picked.map(function (o) {
+return {
+name: o.name || "", "Line社群名": o.name || "",
+email: o.email || "", "Email": o.email || "",
+product: o.product || "", "商品🔗": o.product || "",
+qty: o.qty || 1, "總數": o.qty || 1,
+unit: o.unit || 0, "單價🇹🇼": o.unit || 0,
+paid: o.paid || 0, "已匯款🇹🇼": o.paid || 0,
+final: orderFinal(o), "最終金額": orderFinal(o),
+orderNo: String(o.orderNo || "").trim(),
+websiteOrderNo: String(o.orderNo || "").trim(),
+"橘毛子訂單編號": String(o.orderNo || "").trim(),
+purchase: o.purchase || "", "購買情況": o.purchase || ""
+};
+});
+}
+function postDetailAction(action, picked, extra) {
+var payload = { action: action, pv: PAGE_VERSION,
+rows: payloadRows(picked) };
+Object.keys(extra || {}).forEach(function (k) { payload[k] = extra[k]; });
+var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 25000) : null;
+var opts = { method: "POST", cache: "no-store",
+headers: { "Content-Type": "text/plain;charset=utf-8" },
+body: JSON.stringify(payload) };
+if (ctrl) opts.signal = ctrl.signal;
+return fetch(ORDER_ENDPOINT, opts).then(function (res) {
+if (timer) clearTimeout(timer);
+return res.text().then(function (raw) {
+var data = null;
+try { data = JSON.parse(raw); } catch (e) { data = null; }
+var countRaw = !data ? null
+: data.updated != null ? data.updated
+: data.deleted != null ? data.deleted
+: data.written != null ? data.written
+: data.count != null ? data.count : null;
+var count = countRaw === true ? picked.length : Number(countRaw);
+var confirmed = !!(data && data.ok === true &&
+(data.action === action || count > 0));
+if (res.ok === false || !confirmed) {
+var reason = data && (data.error || data.message)
+? String(data.error || data.message)
+: (data && data.ok === true
+? "接收端沒有確認寫進 Excel"
+: "接收端沒有回覆（HTTP " + res.status + "）");
+throw new Error(reason);
+}
+if (!isFinite(count)) count = picked.length;
+return count;
+});
+}).catch(function (err) {
+if (timer) clearTimeout(timer);
+throw err;
+});
+}
+function runDetailAction(kind) {
+var picked = selectedRows();
+if (!picked.length || submitting) return;
+if (kind === "delete" && isUnpurchased &&
+picked.some(function (o) { return o.source !== "website"; })) {
+setStatus("勾選裡有銷售清單的筆，那幾筆不能在這裡刪，先取消勾選再刪。");
+return;
+}
+if (!/\.github\.io$/.test(location.hostname) ||
+typeof ORDER_ENDPOINT !== "string" || !ORDER_ENDPOINT) {
+setStatus("預覽模式不會真的改 Excel，正式官網按下去才會改。");
+return;
+}
+submitting = true;
+setStatus("");
+syncSelection();
+if (approveBtn) approveBtn.textContent = "處理中…";
+if (kind === "delete") deleteBtn.textContent = "刪除中…";
+var action = kind === "approve"
+? "approvePendingReview" : "deleteWebsiteOrders";
+var extra = kind === "approve"
+? { fromStatus: "待審核", toStatus: "已喊單 尚未購買",
+purchase: "已喊單 尚未購買", "購買情況": "已喊單 尚未購買" }
+: { deleteWebsiteRows: true,
+fromStatus: isPending ? "待審核" : "已喊單 尚未購買" };
+postDetailAction(action, picked, extra).then(function (count) {
+submitting = false;
+deleteArmed = false;
+if (count < picked.length) {
+setStatus("只處理到 " + count + "／" + picked.length +
+" 筆，剩下的先不要動，重新整理後台再確認。");
+syncSelection();
+ensurePendingReview(true);
+return;
+}
+if (state.pendingReview) {
+if (kind === "approve") {
+picked.forEach(function (o) {
+o.purchase = "已喊單尚未購買";
+o.status = "已喊單尚未購買";
+o.reviewKind = "unpurchased";
+});
+state.pendingReview.unpurchasedRows =
+(state.pendingReview.unpurchasedRows || []).concat(picked);
+}
+state.pendingReview.rows = state.pendingReview.rows.filter(function (o) {
+return picked.indexOf(o) === -1;
+});
+state.pendingReview.count = state.pendingReview.rows.length;
+if (kind === "delete" && state.pendingReview.unpurchasedRows) {
+state.pendingReview.unpurchasedRows =
+state.pendingReview.unpurchasedRows.filter(function (o) {
+return picked.indexOf(o) === -1;
+});
+}
+if (state.pendingReview.unpurchasedCount != null &&
+state.pendingReview.unpurchasedRows) {
+state.pendingReview.unpurchasedCount =
+state.pendingReview.unpurchasedRows.length;
+}
+}
+updatePendingReviewRows();
+ensurePendingReview(true);
+if (dataEl.isConnected) renderData();
+var remaining = isPending
+? (state.pendingReview ? state.pendingReview.rows : [])
+: unpurchasedStat().rows;
+detailModal(label, remaining, kind === "approve"
+? "已改成已喊單 尚未購買（" + count + " 筆），Excel 購買情況那格已改好。"
+: "已刪除（" + count + " 筆）。");
+}).catch(function (err) {
+submitting = false;
+deleteArmed = false;
+var reason = String(err && err.message || "");
+setStatus((kind === "approve" ? "沒有改進去" : "沒有刪掉") +
+(reason ? "：" + reason : "") + "。勾選都還留著，可以再按一次。");
+syncSelection();
+});
+}
+if (approveBtn) approveBtn.addEventListener("click", function () {
+runDetailAction("approve");
+});
+deleteBtn.addEventListener("click", function () {
+var picked = selectedRows();
+if (!picked.length || submitting) return;
+if (!deleteArmed) {
+deleteArmed = true;
+setStatus("刪除後 Excel 官網下單那幾筆會不見，確定就再按一次「確定刪除」。");
+syncSelection();
+return;
+}
+runDetailAction("delete");
+});
+syncSelection();
 }
 function perfRowHtml(g) {
 var profitKnown = g.profit != null;
