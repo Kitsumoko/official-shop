@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261222-0818" />
+<meta name="page-version" content="20261222-1102" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -5440,6 +5440,16 @@ weight: ["重量g", "重量"]
 };
 function mapColumns(headerRow) {
 var map = {};
+/* 單價、已匯款認🇹🇼那欄（Yang 2026-12-22 單價顯示0）：
+表裡同時有其他國旗的同名欄時，照順序拿第一欄會拿到
+外幣欄、台幣金額變0，先把🇹🇼欄定下來 */
+headerRow.forEach(function (cell, idx) {
+var text = String(cell == null ? "" : cell);
+if (text.indexOf("🇹🇼") === -1) return;
+var key = normKey(cell);
+if (key === "單價" && map.unit == null) map.unit = idx;
+if (key === "已匯款" && map.paid == null) map.paid = idx;
+});
 /* 先完全相同、再開頭相同，避免「商品」先搶到「商品總數」這類欄 */
 ["exact", "prefix"].forEach(function (mode) {
 headerRow.forEach(function (cell, idx) {
@@ -6908,29 +6918,75 @@ action=websiteLookup 收 { name, email }，回官網下單表裡
 option, qty, unit, paid, final, unpaid, batch, outbound, month,
 orderNo, purchase }] }，一列一筆，欄位照表頭讀不照固定位置，
 只回對到的那個人的列，不把全部客人的列送到瀏覽器；
-接收端還沒開這支時，先只顯示三個表的結果，不擋查詢 */
-function websiteOrderRow(raw, idx) {
-if (!raw || typeof raw !== "object") return null;
-/* 四個表表頭都是 Email（Yang 2026-12-20）：IRIS總表、瑄總表、已結案、官網下單表。
-欄位名不分大小寫認，email／Email／EMAIL／電子郵件都算同一欄，
-接收端照表頭回什麼寫法都接得住 */
+接收端還沒開這支時，先只顯示三個表的結果，不擋查詢。
+unit 照「單價🇹🇼」表頭讀、paid 照「已匯款🇹🇼」表頭讀，
+國旗是表頭的一部分，只認「單價」「已匯款」會讀不到、回0，
+查訂單就顯示單價0（Yang 2026-12-22，表裡單價NT$185） */
+/* 官網下單列的欄位讀取（Yang 2026-12-22 單價顯示0）：
+接收端回的列可能同時帶英文欄位跟 Excel 原表頭，
+英文欄位沒讀到時是0、原表頭「單價🇹🇼」才有真的金額，
+之前照順序拿第一個、0也算拿到，就把真的單價蓋成0。
+現在金額欄跳過0跟空白、往後找有值的同義欄位；
+同一個欄位名有好幾種國旗寫法時認🇹🇼那欄，
+表頭後面加括號說明也認，金額寫成NT$185、185元也讀得出來。
+四個表表頭都是 Email（Yang 2026-12-20），欄位名不分大小寫認，
+email／Email／EMAIL／電子郵件都算同一欄 */
+function websiteRowFields(raw) {
+var sources = [raw];
+["fields", "data", "row", "values"].forEach(function (key) {
+if (raw[key] && typeof raw[key] === "object" && !Array.isArray(raw[key]))
+sources.push(raw[key]);
+});
 var byKey = {};
-Object.keys(raw).forEach(function (key) {
-var normalized = normKey(key);
-if (!(normalized in byKey)) byKey[normalized] = raw[key];
+function keyRank(key) {
+if (key.indexOf("🇹🇼") !== -1) return 3;
+if (/🇯🇵|🇰🇷|🇺🇸/.test(key)) return 1;
+return 2;
+}
+function cleanKey(key) {
+return normKey(String(key).replace(/[（(][^）)]*[）)]/g, ""));
+}
+sources.forEach(function (source) {
+Object.keys(source).forEach(function (key) {
+var normalized = cleanKey(key);
+if (!normalized) return;
+var prev = byKey[normalized];
+var rank = keyRank(key);
+var blank = source[key] == null || String(source[key]).trim() === "";
+if (!prev || rank > prev.rank ||
+(rank === prev.rank && prev.blank && !blank))
+byKey[normalized] = { value: source[key], rank: rank, blank: blank };
+});
 });
 function pick(keys) {
 for (var i = 0; i < keys.length; i++) {
-var value = byKey[normKey(keys[i])];
-if (value != null && String(value).trim() !== "") return value;
+var entry = byKey[cleanKey(keys[i])];
+if (entry && entry.value != null && String(entry.value).trim() !== "")
+return entry.value;
 }
 return "";
 }
 function num(keys) {
-var v = pick(keys);
-var n = Number(String(v).replace(/NT\$|[$,，\s]/g, ""));
-return isFinite(n) ? n : 0;
+for (var i = 0; i < keys.length; i++) {
+var entry = byKey[cleanKey(keys[i])];
+if (!entry || entry.value == null) continue;
+var value = entry.value;
+if (value && typeof value === "object")
+value = value.value != null ? value.value : value.amount;
+var text = String(value == null ? "" : value).replace(/NT\$|[$,，\s]/g, "");
+var match = text.match(/-?\d+(?:\.\d+)?/);
+var n = match ? Number(match[0]) : NaN;
+if (isFinite(n) && n !== 0) return n;
 }
+return 0;
+}
+return { pick: pick, num: num };
+}
+function websiteOrderRow(raw, idx) {
+if (!raw || typeof raw !== "object") return null;
+var fields = websiteRowFields(raw);
+var pick = fields.pick;
+var num = fields.num;
 var product = String(pick(["product", "商品", "商品🔗", "title", "item"]) || "").trim();
 if (!product) return null;
 /* 之後官網表某列標了已購買／已出貨，就不要再放尚未購買卡；
@@ -6940,12 +6996,16 @@ if (/已購買|在我手上|已出貨|已寄出|已取貨|已領貨/.test(purcha
 var option = String(pick(["option", "variant", "規格"]) || "").trim();
 var qty = num(["qty", "總數", "數量", "quantity"]);
 if (qty <= 0) qty = 1;
-var unit = num(["unit", "單價", "單價🇹🇼", "unitPrice", "price"]);
-var final = num(["final", "最終金額", "finalAmount", "amount", "total"]);
+var unit = num(["unit", "單價🇹🇼", "單價", "unitPrice", "price", "售價",
+"商品金額", "itemAmount", "lineAmount", "subtotal", "小計"]);
+var final = num(["final", "最終金額", "finalAmount", "amount", "total",
+"總金額", "訂單金額", "原價總額", "originalTotal"]);
 /* 查訂單單價欄跟銷售清單一樣是乘過數量的金額（Yang 2026-12-15）；
 官網表單價若是每件價格、乘數量剛好等於最終金額，就換成乘過的，
-跟其他卡同一種算法，不重複乘 */
+跟其他卡同一種算法，不重複乘。單價沒讀到、最終金額有讀到時
+單價照最終金額顯示，不顯示0（Yang 2026-12-22） */
 if (unit > 0 && final > 0 && qty > 1 && Math.abs(unit * qty - final) < 0.5) unit = final;
+if (!unit && final > 0) unit = final;
 if (!final && unit > 0) final = unit;
 return {
 _i: -2000 - idx,
@@ -6954,7 +7014,7 @@ email: String(pick(["email", "電子郵件", "信箱", "e-mail"]) || "").trim(),
 product: option && product.indexOf(option) === -1 ? product + " " + option : product,
 productBase: product,
 qty: qty, unit: unit,
-paid: num(["paid", "已匯款", "已匯款🇹🇼", "deposit", "depositAmount"]),
+paid: num(["paid", "已匯款🇹🇼", "已匯款", "deposit", "depositAmount", "確認定金金額"]),
 paidRaw: "", paidText: "",
 final: final,
 unpaid: num(["unpaid", "買家未付-賣貨便", "買家未付"]),
@@ -14124,27 +14184,26 @@ lastFive, pickupRate, orderNo, batch, purchase }] }，rows 一列一筆；
 待對帳那列刪掉，不重複顯示同一批待審核列） */
 function pendingReviewRow(raw, idx) {
 if (!raw || typeof raw !== "object") return null;
-function pick(keys) {
-for (var i = 0; i < keys.length; i++) {
-if (raw[keys[i]] != null && String(raw[keys[i]]).trim() !== "") return raw[keys[i]];
-}
-return "";
-}
-function num(keys) {
-var v = pick(keys);
-var n = Number(String(v).replace(/NT\$|[$,，\s]/g, ""));
-return isFinite(n) ? n : 0;
-}
+/* 跟查訂單同一套欄位讀取（Yang 2026-12-22 單價顯示0）：
+金額跳過0、認「單價🇹🇼」「已匯款🇹🇼」原表頭，
+後台待審核、待購買的單價跟最終金額才不會是0 */
+var fields = websiteRowFields(raw);
+var pick = fields.pick;
+var num = fields.num;
 var product = String(pick(["product", "商品", "商品🔗", "item"]) || "");
 var option = String(pick(["option", "variant", "規格"]) || "").trim();
 if (option && product.indexOf(option) === -1) product = product + " " + option;
 var qty = num(["qty", "總數", "數量", "quantity"]);
 if (qty <= 0) qty = 1;
-var unit = num(["unit", "單價", "單價🇹🇼", "unitPrice", "price"]);
-var final = num(["final", "最終金額", "amount", "total"]);
+var unit = num(["unit", "單價🇹🇼", "單價", "unitPrice", "price", "售價",
+"商品金額", "itemAmount", "lineAmount", "subtotal", "小計"]);
+var final = num(["final", "最終金額", "finalAmount", "amount", "total",
+"總金額", "訂單金額", "原價總額", "originalTotal"]);
 /* 跟查訂單同一套：單價若是每件價格、乘數量等於最終金額，
-換成乘過數量的金額，去重跟顯示才對得起來 */
+換成乘過數量的金額，去重跟顯示才對得起來；
+單價沒讀到、最終金額有讀到時單價照最終金額，不顯示0 */
 if (unit > 0 && final > 0 && qty > 1 && Math.abs(unit * qty - final) < 0.5) unit = final;
+if (!unit && final > 0) unit = final;
 if (!final && unit > 0) final = unit;
 var purchaseRaw = String(pick(["purchase", "購買情況"]) || "").trim();
 var purchaseKey = purchaseRaw.replace(/[\s　]/g, "");
@@ -14160,7 +14219,7 @@ name: String(pick(["name", "Line社群名", "line社群名", "LINE社群匿名",
 product: product,
 qty: qty,
 unit: unit,
-paid: num(["paid", "已匯款", "已匯款🇹🇼"]),
+paid: num(["paid", "已匯款🇹🇼", "已匯款", "deposit", "depositAmount", "確認定金金額"]),
 final: final,
 unpaid: num(["unpaid", "買家未付-賣貨便", "買家未付"]),
 second: num(["second", "二補"]),
