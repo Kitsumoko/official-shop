@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261222-2328" />
+<meta name="page-version" content="20261222-2336" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -4732,6 +4732,24 @@ old.parentNode.insertBefore(link, old);
 old.parentNode.removeChild(old);
 });
 }
+var trackDataRefreshTimer = null;
+function scheduleTrackDataRefresh() {
+if (trackDataRefreshTimer) clearTimeout(trackDataRefreshTimer);
+trackDataRefreshTimer = setTimeout(function () {
+trackDataRefreshTimer = null;
+if (!document.body.classList.contains("track-mode")) return;
+var btn = document.querySelector("#track-form .track-submit");
+var nameEl = document.getElementById("track-name");
+var emailEl = document.getElementById("track-email");
+/* 正在查詢或正在打字就再等10秒，不跟查詢搶同一支 Apps Script */
+if ((btn && btn.disabled) || document.activeElement === nameEl ||
+document.activeElement === emailEl) {
+scheduleTrackDataRefresh();
+return;
+}
+loadOrdersCsv(false);
+}, 10000);
+}
 function showTab(which) {
 var prevTab = lastTab;
 lastTab = which;
@@ -4797,10 +4815,15 @@ viewEl.classList.remove("view-enter-right", "view-enter-left");
 void viewEl.offsetWidth;
 viewEl.classList.add(enterClass);
 }
-/* 進查訂單讀資料：一分鐘內剛讀過就不重讀整份銷售清單，不然它跟
-按查詢的官網下單查詢搶同一支 Apps Script，查詢泡更久（Yang 2026-12-22）；
-超過一分鐘沒讀照常重讀，loadOrdersCsv 自己認新鮮度 */
-if (which === "track" && prevTab !== "track") loadOrdersCsv(false);
+/* 進查訂單讀資料（Yang 2026-12-22 查詢花4秒、要1秒）：資料還沒讀到
+才馬上讀；已經有資料就不要一進來就重讀整份銷售清單，查詢本來就
+先用手邊這份，重讀只會跟按查詢的官網下單查詢搶同一支 Apps Script、
+把查詢拖慢。改成進來10秒後、沒在查詢也沒在打字才背景重讀，
+loadOrdersCsv 自己認一分鐘新鮮度，5分鐘定時重讀照舊 */
+if (which === "track" && prevTab !== "track") {
+if (typeof ordersLoaded === "undefined" || !ordersLoaded) loadOrdersCsv(false);
+else scheduleTrackDataRefresh();
+}
 if (which === "track") startDrops();
 else stopDrops();
 }
@@ -6782,61 +6805,33 @@ submitBtn.disabled = false;
 submitBtn.textContent = "查詢";
 }
 }
-var salesPromise = (uploadedOrders.length || closedOrders.length || xuanOrders.length || ordersLoaded)
-? Promise.resolve()
-: loadOrdersCsv(false);
-Promise.all([salesPromise, fetchWebsiteOrders(name, email)]).then(function (parts) {
-/* 等待中改了匿名／電子郵件，這次結果就不要蓋上去 */
-if (seq !== trackLookupSeq ||
-document.getElementById("track-name").value.trim() !== name ||
-document.getElementById("track-email").value.trim() !== email) {
-finishLookup();
-return;
+function stillCurrent() {
+return seq === trackLookupSeq &&
+document.getElementById("track-name").value.trim() === name &&
+document.getElementById("track-email").value.trim() === email;
 }
-/* 查訂單認證（Yang 2026-12-21）：表裡有 email 的人，匿名跟
-電子郵件（密碼）兩個都打、而且對到同一個人才查得到，只知道
-別人 email 或只打匿名都看不到；表裡沒 email 的人只打匿名
-就可以。email 在三個總表或官網下單表任一列有登記就算有，
-信箱常只寫在其中一列，其他列空白，配對對到就帶出同名
-全部訂單。新客人只在官網下過單的，官網列的匿名跟信箱
-都對到才算配對 */
-var websiteRowsAll = Array.isArray(parts[1]) ? parts[1] : [];
-var pairInSales = !!email && !!resolvedNamesForEmail(email)[normKey(name)];
-var pairInWebsite = !!email && websiteRowsAll.some(function (o) {
-return normKey(o.name) === normKey(name) && emailCellMatches(o.email, email);
-});
-var hasRecordedEmail = nameHasRecordedEmail(name) || websiteRowsAll.some(function (o) {
-return normKey(o.name) === normKey(name) && extractEmails(o.email).length > 0;
-});
-var lookupAllowed = !hasRecordedEmail || pairInSales || pairInWebsite;
-trackLookupAllowKey = lookupAllowed ? normKey(name) + "|" + normKey(email) : "";
-var salesHits = trackPoolHits(name, email, lookupAllowed);
-var websitePromise = Promise.resolve(parts[1]);
-websitePromise.then(function (websiteRows) {
-if (seq !== trackLookupSeq ||
-document.getElementById("track-name").value.trim() !== name ||
-document.getElementById("track-email").value.trim() !== email) {
-finishLookup();
-return;
-}
-finishLookup();
-/* 官網列跟總表同一套認證：認證沒過（有 email 卻沒打或打錯）
-一列都不顯示；認證過了就顯示同名的官網列 */
-var websiteMatched = lookupAllowed
-? (Array.isArray(websiteRows) ? websiteRows : []).filter(function (o) {
-return normKey(o.name) === normKey(name);
-}) : [];
-var websiteHits = mergeWebsiteHits(salesHits, websiteMatched);
-var poolHits = salesHits.concat(websiteHits);
+/* 查詢不要泡4秒、要1秒內看到（Yang 2026-12-22）：三個總表的資料
+進頁面時就讀好放在手邊，匿名＋電子郵件在總表已經對到同一個人的，
+認證結果不會被官網下單表改變，按下去先把總表結果顯示出來、
+按鈕先放開，官網下單的尚未購買列回來再併進去重畫一次；
+有登記 email 卻沒填的，原因也已經確定，不等官網表直接顯示。
+其他情況（總表沒 email、或信箱只可能登記在官網表）認證要等官網表
+回來才算數，不能先顯示，靠打字先查＋競速把等待壓短 */
+var renderedOnce = false;
+function renderPool(poolHits, websiteRows, isFinal) {
+if (!stillCurrent()) { finishLookup(); return; }
+if (isFinal) finishLookup();
 if (!uploadedOrders.length && !closedOrders.length && !xuanOrders.length && !poolHits.length) {
+if (!isFinal) return;
 logLookup(name, email, "資料未載入", "");
 window.open(TRACK_URL, "_blank", "noreferrer");
 return;
 }
-logLookup(name, email, poolHits.length > 0, poolHits.length);
+if (isFinal) logLookup(name, email, poolHits.length > 0, poolHits.length);
 var hits = poolHits.filter(function (o) { return !isHistoryOrder(o, poolHits);});
 var historyHits = poolHits.filter(function (o) { return isHistoryOrder(o, poolHits);});
 if (!hits.length && !historyHits.length) {
+if (!isFinal) return;
 if (trackDialCleanup) { trackDialCleanup(); trackDialCleanup = null; }
 lastTrackGroups = [];
 lastHistoryGroups = [];
@@ -6864,10 +6859,63 @@ return;
 }
 resultsEl.innerHTML = trackResultsHtml(hits);
 resultsEl.hidden = false;
+errEl.hidden = true;
 document.getElementById("shipped-history-btn").hidden = false;
 initTrackDial(0);
-resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
+if (!renderedOnce) resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
+renderedOnce = true;
+}
+var salesReady = !!(uploadedOrders.length || closedOrders.length ||
+xuanOrders.length || ordersLoaded);
+if (salesReady && email && resolvedNamesForEmail(email)[normKey(name)]) {
+trackLookupAllowKey = normKey(name) + "|" + normKey(email);
+var earlyHits = trackPoolHits(name, email, true);
+if (earlyHits.length) {
+renderPool(earlyHits, null, false);
+finishLookup();
+}
+} else if (salesReady && !email && nameHasRecordedEmail(name)) {
+if (trackDialCleanup) { trackDialCleanup(); trackDialCleanup = null; }
+lastTrackGroups = [];
+lastHistoryGroups = [];
+resultsEl.hidden = true;
+resultsEl.innerHTML = "";
+errEl.textContent = trackLookupFailReason(name, email, []);
+errEl.hidden = false;
+logLookup(name, email, false, 0);
+finishLookup();
+return;
+}
+var salesPromise = salesReady ? Promise.resolve() : loadOrdersCsv(false);
+Promise.all([salesPromise, fetchWebsiteOrders(name, email)]).then(function (parts) {
+/* 等待中改了匿名／電子郵件，這次結果就不要蓋上去 */
+if (!stillCurrent()) { finishLookup(); return; }
+/* 查訂單認證（Yang 2026-12-21）：表裡有 email 的人，匿名跟
+電子郵件（密碼）兩個都打、而且對到同一個人才查得到，只知道
+別人 email 或只打匿名都看不到；表裡沒 email 的人只打匿名
+就可以。email 在三個總表或官網下單表任一列有登記就算有，
+信箱常只寫在其中一列，其他列空白，配對對到就帶出同名
+全部訂單。新客人只在官網下過單的，官網列的匿名跟信箱
+都對到才算配對 */
+var websiteRowsAll = Array.isArray(parts[1]) ? parts[1] : [];
+var pairInSales = !!email && !!resolvedNamesForEmail(email)[normKey(name)];
+var pairInWebsite = !!email && websiteRowsAll.some(function (o) {
+return normKey(o.name) === normKey(name) && emailCellMatches(o.email, email);
 });
+var hasRecordedEmail = nameHasRecordedEmail(name) || websiteRowsAll.some(function (o) {
+return normKey(o.name) === normKey(name) && extractEmails(o.email).length > 0;
+});
+var lookupAllowed = !hasRecordedEmail || pairInSales || pairInWebsite;
+trackLookupAllowKey = lookupAllowed ? normKey(name) + "|" + normKey(email) : "";
+var salesHits = trackPoolHits(name, email, lookupAllowed);
+/* 官網列跟總表同一套認證：認證沒過（有 email 卻沒打或打錯）
+一列都不顯示；認證過了就顯示同名的官網列 */
+var websiteMatched = lookupAllowed
+? websiteRowsAll.filter(function (o) {
+return normKey(o.name) === normKey(name);
+}) : [];
+var websiteHits = mergeWebsiteHits(salesHits, websiteMatched);
+renderPool(salesHits.concat(websiteHits), parts[1], true);
 }, function () {
 finishLookup();
 });
@@ -7143,10 +7191,11 @@ if (rows) return rows;
 }
 return null;
 }
-/* 官網下單查詢不要泡（Yang 2026-12-22）：同一組匿名＋信箱查過的
-20 秒內直接用上次結果、還在查的共用同一支請求，不重複送；第一支
-3 秒還沒回就再送一支競速，先回的算數，慢的那支取消；總共最多等
-9 秒，逾時先只顯示三個表的結果，不讓按鈕一直停在查詢中。
+/* 官網下單查詢不要泡（Yang 2026-12-22 查詢花4秒、要1秒）：同一組
+匿名＋信箱查過的20 秒內直接用上次結果、還在查的共用同一支請求，
+不重複送；第一支0.7 秒還沒回就再送一支競速，先回的算數，慢的那支
+取消，不等到3秒才競速；總共最多等5 秒，逾時先只顯示三個表的結果，
+不讓按鈕一直停在查詢中。
 查不到（null）不存進快取，下一次按查詢照常重查，新單才顯示得出來 */
 var websiteLookupCache = {};
 var websiteLookupInflight = {};
@@ -7211,31 +7260,44 @@ else if (failed >= attempts) finish(null);
 });
 }
 attempt();
-hedgeTimer = setTimeout(function () { if (!settled) attempt(); }, 3000);
-overallTimer = setTimeout(function () { finish(null); }, 9000);
+hedgeTimer = setTimeout(function () { if (!settled) attempt(); }, 700);
+overallTimer = setTimeout(function () { finish(null); }, 5000);
 });
 }
-/* 打字停一下就先查官網下單（Yang 2026-12-22）：客人打完匿名、信箱
-停頓的那段時間先把請求送出去，按查詢時結果多半已經回來，不用再泡。
+/* 打字停一下就先查官網下單（Yang 2026-12-22 查詢要1秒）：客人打完
+匿名、信箱停頓0.2秒就先把請求送出去，按查詢時結果多半已經回來，
+不用按下去才開始泡；手指碰到查詢鈕也馬上先送，不等放開。
 這只是先查、不顯示也不記查詢紀錄，logLookup 照舊只在真的按查詢時記；
-信箱打到一半（還不是完整信箱）先不查，免得送一堆對不到的查詢 */
+信箱打到一半（還不是完整信箱）先不查，注音還沒選字也先不查，
+免得送一堆對不到的查詢 */
 var websiteLookupPrefetchTimer = null;
-function prefetchWebsiteOrders() {
-if (websiteLookupPrefetchTimer) clearTimeout(websiteLookupPrefetchTimer);
-websiteLookupPrefetchTimer = setTimeout(function () {
-websiteLookupPrefetchTimer = null;
-if (!document.body.classList.contains("track-mode")) return;
+var trackComposing = false;
+function prefetchWebsiteOrdersNow() {
+if (!document.body.classList.contains("track-mode") || trackComposing) return;
 var name = document.getElementById("track-name").value.trim();
 var email = document.getElementById("track-email").value.trim();
 if (!name) return;
 if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return;
 fetchWebsiteOrders(name, email);
-}, 700);
+}
+function prefetchWebsiteOrders() {
+if (websiteLookupPrefetchTimer) clearTimeout(websiteLookupPrefetchTimer);
+websiteLookupPrefetchTimer = setTimeout(function () {
+websiteLookupPrefetchTimer = null;
+prefetchWebsiteOrdersNow();
+}, 200);
 }
 ["track-name", "track-email"].forEach(function (id) {
-document.getElementById(id).addEventListener("input", prefetchWebsiteOrders);
-document.getElementById(id).addEventListener("compositionend", prefetchWebsiteOrders);
+var el = document.getElementById(id);
+el.addEventListener("compositionstart", function () { trackComposing = true; });
+el.addEventListener("input", prefetchWebsiteOrders);
+el.addEventListener("compositionend", function () {
+trackComposing = false;
+prefetchWebsiteOrders();
 });
+});
+var trackSubmitBtn = document.querySelector("#track-form .track-submit");
+if (trackSubmitBtn) trackSubmitBtn.addEventListener("pointerdown", prefetchWebsiteOrdersNow);
 /* 同一筆已經進銷售清單三個表，就不要在尚未購買卡再出現一次：
 照匿名、商品（規格有沒有接在商品名後面都認）、數量、單價、
 已匯款、最終金額對，月份兩邊寫法不同不拿來對。
@@ -12955,6 +13017,9 @@ var circle = page.querySelector("#gate-circle");
 function openGateCircle() {
 var gate = page.querySelector(".owner-gate");
 if (gate) gate.classList.add("bow-open");
+/* 密碼圓一出來就先把進站紀錄送掉暖好接收端，打四個字的這段時間
+先把 Apps Script 叫醒，送驗證時少等冷啟動（Yang 2026-12-22） */
+if (typeof flushAnalytics === "function") flushAnalytics(false);
 setTimeout(function () { if (passInput.isConnected) passInput.focus(); }, 420);
 }
 initBowPull(page, openGateCircle);
@@ -12996,7 +13061,9 @@ passInput.focus();
 }
 /* 密碼送接收端驗證（Yang 2026-12-20 改成四個字的密碼）：密碼不寫在網頁裡，
 接收端驗對才給權杖，讀許願名單跟送出扭到數量都要帶權杖。
-打滿四個字才自動送驗證，打到一半不送、不清掉；
+四個字一打滿就自動送驗證、不用按Enter（Yang 2026-12-22），
+打到一半不送、不清掉；第一支0.7秒還沒回就再送一支競速，
+先回的算數，慢的那支取消，不要打完還泡好幾秒才進去。
 預覽模式不連正式接收端，輸入滿四個字先進去試版面，資料只用手動新增 */
 if (!fromButton && v.length < 4) return false;
 if (tryGachaPassword.busy || tryGachaPassword.lastTried === v) return true;
@@ -13006,29 +13073,88 @@ var preview = !/\.github\.io$/.test(location.hostname);
 if (preview) { tryGachaPassword.busy = false; unlock("preview"); return true; }
 if (typeof ORDER_ENDPOINT !== "string" || !ORDER_ENDPOINT) {
 tryGachaPassword.busy = false;
+tryGachaPassword.lastTried = "";
 if (fromButton) wrong("密碼驗證尚未連上，請通知 Yang");
 return false;
 }
-fetch(ORDER_ENDPOINT, {
+var settled = false, attempts = 0, failed = 0, failMsg = "";
+var controllers = [], hedgeTimer = null, overallTimer = null;
+function finishAuth(fn) {
+if (settled) return;
+settled = true;
+if (hedgeTimer) clearTimeout(hedgeTimer);
+if (overallTimer) clearTimeout(overallTimer);
+controllers.forEach(function (ctrl) { try { ctrl.abort(); } catch (e) {} });
+tryGachaPassword.busy = false;
+fn();
+}
+function attemptAuth() {
+if (settled || attempts >= 2) return;
+attempts += 1;
+var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+if (ctrl) controllers.push(ctrl);
+var opts = {
 method: "POST",
 headers: { "Content-Type": "text/plain;charset=utf-8" },
 body: JSON.stringify({ action: "gachaAuth", password: v, pv: PAGE_VERSION })
-}).then(function (res) { return res.json(); }).then(function (data) {
-tryGachaPassword.busy = false;
-if (data && data.ok === true && data.token) unlock(String(data.token));
-else if (data && data.ok === false) { tryGachaPassword.lastTried = ""; wrong("密碼不對，再試一次"); }
-else wrong("密碼驗證尚未連上，請通知 Yang");
-}).catch(function () { tryGachaPassword.busy = false; wrong("密碼驗證連不上，請通知 Yang"); });
+};
+if (ctrl) opts.signal = ctrl.signal;
+fetch(ORDER_ENDPOINT, opts).then(function (res) { return res.json(); }).then(function (data) {
+if (settled) return;
+if (data && data.ok === true && data.token) {
+finishAuth(function () { unlock(String(data.token)); });
+} else if (data && data.ok === false) {
+finishAuth(function () {
+tryGachaPassword.lastTried = "";
+wrong("密碼不對，再試一次");
+});
+} else {
+failed += 1;
+failMsg = "密碼驗證尚未連上，請通知 Yang";
+if (attempts < 2) attemptAuth();
+else if (failed >= attempts) finishAuth(function () {
+tryGachaPassword.lastTried = "";
+wrong(failMsg);
+});
+}
+}).catch(function () {
+if (settled) return;
+failed += 1;
+failMsg = "密碼驗證連不上，請通知 Yang";
+if (attempts < 2) attemptAuth();
+else if (failed >= attempts) finishAuth(function () {
+tryGachaPassword.lastTried = "";
+wrong(failMsg);
+});
+});
+}
+attemptAuth();
+hedgeTimer = setTimeout(function () { if (!settled) attemptAuth(); }, 700);
+overallTimer = setTimeout(function () {
+finishAuth(function () {
+tryGachaPassword.lastTried = "";
+wrong("密碼驗證連不上，請通知 Yang");
+});
+}, 8000);
 return true;
 }
 passInput.addEventListener("input", function (e) {
 passError.hidden = true;
-if (e.isComposing) return;
+/* 四個字打滿就馬上送，不用按Enter（Yang 2026-12-22）：注音還沒
+選字（格子裡還是注音符號或拼音字母）才等選完，已經是四個字的
+就算輸入法還沒收尾也直接送，不要卡在等Enter確認 */
+var v = passInput.value.trim();
+if (e.isComposing && (v.length < 4 || /[ㄅ-ㄩˊˇˋ˙A-Za-z]/.test(v))) return;
 tryGachaPassword(false);
 });
 passInput.addEventListener("compositionend", function () { tryGachaPassword(false); });
 passInput.addEventListener("keydown", function (e) {
-if (e.key === "Enter") { e.preventDefault(); tryGachaPassword(true); }
+/* 選字中的Enter是確認選字，交給compositionend自動送，
+不要在這裡把還沒選完的字送去驗證 */
+if (e.key === "Enter" && !e.isComposing) {
+e.preventDefault();
+tryGachaPassword(true);
+}
 });
 }
 function openOwnerPanel() {
@@ -16718,16 +16844,35 @@ else showPasswordGate("#gacha 連結");
 /* 蝴蝶結放回右上角（Yang 2026-12-20）：拉開跳密碼圓，密碼對了進
 扭蛋分配頁，不是後台；進後台照舊只有查訂單電子郵件格那串字 */
 
-/* 公開頁一開就即時讀資料，之後每 5 分鐘再讀一次；進查訂單（一分鐘內
-剛讀過不重讀，免得跟查詢搶 Apps Script，Yang 2026-12-22）、後台與
-長按後台管理滑到更新圖示也即時重讀，不用舊快取。打字時不重畫後台，鍵盤優先 */
+/* 公開頁一開就即時讀資料，之後每 5 分鐘再讀一次；進查訂單（已有資料
+就延後背景重讀，免得跟查詢搶 Apps Script，Yang 2026-12-22）、後台與
+長按後台管理滑到更新圖示也即時重讀，不用舊快取。打字時不重畫後台，鍵盤優先。
+直接開查訂單／扭蛋連結進來的，先讀訂單資料，不要同時送兩支查庫存
+跟查詢、扭蛋驗證搶同一支 Apps Script，庫存等開商品時再查 */
 updateOsakaKimachiCard();
-refreshOsakaKimachiStock();
 updateChaewonReleaseCard();
+var initialTabForLoad = tabFromHash();
+if (initialTabForLoad === "track" || initialTabForLoad === "gacha") {
+osakaKimachiStockCheckedAt = Date.now();
+chaewonReleaseStockCheckedAt = Date.now();
+} else {
+refreshOsakaKimachiStock();
 refreshChaewonReleaseStock();
+}
 loadOrdersCsv(true);
 setInterval(function () {
+if (document.visibilityState !== "visible") return;
+/* 正在查訂單或在扭蛋密碼圓打字時，這一輪先不重讀整份資料，
+1分鐘後再補，不要跟查詢、驗證搶同一支 Apps Script */
+var trackBtn = document.querySelector("#track-form .track-submit");
+if ((trackBtn && trackBtn.disabled) ||
+document.body.classList.contains("gate-mode")) {
+setTimeout(function () {
 if (document.visibilityState === "visible") loadOrdersCsv(true);
+}, 60 * 1000);
+return;
+}
+loadOrdersCsv(true);
 }, 5 * 60 * 1000);
 
 refreshCartCount();
