@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261223-0003" />
+<meta name="page-version" content="20261223-0145" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -6175,7 +6175,16 @@ else if (failed >= attempts) finish(null);
 });
 }
 attempt();
-hedgeTimer = setTimeout(function () { if (!settled) attempt(); }, 4000);
+hedgeTimer = setTimeout(function hedgeLive() {
+if (settled) return;
+/* 正在進扭蛋頁時不要再複製一支五份大資料跟密碼驗證搶，
+   等進去之後再競速（Yang 2026-12-23） */
+if (typeof gachaEntryBusy === "function" && gachaEntryBusy()) {
+hedgeTimer = setTimeout(hedgeLive, 4000);
+return;
+}
+attempt();
+}, 4000);
 });
 }
 function loadOrdersCsv(force) {
@@ -8300,6 +8309,18 @@ var ANALYTICS_PRODUCT_LABELS = {
 };
 var analyticsQueue = [];
 var analyticsTimer = null;
+var analyticsFirstQueuedAt = 0;
+/* 進扭蛋後台優先（Yang 2026-12-23 進去還是太久）：密碼驗證跟讀
+   許願名單這段時間，進站／點擊統計先排隊不送，不要跟驗證搶
+   同一支 Apps Script；進去之後自動補送，最多延 30 秒不遺失 */
+var gachaEntryBusyUntil = 0;
+function gachaEntryBusy() { return Date.now() < gachaEntryBusyUntil; }
+function markGachaEntryBusy(ms) {
+gachaEntryBusyUntil = Math.max(gachaEntryBusyUntil, Date.now() + (ms || 20000));
+}
+function clearGachaEntryBusy(delayMs) {
+gachaEntryBusyUntil = Date.now() + (delayMs || 0);
+}
 var productView = null;
 var checkoutLogged = false;
 /* 新增數據（Yang 2026-12-18 都放）：進站人數、停留時間、點哪個分類、
@@ -8681,12 +8702,21 @@ return new Date().toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: fal
 } catch (e) { return new Date().toISOString(); }
 }
 function queueAnalytics(sheet, row, headers, values) {
+if (!analyticsQueue.length) analyticsFirstQueuedAt = Date.now();
 analyticsQueue.push({ sheet: sheet, row: row, headers: headers, values: values });
 if (analyticsTimer) clearTimeout(analyticsTimer);
-analyticsTimer = setTimeout(function () { flushAnalytics(false); }, 600);
+analyticsTimer = setTimeout(function () { flushAnalytics(false); },
+gachaEntryBusy() ? 3000 : 600);
 }
 function flushAnalytics(useBeacon) {
 if (!analyticsQueue.length || typeof ORDER_ENDPOINT === "undefined") return;
+if (!useBeacon && gachaEntryBusy() &&
+Date.now() - analyticsFirstQueuedAt < 30000) {
+if (analyticsTimer) clearTimeout(analyticsTimer);
+analyticsTimer = setTimeout(function () { flushAnalytics(false); }, 3000);
+return;
+}
+analyticsFirstQueuedAt = 0;
 var queued = analyticsQueue;
 analyticsQueue = [];
 var bySheet = {};
@@ -13039,6 +13069,7 @@ document.getElementById("owner-btn").addEventListener("click", function () {
 showPasswordGate("點右上角蝴蝶結");
 });
 function showPasswordGate(source) {
+markGachaEntryBusy(30000);
 /* 蝴蝶結拉下來改跳密碼輸入的圓（Yang 2026-12-20）：不再出現橘毛子商行
    五個字，密碼對了進扭蛋分配頁，不是後台。買手拉蝴蝶結、輸密碼，
    只進得去扭蛋頁，看不到後台內容；後台入口照舊是查訂單電子郵件格。
@@ -13066,7 +13097,10 @@ var page = enterOwnerPage(
 document.body.classList.add("gate-mode");
 document.title = "橘毛子 ｜ 扭蛋分配";
 if (pageScroll) pageScroll.scrollTop = 0;
-page.querySelector("#gate-close").addEventListener("click", function () { showTab("shop"); });
+page.querySelector("#gate-close").addEventListener("click", function () {
+clearGachaEntryBusy(0);
+showTab("shop");
+});
 var passInput = page.querySelector("#gate-pass");
 var passError = page.querySelector("#gate-pass-error");
 var circle = page.querySelector("#gate-circle");
@@ -13074,9 +13108,17 @@ var circle = page.querySelector("#gate-circle");
 function openGateCircle() {
 var gate = page.querySelector(".owner-gate");
 if (gate) gate.classList.add("bow-open");
-/* 密碼圓一出來就先把進站紀錄送掉暖好接收端，打四個字的這段時間
-先把 Apps Script 叫醒，送驗證時少等冷啟動（Yang 2026-12-22） */
-if (typeof flushAnalytics === "function") flushAnalytics(false);
+/* 打密碼這段時間只先連好線（Yang 2026-12-23）：不要再送進站
+   統計去暖接收端，那支寫試算表的請求會跟密碼驗證搶同一支
+   Apps Script，驗證反而更慢；統計排隊，進去後自動補送 */
+markGachaEntryBusy(30000);
+["https://script.google.com", "https://script.googleusercontent.com"]
+.forEach(function (href) {
+var link = document.createElement("link");
+link.rel = "preconnect";
+link.href = href;
+document.head.appendChild(link);
+});
 setTimeout(function () { if (passInput.isConnected) passInput.focus(); }, 420);
 }
 initBowPull(page, openGateCircle);
@@ -13095,7 +13137,7 @@ if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openGateCircle(); 
 function tryGachaPassword(fromButton) {
 var v = passInput.value.trim();
 if (!v) return false;
-function unlock(token) {
+function unlock(token, authData) {
 gachaUnlocked = true;
 gachaToken = token || "";
 /* 買手只輸入、看不到客人名字跟分配名單（Yang 2026-12-20）；
@@ -13105,9 +13147,16 @@ if (typeof logProductEvent === "function") {
 logProductEvent("成功進入扭蛋分配", "扭蛋分配", "蝴蝶結密碼圓", 1, "", "",
 { category: "扭蛋分配" });
 }
+/* 驗證同支請求就請接收端把許願名單一起回來（Yang 2026-12-23
+   進去太久）：回來有帶名單就直接用，不用再等第二支 gachaOrders；
+   接收端還沒帶名單時照舊進頁面再讀，不影響進入 */
+if (authData && typeof gachaApplyOrdersPayload === "function") {
+gachaApplyOrdersPayload(authData, false);
+}
 openGachaPage();
 }
 function wrong(msg) {
+clearGachaEntryBusy(0);
 passError.textContent = msg;
 passError.hidden = false;
 circle.classList.remove("shake");
@@ -13119,8 +13168,9 @@ passInput.focus();
 /* 密碼送接收端驗證（Yang 2026-12-20 改成四個字的密碼）：密碼不寫在網頁裡，
 接收端驗對才給權杖，讀許願名單跟送出扭到數量都要帶權杖。
 四個字一打滿就自動送驗證、不用按Enter（Yang 2026-12-22），
-打到一半不送、不清掉；2.5秒還沒回就再送一支競速、7秒再送
-第三支，先回的算數，慢的取消。原本8秒就判連不上，接收端忙
+打到一半不送、不清掉；6秒還沒回才再送一支競速，先回的算數，
+慢的取消。原本2.5秒、7秒連送三支，三支一起讀表反而互相拖慢
+（Yang 2026-12-23 還是太久）。原本8秒就判連不上，接收端忙
 的時候密碼明明對也進不去（Yang 2026-12-23 截圖），改成等到
 25秒都沒回才判連不上，等待時畫面顯示驗證中。
 預覽模式不連正式接收端，輸入滿四個字先進去試版面，資料只用手動新增 */
@@ -13136,6 +13186,7 @@ tryGachaPassword.lastTried = "";
 if (fromButton) wrong("密碼驗證尚未連上，請通知 Iris");
 return false;
 }
+markGachaEntryBusy(30000);
 passError.textContent = "驗證中…";
 passError.hidden = false;
 var settled = false, attempts = 0, failed = 0, failMsg = "";
@@ -13150,20 +13201,21 @@ tryGachaPassword.busy = false;
 fn();
 }
 function attemptAuth() {
-if (settled || attempts >= 3) return;
+if (settled || attempts >= 2) return;
 attempts += 1;
 var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
 if (ctrl) controllers.push(ctrl);
 var opts = {
 method: "POST",
 headers: { "Content-Type": "text/plain;charset=utf-8" },
-body: JSON.stringify({ action: "gachaAuth", password: v, pv: PAGE_VERSION })
+body: JSON.stringify({ action: "gachaAuth", password: v, pv: PAGE_VERSION,
+includeOrders: true })
 };
 if (ctrl) opts.signal = ctrl.signal;
 fetch(ORDER_ENDPOINT, opts).then(function (res) { return res.json(); }).then(function (data) {
 if (settled) return;
 if (data && data.ok === true && data.token) {
-finishAuth(function () { unlock(String(data.token)); });
+finishAuth(function () { unlock(String(data.token), data); });
 } else if (data && data.ok === false) {
 finishAuth(function () {
 tryGachaPassword.lastTried = "";
@@ -13172,7 +13224,7 @@ wrong("密碼不對，再試一次");
 } else {
 failed += 1;
 failMsg = "密碼驗證尚未連上，請通知 Iris";
-if (attempts < 3) attemptAuth();
+if (attempts < 2) attemptAuth();
 else if (failed >= attempts) finishAuth(function () {
 tryGachaPassword.lastTried = "";
 wrong(failMsg);
@@ -13182,7 +13234,7 @@ wrong(failMsg);
 if (settled) return;
 failed += 1;
 failMsg = "密碼驗證連不上，請通知 Iris";
-if (attempts < 3) attemptAuth();
+if (attempts < 2) attemptAuth();
 else if (failed >= attempts) finishAuth(function () {
 tryGachaPassword.lastTried = "";
 wrong(failMsg);
@@ -13190,8 +13242,7 @@ wrong(failMsg);
 });
 }
 attemptAuth();
-hedgeTimers.push(setTimeout(function () { if (!settled) attemptAuth(); }, 2500));
-hedgeTimers.push(setTimeout(function () { if (!settled) attemptAuth(); }, 7000));
+hedgeTimers.push(setTimeout(function () { if (!settled) attemptAuth(); }, 6000));
 overallTimer = setTimeout(function () {
 finishAuth(function () {
 tryGachaPassword.lastTried = "";
@@ -15823,6 +15874,10 @@ var gachaUnlocked = false;
 var gachaToken = "";
 var gachaState = {
 cumulative: {}, people: [], got: [], entered: [], personIdx: 0,
+/* savedGot 是已經送出、算進累計的紀錄，restored 是從之前的
+   紀錄讀回來的人（Yang 2026-12-23：昨天的紀錄不能消失，
+   要看得到、可以按修改再改，確認過送出過不能變回還沒輸入） */
+savedGot: [], restored: [], recordAt: 0,
 buyer: "", note: "",
 loadStatus: "idle", loadMsg: "", submitMsg: "", submitErr: false,
 copyMsg: "", serverTotalsLoaded: false, submitting: false, ownerView: false,
@@ -15830,6 +15885,83 @@ resultClearArmed: false, finalCounts: {},
 rejectedTransfers: {}
 };
 GACHA_MEMBERS.forEach(function (m) { gachaState.cumulative[m.name] = 0; });
+/* 紀錄留底（Yang 2026-12-23）：每次輸入、確認、送出都把目前
+   每個人要什麼、實拿、確認了沒存一份在這支裝置，重開頁面、
+   換新版自動重刷、隔天再進來都先讀回來顯示，再跟官網下單表
+   讀回來的名單合併；送出寫進扭蛋分配表的紀錄也照樣留著看、
+   可以修改，不會送完就變 0。名單還沒讀到時不存，免得把
+   昨天的紀錄蓋成空白 */
+var GACHA_RECORDS_KEY = "jmz-gacha-records-v1";
+/* 留底不存客人名字：只存名字算出來的代碼，讀回名單時照代碼
+   對回同一個人，名字只從官網下單表讀回來顯示 */
+function gachaNameKey(name) {
+var text = String(name || ""), hash = 5381;
+for (var i = 0; i < text.length; i++) {
+hash = ((hash << 5) + hash + text.charCodeAt(i)) >>> 0;
+}
+return "k" + hash.toString(36);
+}
+function gachaSaveRecords() {
+if (!gachaState.people.length) return;
+try {
+window.localStorage.setItem(GACHA_RECORDS_KEY, JSON.stringify({
+savedAt: Date.now(),
+people: gachaState.people.map(function (person) {
+return { key: person.recordKey || gachaNameKey(person.name),
+wishes: person.wishes,
+release: person.release, cap: person.cap,
+wantQty: person.wantQty || 0, releaseQty: person.releaseQty || 0,
+manual: !!person.manual, date: person.date || "",
+prevAllocated: !!person.prevAllocated,
+prevMissing: !!person.prevMissing,
+serverGot: person.serverGot || {},
+serverAllocQty: person.serverAllocQty || 0 };
+}),
+got: gachaState.got, entered: gachaState.entered,
+savedGot: gachaState.savedGot, restored: gachaState.restored,
+personIdx: gachaState.personIdx,
+finalCounts: gachaState.finalCounts,
+cumulative: gachaState.cumulative,
+serverTotalsLoaded: gachaState.serverTotalsLoaded
+}));
+} catch (e) {}
+}
+function gachaRestoreLocalRecords() {
+if (gachaState.people.length) return false;
+var saved = null;
+try {
+saved = JSON.parse(window.localStorage.getItem(GACHA_RECORDS_KEY) || "null");
+} catch (e) { saved = null; }
+if (!saved || !Array.isArray(saved.people) || !saved.people.length) return false;
+gachaState.people = saved.people.map(function (person) {
+person.fromRecord = true;
+person.recordKey = person.key || gachaNameKey(person.name);
+person.name = "";
+delete person.key;
+return person;
+});
+gachaState.got = Array.isArray(saved.got) ? saved.got : [];
+gachaState.entered = Array.isArray(saved.entered) ? saved.entered : [];
+gachaState.savedGot = Array.isArray(saved.savedGot) ? saved.savedGot : [];
+gachaState.restored = Array.isArray(saved.restored) ? saved.restored : [];
+gachaState.people.forEach(function (person, idx) {
+if (!gachaState.got[idx]) gachaState.got[idx] = {};
+if (!gachaState.savedGot[idx]) gachaState.savedGot[idx] = {};
+gachaState.entered[idx] = !!gachaState.entered[idx];
+gachaState.restored[idx] = !!gachaState.restored[idx];
+});
+gachaState.personIdx = Math.min(saved.personIdx || 0,
+gachaState.people.length - 1);
+gachaState.finalCounts = saved.finalCounts || {};
+gachaState.recordAt = saved.savedAt || 0;
+if (saved.cumulative && typeof saved.cumulative === "object") {
+GACHA_MEMBERS.forEach(function (m) {
+gachaState.cumulative[m.name] = gachaNum(saved.cumulative[m.name]);
+});
+gachaState.serverTotalsLoaded = !!saved.serverTotalsLoaded;
+}
+return true;
+}
 function gachaShort(name) { return String(name).split(" ").pop(); }
 function gachaMemberOf(text) {
 var t = String(text || "").trim();
@@ -15845,27 +15977,34 @@ function gachaGotOf(idx) {
 if (!gachaState.got[idx]) gachaState.got[idx] = {};
 return gachaState.got[idx];
 }
-/* 這次照人輸入的總數：每個人拿到加起來，不另外輸入總數 */
+/* 這次照人輸入的總數（Yang 2026-12-23 紀錄不能消失）：已經
+   送出過的紀錄留在結果區，實拿是這個人累計拿到的；這次的
+   顆數只算跟已送出紀錄的差，改了才多算、沒改是 0，不會把
+   昨天的紀錄重送一次變兩倍。新的人還沒送出過，差就是實拿 */
 function gachaEnteredCounts() {
-var counts = {};
-GACHA_MEMBERS.forEach(function (m) { counts[m.name] = 0; });
-gachaState.people.forEach(function (person, idx) {
-var got = gachaState.got[idx] || {};
-GACHA_MEMBERS.forEach(function (m) { counts[m.name] += got[m.name] || 0; });
-});
-return counts;
-}
-/* 本日總數確認區的自動計算：之前累計＋已確認進結果區的拿到，
-   還沒按確認的輸入不算進去（Yang 2026-12-22） */
-function gachaConfirmedCounts() {
 var counts = {};
 GACHA_MEMBERS.forEach(function (m) { counts[m.name] = 0; });
 gachaState.people.forEach(function (person, idx) {
 if (!gachaState.entered[idx]) return;
 var got = gachaState.got[idx] || {};
-GACHA_MEMBERS.forEach(function (m) { counts[m.name] += got[m.name] || 0; });
+var saved = gachaState.savedGot[idx] || {};
+GACHA_MEMBERS.forEach(function (m) {
+counts[m.name] += (got[m.name] || 0) - (saved[m.name] || 0);
+});
 });
 return counts;
+}
+function gachaHasUnsavedChanges() {
+var counts = gachaEnteredCounts();
+if (GACHA_MEMBERS.some(function (m) { return counts[m.name] !== 0; })) return true;
+return gachaState.people.some(function (person, idx) {
+return gachaState.entered[idx] && !gachaState.restored[idx];
+});
+}
+/* 本日總數確認區的自動計算：之前累計＋已確認進結果區的拿到，
+   還沒按確認的輸入不算進去（Yang 2026-12-22） */
+function gachaConfirmedCounts() {
+return gachaEnteredCounts();
 }
 function gachaSum(obj) {
 return Object.keys(obj || {}).reduce(function (s, k) { return s + (obj[k] || 0); }, 0);
@@ -15946,7 +16085,11 @@ return Math.max(1, no);
 function gachaPersonLabel(idx) {
 var person = gachaState.people[idx];
 var label = "第 " + gachaPersonNo(idx) + " 個人";
-if (person && person.name) return label + " " + person.name;
+/* 人名只有 Yang 本人看得到（Yang 2026-12-23 旁邊要寫人名，
+   買手那邊不顯示）：買手只看到第幾個人 */
+if (person && person.name && gachaState.ownerView) {
+return label + " " + person.name;
+}
 return label;
 }
 /* 第 1 個人酒紅字、旁邊寫人名灰藍字（Yang 2026-12-22、2026-12-23） */
@@ -15954,7 +16097,7 @@ function gachaPersonLabelHtml(idx) {
 var person = gachaState.people[idx];
 var html = '<span class="gacha-person-no">第 ' + gachaPersonNo(idx) +
 ' 個人</span>';
-if (person && person.name) {
+if (person && person.name && gachaState.ownerView) {
 html += ' <span class="gacha-person-who">' + esc(person.name) + '</span>';
 }
 return html;
@@ -16095,7 +16238,8 @@ function personOf(name) {
 if (!byName[name]) {
 byName[name] = { name: name, wishes: {}, release: {}, cap: 0,
 wantQty: 0, releaseQty: 0, manual: false, date: "",
-prevAllocated: false, prevMissing: false };
+prevAllocated: false, prevMissing: false,
+serverGot: {}, serverAllocQty: 0 };
 order.push(byName[name]);
 }
 return byName[name];
@@ -16134,12 +16278,25 @@ var rowPrevMissing = !!inherited.prevMissing ||
 var rowPrevAllocated = !!inherited.prevAllocated ||
 (allocQty > 0 && missingRaw !== "" && gachaNum(missingRaw) <= 0) ||
 (allocQty > 0 && wishQtyRow > 0 && allocQty >= wishQtyRow);
+/* 之前送出的紀錄（Yang 2026-12-23）：扭蛋分配表「拿到」欄
+   有寫這個人實拿哪幾個就讀回來，進結果區顯示、可以修改；
+   已分配顆數也記著，只有顆數沒明細時照樣算已確認 */
+var gotCounts = gachaCountsFromValue(gachaPick(row,
+["got", "拿到", "實拿", "已拿到", "拿到明細", "分配明細",
+"allocatedCounts"]));
+if (gachaSum(gotCounts) <= 0 && inherited.serverGot) {
+gotCounts = inherited.serverGot;
+}
 function markPerson(person) {
 if (rowDate && (!person.date || rowDate < person.date)) {
 person.date = rowDate;
 }
 if (rowPrevAllocated) person.prevAllocated = true;
 if (rowPrevMissing) person.prevMissing = true;
+if (gachaSum(gotCounts) > 0) gachaAddCounts(person.serverGot, gotCounts);
+if (allocQty > (person.serverAllocQty || 0)) {
+person.serverAllocQty = allocQty;
+}
 }
 /* 照人回傳：wishes／release 物件，或分配表「許願角色」文字
    （等釋出寫在同一格括號裡，分開算） */
@@ -16172,7 +16329,8 @@ if (!nested && Array.isArray(row[key]) && row[key].length) nested = row[key];
 if (nested) {
 nested.forEach(function (item) {
 processRow(item, { name: name, cap: cap, date: rowDate,
-prevAllocated: rowPrevAllocated, prevMissing: rowPrevMissing });
+prevAllocated: rowPrevAllocated, prevMissing: rowPrevMissing,
+serverGot: gotCounts });
 });
 return;
 }
@@ -16207,7 +16365,7 @@ var rowQty = gachaNum(gachaPick(row, ["qty", "總數", "數量", "quantity",
 "count", "顆數", "件數", "totalQty", "訂購數量"]));
 var scannedWish = {}, scannedRelease = {};
 Object.keys(row).forEach(function (key) {
-if (/name|匿名|客人|買家|姓名|email|信箱|郵件|order|訂單|編號|date|日期|時間|phone|電話|地址/i.test(key)) return;
+if (/name|匿名|客人|買家|姓名|email|信箱|郵件|order|訂單|編號|date|日期|時間|phone|電話|地址|拿到|實拿|got/i.test(key)) return;
 var value = row[key];
 var counts = null;
 if (typeof value === "string" && gachaMemberOf(value)) {
@@ -16329,26 +16487,99 @@ totals[member] += gachaNum(v);
 } else return null;
 return totals;
 }
+/* 讀回來的名單跟之前的紀錄合併（Yang 2026-12-23）：隔夜也
+   可以繼續分配，之前確認／送出過的實拿照名字接回來進結果區，
+   可以按修改；但 Yang 把下單後台資訊刪掉的人，讀回來名單裡
+   沒有就跟著消失，不再留著分配。還沒讀到名單（連不上）時
+   先顯示這支裝置留底的紀錄，不會空白。
+   接收端有回「拿到」明細就以那份為已送出紀錄；這支裝置上
+   還沒送出的修改優先顯示，送出時只算差額 */
+function gachaApplyOrdersPayload(payload, force) {
+if (!payload || typeof payload !== "object" || payload.ok === false) return false;
+var fetched = gachaPeopleFromPayload(payload);
+if (!fetched) return false;
+var root = payload.gacha || payload.data || payload;
+var oldByName = {};
+gachaState.people.forEach(function (person, idx) {
+var oldEntry = { person: person,
+got: gachaState.got[idx] || {},
+entered: !!gachaState.entered[idx],
+savedGot: gachaState.savedGot[idx] || {},
+restored: !!gachaState.restored[idx] };
+if (person.name) oldByName[person.name] = oldEntry;
+if (person.recordKey) oldByName[person.recordKey] = oldEntry;
+});
+var fetchedNames = {};
+fetched.forEach(function (person) { fetchedNames[person.name] = true; });
+/* 後台資訊刪掉的人不留（Yang 2026-12-23）：讀回來的名單
+   沒有這個人就移除他的分配紀錄；手動新增的人不是後台資訊，
+   照舊留著 */
+var keepOld = gachaState.people.filter(function (person) {
+return person.manual && !fetchedNames[person.name];
+});
+gachaState.people = fetched.concat(keepOld);
+gachaState.got = [];
+gachaState.entered = [];
+gachaState.savedGot = [];
+gachaState.restored = [];
+gachaState.people.forEach(function (person, idx) {
+var old = oldByName[person.name] || oldByName[gachaNameKey(person.name)];
+var serverGot = person.serverGot || {};
+var hasServerRecord = gachaSum(serverGot) > 0 ||
+(person.serverAllocQty || 0) > 0;
+if (old && (old.entered || old.restored || gachaSum(old.got) > 0)) {
+gachaState.got[idx] = old.got;
+gachaState.entered[idx] = old.entered;
+gachaState.savedGot[idx] = hasServerRecord ? Object.assign({}, serverGot) : old.savedGot;
+gachaState.restored[idx] = old.restored || hasServerRecord;
+} else if (hasServerRecord) {
+/* 實拿跟已送出基準各一份，改實拿不能連基準一起改 */
+gachaState.got[idx] = Object.assign({}, serverGot);
+gachaState.entered[idx] = true;
+gachaState.savedGot[idx] = Object.assign({}, serverGot);
+gachaState.restored[idx] = true;
+} else {
+gachaState.got[idx] = old ? old.got : {};
+gachaState.entered[idx] = false;
+gachaState.savedGot[idx] = {};
+gachaState.restored[idx] = false;
+}
+});
+if (gachaState.personIdx >= gachaState.people.length) gachaState.personIdx = 0;
+var totals = gachaTotalsFromPayload(root, payload);
+if (totals && (!gachaState.serverTotalsLoaded || force)) {
+gachaState.cumulative = totals;
+gachaState.serverTotalsLoaded = true;
+}
+gachaState.loadStatus = "ready";
+gachaState.loadMsg = "已讀官網下單表：扭蛋許願 " + fetched.length + " 人" +
+(totals ? "，累計扭到已同步" : "") + "。之前的紀錄在結果區，可以按修改。";
+gachaSaveRecords();
+renderGachaPage();
+return true;
+}
 function gachaFetchOrders(force) {
 if (gachaState.loadStatus === "loading") return;
 if (!force && gachaState.loadStatus === "ready") return;
 if (!gachaToken || gachaToken === "preview") {
 gachaState.loadStatus = "error";
-gachaState.loadMsg = "要讀官網下單表的扭蛋許願，請從蝴蝶結輸入密碼進來。";
+gachaState.loadMsg = "要讀官網下單表的扭蛋許願，請從蝴蝶結輸入密碼進來。之前的紀錄還在結果區。";
 renderGachaPage();
 return;
 }
 if (typeof ORDER_ENDPOINT !== "string" || !ORDER_ENDPOINT) {
 gachaState.loadStatus = "error";
-gachaState.loadMsg = "官網下單表尚未連上，許願名單還沒讀到，請通知 Iris。";
+gachaState.loadMsg = "官網下單表尚未連上，許願名單還沒讀到，請通知 Iris。之前的紀錄還在結果區。";
 renderGachaPage();
 return;
 }
+markGachaEntryBusy(30000);
 gachaState.loadStatus = "loading";
 gachaState.loadMsg = "正在讀官網下單表的扭蛋許願…";
 renderGachaPage();
-/* 進扭蛋後台太久（Yang 2026-12-23）：讀許願名單第一支4秒還沒回
-就再送一支競速，先回的算數、慢的取消，每支最多等20秒 */
+/* 進扭蛋後台太久（Yang 2026-12-23）：讀許願名單第一支 8 秒還
+   沒回才再送一支競速，先回的算數、慢的取消，每支最多等 20 秒。
+   原本 4 秒就複製一支，兩支一起讀表反而互相拖慢 */
 var settled = false, attempts = 0, failed = 0;
 var controllers = [], hedgeTimer = null;
 function finishFetch(fn) {
@@ -16356,6 +16587,7 @@ if (settled) return;
 settled = true;
 if (hedgeTimer) clearTimeout(hedgeTimer);
 controllers.forEach(function (ctrl) { try { ctrl.abort(); } catch (e) {} });
+clearGachaEntryBusy(2500);
 fn();
 }
 function attemptFetch() {
@@ -16374,31 +16606,9 @@ if (!res.ok) throw new Error("gacha orders " + res.status);
 return res.json();
 }).then(function (payload) {
 if (settled) return;
-if (!payload || typeof payload !== "object" || payload.ok === false) throw new Error("gacha unavailable");
-var root = payload.gacha || payload.data || payload;
-var fetched = gachaPeopleFromPayload(payload);
-if (!fetched) throw new Error("gacha rows missing");
-finishFetch(function () {
-var manual = gachaState.people.filter(function (person) { return person.manual; });
-var oldGot = {}, oldEntered = {};
-gachaState.people.forEach(function (person, idx) {
-oldGot[person.name] = gachaState.got[idx] || {};
-oldEntered[person.name] = !!gachaState.entered[idx];
-});
-gachaState.people = fetched.concat(manual);
-gachaState.got = gachaState.people.map(function (person) { return oldGot[person.name] || {}; });
-gachaState.entered = gachaState.people.map(function (person) { return !!oldEntered[person.name]; });
-if (gachaState.personIdx >= gachaState.people.length) gachaState.personIdx = 0;
-var totals = gachaTotalsFromPayload(root, payload);
-if (totals && (!gachaState.serverTotalsLoaded || force)) {
-gachaState.cumulative = totals;
-gachaState.serverTotalsLoaded = true;
-}
-gachaState.loadStatus = "ready";
-gachaState.loadMsg = "已讀官網下單表：扭蛋許願 " + fetched.length + " 人" +
-(totals ? "，累計扭到已同步" : "") + "。";
-renderGachaPage();
-});
+if (!payload || typeof payload !== "object" || payload.ok === false ||
+!gachaPeopleFromPayload(payload)) throw new Error("gacha unavailable");
+finishFetch(function () { gachaApplyOrdersPayload(payload, force); });
 }).catch(function () {
 if (timer) clearTimeout(timer);
 if (settled) return;
@@ -16406,13 +16616,13 @@ failed += 1;
 if (attempts < 2) attemptFetch();
 else if (failed >= attempts) finishFetch(function () {
 gachaState.loadStatus = "error";
-gachaState.loadMsg = "官網下單表扭蛋許願尚未連上（接收端還沒開 gachaOrders），許願名單還沒讀到，請通知 Iris。";
+gachaState.loadMsg = "官網下單表扭蛋許願尚未連上，許願名單還沒讀到，請通知 Iris。之前的紀錄還在結果區，可以看、可以修改。";
 renderGachaPage();
 });
 });
 }
 attemptFetch();
-hedgeTimer = setTimeout(function () { if (!settled) attemptFetch(); }, 4000);
+hedgeTimer = setTimeout(function () { if (!settled) attemptFetch(); }, 8000);
 }
 function gachaCopy(text, doneMsg) {
 function done() { gachaState.copyMsg = doneMsg; renderGachaPage(); }
@@ -16450,8 +16660,10 @@ return lines.join("\n");
 }
 function gachaAllocationText() {
 var results = gachaResults();
-var total = gachaSum(gachaEnteredCounts());
-var lines = ["扭蛋分配（照人輸入，這次共 " + total + " 顆）"];
+var total = results.reduce(function (sum, r, idx) {
+return sum + (gachaState.entered[idx] ? r.total : 0);
+}, 0);
+var lines = ["扭蛋分配（照人輸入，共 " + total + " 顆）"];
 results.forEach(function (r, idx) {
 var line = gachaPersonLabel(idx) + "：分到 " + gachaCountsText(r.got);
 if (r.missingWishTotal > 0) line += "；還缺許願 " + gachaCountsText(r.missingWish);
@@ -16483,6 +16695,15 @@ gachaState.submitErr = true;
 renderGachaPage();
 return;
 }
+/* 已經確認、已經送出過的紀錄（Yang 2026-12-23）：沒改數字就
+   不用再送，紀錄留在結果區看得到、按修改可以改，改完再送出
+   只送差額，不會叫她重新確認每個人 */
+if (!gachaHasUnsavedChanges()) {
+gachaState.submitMsg = "已經送出過了，紀錄都在下面的結果區，沒有改數字不用再送出。要改哪個人，按結果區他的修改，改完按確認再送出。";
+gachaState.submitErr = false;
+renderGachaPage();
+return;
+}
 /* 送出真的呼叫接收端 action=gachaResult 寫進扭蛋分配表（Yang 2026-12-20）：
    接收端確認寫入之前不加累計、不清輸入、不顯示送出好了；
    失敗輸入還留著，可以直接再按送出，「複製這次結果」也複製得到 */
@@ -16511,7 +16732,7 @@ buyer: gachaState.buyer.trim(), "輸入者": gachaState.buyer.trim(),
 note: gachaState.note.trim(), "備註": gachaState.note.trim(),
 counts: counts, total: total, "總顆數": total,
 cumulative: nextCumulative, "累計顆數": cumulativeTotal,
-rows: GACHA_MEMBERS.filter(function (m) { return counts[m.name] > 0; }).map(function (m) {
+rows: GACHA_MEMBERS.filter(function (m) { return counts[m.name] !== 0; }).map(function (m) {
 return { "輸入時間": analyticsNow(), "輸入者": gachaState.buyer.trim(),
 "角色": m.name, "數量": counts[m.name], "備註": gachaState.note.trim(),
 member: m.name, qty: counts[m.name] };
@@ -16550,20 +16771,30 @@ missingReleaseTotal: r.missingReleaseTotal };
 })
 };
 function applySubmitted() {
+/* 送出後紀錄不消失（Yang 2026-12-23）：實拿跟已確認都留著，
+   結果區照樣看得到、可以按修改；這份變成已送出紀錄，
+   之後改數字只算跟這份的差，不會變回還沒輸入 */
 gachaState.cumulative = nextCumulative;
-gachaState.got = gachaState.people.map(function () { return {}; });
-gachaState.entered = gachaState.people.map(function () { return false; });
+gachaState.savedGot = gachaState.people.map(function (person, idx) {
+var copy = {};
+Object.keys(gachaState.got[idx] || {}).forEach(function (k) {
+copy[k] = gachaState.got[idx][k];
+});
+return copy;
+});
+gachaState.entered = gachaState.people.map(function () { return true; });
+gachaState.restored = gachaState.people.map(function () { return true; });
 gachaState.personIdx = 0;
 gachaState.rejectedTransfers = {};
 gachaState.resultClearArmed = false;
-gachaState.finalCounts = {};
 gachaState.pendingGachaSig = "";
 gachaState.pendingGachaId = "";
+gachaSaveRecords();
 }
 var preview = !/\.github\.io$/.test(location.hostname);
 if (preview || typeof ORDER_ENDPOINT !== "string" || !ORDER_ENDPOINT) {
 applySubmitted();
-gachaState.submitMsg = "這次 " + total + " 顆已加進累計。預覽模式不會真的送出，正式官網送出才會寫進扭蛋分配表。";
+gachaState.submitMsg = "這次 " + total + " 顆已加進累計，紀錄留在結果區可以修改。預覽模式不會真的送出，正式官網送出才會寫進扭蛋分配表。";
 gachaState.submitErr = false;
 renderGachaPage();
 return;
@@ -16601,7 +16832,7 @@ throw new Error(reason);
 }).then(function () {
 gachaState.submitting = false;
 applySubmitted();
-gachaState.submitMsg = "送出好了，這次 " + total + " 顆已照人寫進扭蛋分配表並加進累計。還沒拿到許願的人在分配結果裡。";
+gachaState.submitMsg = "送出好了，這次 " + total + " 顆已照人寫進扭蛋分配表並加進累計。紀錄留在結果區看得到，要改按修改，改完再送出。";
 gachaState.submitErr = false;
 renderGachaPage();
 }).catch(function (err) {
@@ -16826,7 +17057,9 @@ entryHtml =
 (gachaSum(curPerson.release) > 0 ? '・等釋出：<b>' + esc(gachaCountsText(curPerson.release)) + '</b>（不用扭）'
 : (curPerson.releaseQty > 0 ? '・等釋出 ' + curPerson.releaseQty + ' 顆（不用扭）' : '')) +
 (curPerson.cap > 0 ? '・上限總額 ' + curPerson.cap + ' 顆' : '・沒上限') + '</p>' +
-'<p class="gacha-note">實際拿到哪幾個就輸入哪幾個，沒拿到想要的也照實輸入。按確認，這個人就進下面的結果區。</p>' +
+(gachaState.restored[curIdx]
+? '<p class="gacha-note">這是之前確認／送出過的紀錄，數字都在。要改直接改，改完按確認再送出，只會送改的差額。</p>'
+: '<p class="gacha-note">實際拿到哪幾個就輸入哪幾個，沒拿到想要的也照實輸入。按確認，這個人就進下面的結果區。</p>') +
 gachaGotRowsHtml(curPerson, gachaGotOf(curIdx)) +
 '<p class="gacha-total">這個人共實拿 ' + curResult.total + ' 顆' +
 (curResult.missingWishTotal > 0 ? '・還缺許願 ' + esc(gachaCountsText(curResult.missingWish)) : '') +
@@ -16866,6 +17099,11 @@ var resultHtml = '<div class="gacha-card" id="gacha-result-card"><h3>結果區</
 '<div class="gacha-summary">' +
 '<span class="pill pink">已確認 ' + enteredPeople + '／' +
 gachaState.people.length + ' 人</span>' +
+(gachaState.restored.some(Boolean)
+? '<span class="pill">紀錄共 ' + results.reduce(function (sum, r, idx) {
+return sum + (gachaState.entered[idx] ? r.total : 0);
+}, 0) + ' 顆</span>'
+: '') +
 '<span class="pill">這次共 ' + enteredTotal + ' 顆</span>' +
 (gachaState.ownerView
 ? '<span class="pill orange">還沒拿到 ' + missingPeople.length + ' 人</span>'
@@ -16945,6 +17183,7 @@ input.addEventListener("input", function () {
 var got = gachaGotOf(gachaState.personIdx);
 got[input.getAttribute("data-gacha-got-num")] =
 Math.max(0, Math.min(999, gachaNum(input.value)));
+gachaSaveRecords();
 });
 input.addEventListener("change", function () {
 var got = gachaGotOf(gachaState.personIdx);
@@ -16958,6 +17197,7 @@ input.addEventListener("input", function () {
 gachaState.finalCounts[input.getAttribute("data-gacha-final-num")] =
 input.value === "" ? "" :
 Math.max(0, Math.min(999, gachaNum(input.value)));
+gachaSaveRecords();
 });
 input.addEventListener("change", function () {
 /* 延遲重畫：數字框失焦立刻重畫會把下一個要點的按鈕換掉 */
@@ -17022,16 +17262,18 @@ return;
 gachaState.resultClearArmed = false;
 gachaState.got = gachaState.people.map(function () { return {}; });
 gachaState.entered = gachaState.people.map(function () { return false; });
+gachaState.savedGot = gachaState.people.map(function () { return {}; });
+gachaState.restored = gachaState.people.map(function () { return false; });
 gachaState.personIdx = 0;
 gachaState.rejectedTransfers = {};
-gachaState.copyMsg = "結果區全部刪除了，每個人要重新輸入再按確認。";
+gachaState.copyMsg = "結果區全部刪除了，每個人要重新輸入再按確認。扭蛋分配表裡已送出的不會動。";
 renderGachaPage();
 });
 view.querySelectorAll("[data-gacha-reload]").forEach(function (btn) {
 btn.addEventListener("click", function () { gachaFetchOrders(true); });
 });
-view.querySelector("#gacha-buyer").addEventListener("input", function (e) { gachaState.buyer = e.target.value; });
-view.querySelector("#gacha-round-note").addEventListener("input", function (e) { gachaState.note = e.target.value; });
+view.querySelector("#gacha-buyer").addEventListener("input", function (e) { gachaState.buyer = e.target.value; gachaSaveRecords(); });
+view.querySelector("#gacha-round-note").addEventListener("input", function (e) { gachaState.note = e.target.value; gachaSaveRecords(); });
 view.querySelector("#gacha-submit").addEventListener("click", gachaSubmitRound);
 view.querySelector("#gacha-copy-round").addEventListener("click", function () {
 gachaCopy(gachaRoundText(), "這次結果複製好了，貼給 Yang 就好。");
@@ -17068,6 +17310,8 @@ var idx = Number(btn.getAttribute("data-del-person"));
 gachaState.people.splice(idx, 1);
 gachaState.got.splice(idx, 1);
 gachaState.entered.splice(idx, 1);
+gachaState.savedGot.splice(idx, 1);
+gachaState.restored.splice(idx, 1);
 gachaState.resultClearArmed = false;
 if (gachaState.personIdx >= gachaState.people.length) gachaState.personIdx = 0;
 renderGachaPage();
@@ -17089,6 +17333,8 @@ date: gachaTaipeiToday(), prevAllocated: false, prevMissing: false };
 gachaState.people.push(person);
 gachaState.got.push({});
 gachaState.entered.push(false);
+gachaState.savedGot.push({});
+gachaState.restored.push(false);
 }
 var bucket = kind === "release" ? person.release : person.wishes;
 bucket[member] = (bucket[member] || 0) + qty;
@@ -17101,6 +17347,7 @@ gachaToken = "";
 gachaState.ownerView = false;
 showTab("shop");
 });
+gachaSaveRecords();
 }
 function openGachaPage() {
 lastTab = "gacha";
@@ -17126,6 +17373,9 @@ ownerTab.hidden = !(typeof ownerTabShown !== "undefined" && ownerTabShown);
 ownerTab.setAttribute("aria-selected", "false");
 }
 document.title = "橘毛子 ｜ 扭蛋分配";
+/* 先把之前的紀錄讀回來顯示（Yang 2026-12-23 不能消失）：
+   不用等官網下單表讀完才看得到，讀回來再合併更新 */
+gachaRestoreLocalRecords();
 var view = document.getElementById("gacha-view");
 view.hidden = false;
 if (typeof syncNavBubble === "function") {
@@ -17173,9 +17423,18 @@ if (document.visibilityState !== "visible") return;
 1分鐘後再補，不要跟查詢、驗證搶同一支 Apps Script */
 var trackBtn = document.querySelector("#track-form .track-submit");
 if ((trackBtn && trackBtn.disabled) ||
-document.body.classList.contains("gate-mode")) {
-setTimeout(function () {
-if (document.visibilityState === "visible") loadOrdersCsv(true);
+document.body.classList.contains("gate-mode") ||
+document.body.classList.contains("gacha-mode") ||
+(typeof gachaEntryBusy === "function" && gachaEntryBusy())) {
+setTimeout(function retryLoad() {
+if (document.visibilityState !== "visible") return;
+if (document.body.classList.contains("gate-mode") ||
+document.body.classList.contains("gacha-mode") ||
+(typeof gachaEntryBusy === "function" && gachaEntryBusy())) {
+setTimeout(retryLoad, 60 * 1000);
+return;
+}
+loadOrdersCsv(true);
 }, 60 * 1000);
 return;
 }
