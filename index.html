@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261222-2347" />
+<meta name="page-version" content="20261223-0003" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -3138,6 +3138,18 @@ body.gacha-mode .wrap { min-height: 0; }
   font-size: 17px; font-weight: 900; text-align: center; min-height: 44px;
 }
 .gacha-num:focus { outline: 2px solid var(--peach-deep); outline-offset: 1px; }
+/* 數字只留左右加減、中間自己打（Yang 2026-12-23）：
+   原生上下鍵按上會變下減，拿掉 */
+.gacha-num { -moz-appearance: textfield; appearance: textfield; }
+.gacha-num::-webkit-outer-spin-button, .gacha-num::-webkit-inner-spin-button {
+  -webkit-appearance: none; margin: 0;
+}
+.gacha-num-stepper { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.gacha-num-stepper button {
+  width: 30px; min-height: 44px; border: 0; border-radius: 0; background: transparent;
+  color: var(--pine-deep); font-size: 20px; font-weight: 900; padding: 0;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
 .gacha-total { margin: 12px 0 0; font-weight: 900; font-size: 15px; color: var(--pine-deep); }
 .gacha-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .gacha-actions .big-btn { flex: 1 1 160px; width: auto; }
@@ -3163,7 +3175,7 @@ body.gacha-mode .wrap { min-height: 0; }
 .gacha-want-total { margin: 0; font-size: 20px; font-weight: 900; line-height: 1.5; color: var(--pine-deep); overflow-wrap: anywhere; }
 .gacha-want-line { margin: 6px 0 0; font-size: 15px; font-weight: 700; line-height: 1.7; color: var(--dim); overflow-wrap: anywhere; }
 .gacha-want-line b { color: var(--pine-deep); }
-.gacha-totals-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: 8px; margin-top: 10px; }
+.gacha-totals-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(196px, 1fr)); gap: 8px; margin-top: 10px; }
 .gacha-total-cell { background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 10px 12px; }
 .gacha-total-cell-top { display: flex; align-items: center; gap: 7px; }
 .gacha-total-cell-top img { width: 28px; height: 28px; object-fit: contain; background: #fff; border-radius: 8px; flex: none; }
@@ -3173,10 +3185,11 @@ body.gacha-mode .wrap { min-height: 0; }
 .gacha-total-auto small, .gacha-total-final small { display: block; font-size: 11px; font-weight: 700; color: var(--dim); }
 .gacha-total-auto b { font-size: 22px; font-weight: 900; color: var(--pine-deep); line-height: 1.2; }
 .gacha-total-final { flex: none; }
-.gacha-total-final .gacha-num { width: 64px; }
+.gacha-total-final .gacha-num { width: 56px; }
 .gacha-line-label { color: var(--pine-deep); font-weight: 900; margin-right: 6px; }
-.gacha-count-item { display: inline-flex; align-items: center; gap: 2px; margin-right: 10px; vertical-align: middle; }
-.gacha-count-item img { width: 26px; height: 26px; object-fit: contain; background: #fff; border-radius: 7px; }
+.gacha-count-item { display: inline-flex; align-items: center; gap: 4px; margin-right: 12px; vertical-align: middle; white-space: nowrap; }
+.gacha-count-item img { width: 26px; height: 26px; object-fit: contain; background: #fff; border-radius: 7px; flex: none; }
+.gacha-count-name { color: #4a6a8a; font-weight: 900; }
 .gacha-count-item b, .gacha-count-none { color: #4a6a8a; font-weight: 900; }
 @media (prefers-reduced-motion: reduce) { .gate-circle.shake { animation: none; } }
 
@@ -15901,15 +15914,15 @@ return Math.max(1, no);
 function gachaPersonLabel(idx) {
 var person = gachaState.people[idx];
 var label = "第 " + gachaPersonNo(idx) + " 個人";
-if (gachaState.ownerView && person) return label + " " + person.name;
+if (person && person.name) return label + " " + person.name;
 return label;
 }
-/* 第 1 個人酒紅字、名字灰藍字（Yang 2026-12-22） */
+/* 第 1 個人酒紅字、旁邊寫人名灰藍字（Yang 2026-12-22、2026-12-23） */
 function gachaPersonLabelHtml(idx) {
 var person = gachaState.people[idx];
 var html = '<span class="gacha-person-no">第 ' + gachaPersonNo(idx) +
 ' 個人</span>';
-if (gachaState.ownerView && person) {
+if (person && person.name) {
 html += ' <span class="gacha-person-who">' + esc(person.name) + '</span>';
 }
 return html;
@@ -16543,7 +16556,17 @@ gachaState.submitErr = true;
 renderGachaPage();
 });
 }
-/* 本日總數確認區（Yang 2026-12-22）：不用加減按鍵、不用一整排。
+/* 左右加減、中間可自己打數字的輸入（Yang 2026-12-23） */
+function gachaNumStepperHtml(member, value, stepAttr, inputAttr, ariaLabel, placeholder) {
+return '<span class="gacha-num-stepper">' +
+'<button type="button" aria-label="減少 ' + esc(member) + ' 數量" data-step="-1" ' + stepAttr + '>−</button>' +
+'<input class="gacha-num" type="number" inputmode="numeric" min="0" max="999" ' +
+'aria-label="' + esc(ariaLabel) + '" ' + inputAttr + ' value="' + value + '"' +
+(placeholder ? ' placeholder="' + esc(placeholder) + '"' : '') + ' />' +
+'<button type="button" aria-label="增加 ' + esc(member) + ' 數量" data-step="1" ' + stepAttr + '>＋</button>' +
+'</span>';
+}
+/* 本日總數確認區（Yang 2026-12-22）：不用一整排。
    自動計算的各品項累積數字不能改，買手另外填最終統計的各品項
    總數，兩邊對齊就顯示對齊，沒對齊顯示差幾顆 */
 function gachaTodayTotalsHtml() {
@@ -16568,11 +16591,11 @@ return '<div class="gacha-total-cell">' +
 badge + '</div>' +
 '<div class="gacha-total-nums">' +
 '<span class="gacha-total-auto"><small>自動計算</small><b>' + auto + '</b></span>' +
-'<label class="gacha-total-final"><small>最終統計</small>' +
-'<input class="gacha-num" type="number" inputmode="numeric" min="0" max="999" ' +
-'aria-label="' + esc(m.name) + ' 最終統計總數" ' +
-'data-gacha-final-num="' + esc(m.name) + '" value="' +
-(filled ? Number(finalRaw) : "") + '" placeholder="填總數" /></label>' +
+'<span class="gacha-total-final"><small>最終統計</small>' +
+gachaNumStepperHtml(m.name, filled ? Number(finalRaw) : "",
+'data-gacha-final-member="' + esc(m.name) + '"',
+'data-gacha-final-num="' + esc(m.name) + '"',
+m.name + ' 最終統計總數', "填總數") + '</span>' +
 '</div></div>';
 }).join("");
 var autoTotal = gachaSum(gachaState.cumulative) + gachaSum(confirmed);
@@ -16605,22 +16628,23 @@ return '<div class="gacha-member-row">' +
 '<img src="' + m.img + '" alt="' + esc(m.name) + ' 商品圖" />' +
 '<span class="gacha-member-name">' + esc(m.name) +
 '<small>' + esc(want) + '</small></span>' +
-stepperHtml(m.name, got[m.name] || 0,
-'data-gacha-got-member="' + esc(m.name) + '"') +
-'<input class="gacha-num" type="number" inputmode="numeric" min="0" max="999" ' +
-'aria-label="這個人拿到 ' + esc(m.name) + ' 數量" ' +
-'data-gacha-got-num="' + esc(m.name) + '" value="' + (got[m.name] || 0) + '" />' +
+gachaNumStepperHtml(m.name, got[m.name] || 0,
+'data-gacha-got-member="' + esc(m.name) + '"',
+'data-gacha-got-num="' + esc(m.name) + '"',
+'這個人拿到 ' + m.name + ' 數量', "") +
 '</div>';
 }).join("");
 }
 /* 結果區每個人的三行（Yang 2026-12-22）：要／拿到／還缺許願，
-   後面加品項圖片，再寫買手確認的數字，數字灰藍色 */
+   後面加品項圖片，再寫買手確認的數字，數字灰藍色。
+   每個品項都要寫品相名稱（Yang 2026-12-23），等釋出行也一樣 */
 function gachaCountsHtml(obj) {
 var parts = [];
 GACHA_MEMBERS.forEach(function (m) {
 if (obj && obj[m.name] > 0) {
 parts.push('<span class="gacha-count-item">' +
 '<img src="' + m.img + '" alt="' + esc(m.name) + '" />' +
+'<span class="gacha-count-name">' + esc(m.name) + '</span>' +
 '<b>×' + obj[m.name] + '</b></span>');
 }
 });
@@ -16650,7 +16674,7 @@ gachaCountsHtml(person.release) +
 }
 lines += '<p class="gacha-person-line">' +
 (person.cap > 0 ? '上限總額 ' + person.cap + '・已分 ' + r.total
-: '未寫上限・已分 ' + r.total) + '</p>';
+: '沒上限・已分 ' + r.total) + '</p>';
 return '<div class="gacha-person"><div class="gacha-person-top">' +
 '<span class="gacha-person-name">' + gachaPersonLabelHtml(idx) + '</span>' + badge +
 '<button type="button" class="del-btn" data-gacha-edit="' + idx +
@@ -16686,7 +16710,7 @@ return '<div class="gacha-person"><div class="gacha-person-top">' +
 (gachaSum(person.wishes) > 0 ? '隨機許願 <b>' + esc(gachaCountsText(person.wishes)) + '</b>・'
 : (person.wantQty > 0 ? '要 <b>' + person.wantQty + ' 顆</b>（明細沒讀到）・' : '')) +
 (gachaSum(person.release) > 0 ? '等釋出 <b>' + esc(gachaCountsText(person.release)) + '</b>・' : '') +
-(person.cap > 0 ? '上限 ' + person.cap : '未寫上限') + '</p></div>';
+(person.cap > 0 ? '上限 ' + person.cap : '沒上限') + '</p></div>';
 }).join("")
 : '<p class="gacha-note">還沒有許願名單。讀到官網下單表會自動帶入，也可以先在下面手動新增。</p>';
 /* 買手頁最上面先看總數（Yang 2026-12-20）：總共要幾顆，
@@ -16706,7 +16730,7 @@ if (person.cap > 0 && person.cap !== want) anyCap = true;
 return '<p class="gacha-want-line">' + gachaPersonLabelHtml(idx) +
 '：要 <b>' + want + ' 顆</b>' +
 (gachaSum(person.wishes) > 0 ? '（' + esc(gachaCountsText(person.wishes)) + '）' : '') +
-(person.cap > 0 && person.cap !== want ? '・上限 <b>' + person.cap + ' 顆</b>' : '') +
+(person.cap > 0 ? (person.cap !== want ? '・上限 <b>' + person.cap + ' 顆</b>' : '') : '・沒上限') +
 (release > 0 ? '・等釋出 ' + release + ' 顆' +
 (gachaSum(person.release) > 0 ? '（' + esc(gachaCountsText(person.release)) + '，不用扭）' : '（不用扭）') : '') +
 '</p>';
@@ -16743,8 +16767,8 @@ entryHtml =
 : '這個人的許願明細沒讀到，照實際拿到輸入')) +
 (gachaSum(curPerson.release) > 0 ? '・等釋出：<b>' + esc(gachaCountsText(curPerson.release)) + '</b>（不用扭）'
 : (curPerson.releaseQty > 0 ? '・等釋出 ' + curPerson.releaseQty + ' 顆（不用扭）' : '')) +
-(curPerson.cap > 0 ? '・上限總額 ' + curPerson.cap + ' 顆' : '') + '</p>' +
-'<p class="gacha-note">實際拿到哪幾個就輸入哪幾個，沒拿到想要的也照實輸入，拿到 0 顆就全部留 0 再按確認。按確認，這個人就進下面的結果區。</p>' +
+(curPerson.cap > 0 ? '・上限總額 ' + curPerson.cap + ' 顆' : '・沒上限') + '</p>' +
+'<p class="gacha-note">實際拿到哪幾個就輸入哪幾個，沒拿到想要的也照實輸入。按確認，這個人就進下面的結果區。</p>' +
 gachaGotRowsHtml(curPerson, gachaGotOf(curIdx)) +
 '<p class="gacha-total">這個人共拿到 ' + curResult.total + ' 顆' +
 (curResult.missingWishTotal > 0 ? '・還缺許願 ' + esc(gachaCountsText(curResult.missingWish)) : '') +
@@ -16776,7 +16800,7 @@ gachaPersonLabelHtml(p.to) + '（他還缺' + esc(gachaShort(p.member)) + '）</
 '</div>';
 }
 /* 結果區（Yang 2026-12-22）：按「確認這個人」才進來這裡，
-   每個人有修改鍵，結果區有全部刪除鍵。買手看不到名字 */
+   每個人有修改鍵，結果區有全部刪除鍵，第幾個人旁邊寫人名 */
 var confirmedResults = results.map(function (r, idx) {
 return gachaState.entered[idx] ? { r: r, idx: idx } : null;
 }).filter(Boolean);
@@ -16859,6 +16883,11 @@ renderGachaPage();
 });
 });
 view.querySelectorAll("[data-gacha-got-num]").forEach(function (input) {
+input.addEventListener("input", function () {
+var got = gachaGotOf(gachaState.personIdx);
+got[input.getAttribute("data-gacha-got-num")] =
+Math.max(0, Math.min(999, gachaNum(input.value)));
+});
 input.addEventListener("change", function () {
 var got = gachaGotOf(gachaState.personIdx);
 got[input.getAttribute("data-gacha-got-num")] =
@@ -16875,6 +16904,19 @@ Math.max(0, Math.min(999, gachaNum(input.value)));
 input.addEventListener("change", function () {
 /* 延遲重畫：數字框失焦立刻重畫會把下一個要點的按鈕換掉 */
 setTimeout(renderGachaPage, 300);
+});
+});
+view.querySelectorAll("[data-gacha-final-member]").forEach(function (btn) {
+btn.addEventListener("click", function () {
+var member = btn.getAttribute("data-gacha-final-member");
+var cur = gachaState.finalCounts[member];
+var base = cur === "" || cur == null ? 0 : Number(cur);
+gachaState.finalCounts[member] =
+Math.max(0, Math.min(999, base + Number(btn.getAttribute("data-step"))));
+renderGachaPage();
+var again = view.querySelector('[data-gacha-final-member="' + member +
+'"][data-step="' + btn.getAttribute("data-step") + '"]');
+if (again) again.focus({ preventScroll: true });
 });
 });
 /* 確認這個人就打進結果區（Yang 2026-12-22），自動換下一個
