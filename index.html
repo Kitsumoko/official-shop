@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261223-0230" />
+<meta name="page-version" content="20261223-0312" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -1259,12 +1259,13 @@ padding: 5px 11px; border-radius: 8px;
 .tag-fixed { position: relative; z-index: 3; flex: none;}
 .tags-viewport { flex: 1; min-width: 0; overflow: hidden;}
 .tags-track { display: flex; gap: 8px; width: max-content; will-change: transform;}
-/* 手機版分類標籤換行全部顯示，不左右拖、不被切掉 */
+/* 手機版分類標籤也要自動輪播播放（Yang 2026-12-23 這邊沒有在播放）：
+全部固定最左不動，其他主題鈕一排從左到右一直跑，跑出右邊的裁掉，
+跟桌機同一套；手指碰到標籤排移動照舊滑出側欄，單點照常選主題 */
 @media (max-width: 640px) {
-.tags { flex-wrap: wrap; touch-action: auto; }
-.tags-viewport { overflow: visible; flex: 1 1 auto; }
-.tags-track { flex-wrap: wrap; width: auto; transform: none !important; }
-.tags-track .tag[aria-hidden="true"] { display: none; }
+.tags { flex-wrap: nowrap; }
+.tags-viewport { overflow: hidden; flex: 1 1 auto; min-width: 0; }
+.tags-track { flex-wrap: nowrap; width: max-content; }
 }
 html.rail-open, html.rail-open body { overflow: hidden; overscroll-behavior: none;}
 .tag {
@@ -4327,6 +4328,18 @@ if (e.key === "Escape") closeSearch();
 從複本那一組的位置往右移，移到原組位置就無縫接回複本組 */
 var carouselX = null, carouselPaused = false, carouselLast = 0;
 function carouselStep(ts) {
+/* 暫停只停手指碰著標籤排、側欄開著、鍵盤焦點在主題鈕上這幾種；
+點完主題鈕焦點留在鈕上（觸控點選）不算，輪播自己恢復播放，
+不要停住不播（Yang 2026-12-23） */
+if (carouselPaused && !tagRail.classList.contains("open") &&
+(typeof tagTouch === "undefined" || !tagTouch)) {
+var ae = document.activeElement;
+var keyboardFocus = false;
+if (ae && tagsEl.contains(ae)) {
+try { keyboardFocus = ae.matches(":focus-visible"); } catch (e) { keyboardFocus = true; }
+}
+if (!keyboardFocus) carouselPaused = false;
+}
 if (!carouselPaused && tagsTrack.children.length > tagsTrackOriginalCount) {
 var period = tagsTrack.children[tagsTrackOriginalCount].offsetLeft - tagsTrack.children[0].offsetLeft;
 if (period > 0) {
@@ -6144,10 +6157,34 @@ return isNaN(d.getTime()) ? null : d;
 /* 即時讀試算表：帶 pv 版本、加時間戳破快取、no-store。fetch 失敗、
 ok 不是 true、五份 CSV 缺任何一份，都回 null，不退回 CSV 檔案
 （舊版後台不能留，Yang 2026-12-21） */
+/* 進扭蛋後台優先（Yang 2026-12-23 進入太慢）：五份大資料還在讀時
+先停掉那支，不要跟密碼驗證、讀許願名單搶同一支 Apps Script 跟
+手機網路；扭蛋頁用不到銷售清單，離開扭蛋／密碼圓後自動補讀 */
+var liveDataControllers = [];
+var liveDataPausedForGacha = false;
+function pauseLiveDataForGacha() {
+if (!liveDataControllers.length) return;
+liveDataPausedForGacha = true;
+liveDataControllers.slice().forEach(function (ctrl) {
+try { ctrl.abort(); } catch (e) {}
+});
+}
+function scheduleLiveDataAfterGacha() {
+setTimeout(function retryLive() {
+if (document.body && (document.body.classList.contains("gate-mode") ||
+document.body.classList.contains("gacha-mode") ||
+(typeof gachaEntryBusy === "function" && gachaEntryBusy()))) {
+setTimeout(retryLive, 5000);
+return;
+}
+loadOrdersCsv(true);
+}, 3000);
+}
 function fetchLiveData() {
 /* 後台進入太久（Yang 2026-12-23）：第一支 4 秒還沒回就再送一支
 競速，先回的算數、慢的那支取消，不要一支卡住就整頁等它。
 每支最多等 20 秒，兩支都失敗才算讀不到 */
+liveDataPausedForGacha = false;
 return new Promise(function (resolve) {
 var settled = false, attempts = 0, failed = 0;
 var controllers = [], hedgeTimer = null;
@@ -6156,15 +6193,18 @@ if (settled) return;
 settled = true;
 if (hedgeTimer) clearTimeout(hedgeTimer);
 controllers.forEach(function (ctrl) { try { ctrl.abort(); } catch (e) {} });
+liveDataControllers = liveDataControllers.filter(function (ctrl) {
+return controllers.indexOf(ctrl) < 0;
+});
 resolve(data);
 }
 function attempt() {
-if (settled || attempts >= 2) return;
+if (settled || attempts >= 2 || liveDataPausedForGacha) return;
 attempts += 1;
 var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-if (ctrl) controllers.push(ctrl);
+if (ctrl) { controllers.push(ctrl); liveDataControllers.push(ctrl); }
 var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 20000) : null;
-var opts = { cache: "no-store" };
+var opts = { cache: "no-store", priority: "low" };
 if (ctrl) opts.signal = ctrl.signal;
 var cacheBust = Date.now() + "-" + Math.random().toString(36).slice(2);
 fetch(LIVE_DATA_URL + "&pv=" + encodeURIComponent(PAGE_VERSION) + "&t=" + cacheBust, opts).then(function (res) {
@@ -6182,6 +6222,7 @@ finish(data);
 }).catch(function () {
 if (timer) clearTimeout(timer);
 if (settled) return;
+if (liveDataPausedForGacha) { finish(null); return; }
 failed += 1;
 if (attempts < 2) attempt();
 else if (failed >= attempts) finish(null);
@@ -6189,7 +6230,7 @@ else if (failed >= attempts) finish(null);
 }
 attempt();
 hedgeTimer = setTimeout(function hedgeLive() {
-if (settled) return;
+if (settled || liveDataPausedForGacha) return;
 /* 正在進扭蛋頁時不要再複製一支五份大資料跟密碼驗證搶，
    等進去之後再競速（Yang 2026-12-23） */
 if (typeof gachaEntryBusy === "function" && gachaEntryBusy()) {
@@ -6205,6 +6246,13 @@ if (ordersLoadPromise) return ordersLoadPromise;
 if (!force && ordersLoaded && uploadedMeta &&
 Date.now() - uploadedMeta.at.getTime() < 60000) return Promise.resolve(true);
 ordersLoadPromise = fetchLiveData().then(function (live) {
+if (!live && liveDataPausedForGacha) {
+liveDataPausedForGacha = false;
+scheduleLiveDataAfterGacha();
+var pausedResults = [false, false, false, false, false];
+pausedResults.pausedForGacha = true;
+return pausedResults;
+}
 if (!live) return loadCsvFiles();
 try {
 var at = parseDataTime(live.readAt) || parseDataTime(live.sourceUpdatedAt) || new Date();
@@ -6218,6 +6266,7 @@ return loadCsvFiles();
 }
 }).then(function (results) {
 ordersLoadPromise = null;
+if (results && results.pausedForGacha) return false;
 var ok = results[0];
 if (!ok) ordersLoadFailed = true;
 if (ownerRerender) ownerRerender();
@@ -8723,8 +8772,7 @@ gachaEntryBusy() ? 3000 : 600);
 }
 function flushAnalytics(useBeacon) {
 if (!analyticsQueue.length || typeof ORDER_ENDPOINT === "undefined") return;
-if (!useBeacon && gachaEntryBusy() &&
-Date.now() - analyticsFirstQueuedAt < 30000) {
+if (!useBeacon && gachaEntryBusy()) {
 if (analyticsTimer) clearTimeout(analyticsTimer);
 analyticsTimer = setTimeout(function () { flushAnalytics(false); }, 3000);
 return;
@@ -8745,7 +8793,7 @@ try {
 if (useBeacon && navigator.sendBeacon) {
 navigator.sendBeacon(ORDER_ENDPOINT, new Blob([body], { type: "text/plain;charset=utf-8" }));
 } else {
-fetch(ORDER_ENDPOINT, { method: "POST", keepalive: true,
+fetch(ORDER_ENDPOINT, { method: "POST", keepalive: true, priority: "low",
 headers: { "Content-Type": "text/plain;charset=utf-8" }, body: body })
 .catch(function () {});
 }
@@ -10547,6 +10595,7 @@ markOsakaKimachiSoldOut();
 return;
 }
 updateOsakaKimachiCard();
+if (typeof gachaEntryBusy === "function" && gachaEntryBusy()) return;
 if (typeof ORDER_ENDPOINT !== "string" || !ORDER_ENDPOINT) return;
 if (Date.now() - osakaKimachiStockCheckedAt < 30000) return;
 osakaKimachiStockCheckedAt = Date.now();
@@ -10670,6 +10719,7 @@ markChaewonReleaseSoldOut();
 return;
 }
 updateChaewonReleaseCard();
+if (typeof gachaEntryBusy === "function" && gachaEntryBusy()) return;
 if (typeof ORDER_ENDPOINT !== "string" || !ORDER_ENDPOINT) return;
 if (Date.now() - chaewonReleaseStockCheckedAt < 30000) return;
 chaewonReleaseStockCheckedAt = Date.now();
@@ -10980,6 +11030,7 @@ return i.key !== "teleca-" + key && i.key !== "teleca-" + key + "-chiayi";
 if (cart.length !== before) refreshCartCount();
 }
 function refreshTelecaStock() {
+if (typeof gachaEntryBusy === "function" && gachaEntryBusy()) return;
 if (typeof ORDER_ENDPOINT !== "string" || !ORDER_ENDPOINT) return;
 if (Date.now() - telecaStockCheckedAt < 30000) return;
 telecaStockCheckedAt = Date.now();
@@ -13081,6 +13132,7 @@ showPasswordGate("點右上角蝴蝶結");
 });
 function showPasswordGate(source) {
 markGachaEntryBusy(30000);
+pauseLiveDataForGacha();
 /* 蝴蝶結拉下來改跳密碼輸入的圓（Yang 2026-12-20）：不再出現橘毛子商行
    五個字，密碼對了進扭蛋分配頁，不是後台。買手拉蝴蝶結、輸密碼，
    只進得去扭蛋頁，看不到後台內容；後台入口照舊是查訂單電子郵件格。
@@ -13158,13 +13210,29 @@ if (typeof logProductEvent === "function") {
 logProductEvent("成功進入扭蛋分配", "扭蛋分配", "蝴蝶結密碼圓", 1, "", "",
 { category: "扭蛋分配" });
 }
-/* 驗證同支請求就請接收端把許願名單一起回來（Yang 2026-12-23
-   進去太久）：回來有帶名單就直接用，不用再等第二支 gachaOrders；
-   接收端還沒帶名單時照舊進頁面再讀，不影響進入 */
-if (authData && typeof gachaApplyOrdersPayload === "function") {
-gachaApplyOrdersPayload(authData, false);
+/* 驗證同支請求就請接收端把許願名單、以前紀錄一起回來（Yang
+   2026-12-23 進去太久）：回來有帶名單就直接用，不用再等第二支
+   gachaOrders；接收端還沒帶名單時照舊進頁面再讀，不影響進入。
+   先進頁面（之前的紀錄先顯示）再把名單填進去，解析名單的時間
+   不要擋在密碼圓前面讓人等 */
+var authPeople = null;
+if (authData && typeof gachaPeopleFromPayload === "function") {
+try { authPeople = gachaPeopleFromPayload(authData); } catch (e) { authPeople = null; }
 }
+if (authPeople && authPeople.length &&
+typeof gachaApplyOrdersPayload === "function") {
+gachaState.loadStatus = "loading";
+gachaState.loadMsg = "正在讀官網下單表的扭蛋許願…";
 openGachaPage();
+if (gachaApplyOrdersPayload(authData, false, authPeople)) {
+clearGachaEntryBusy(1500);
+} else {
+gachaState.loadStatus = "idle";
+gachaFetchOrders(false);
+}
+} else {
+openGachaPage();
+}
 }
 function wrong(msg) {
 clearGachaEntryBusy(0);
@@ -13217,10 +13285,11 @@ attempts += 1;
 var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
 if (ctrl) controllers.push(ctrl);
 var opts = {
-method: "POST",
+method: "POST", priority: "high",
 headers: { "Content-Type": "text/plain;charset=utf-8" },
 body: JSON.stringify({ action: "gachaAuth", password: v, pv: PAGE_VERSION,
-includeOrders: true })
+includeOrders: true, includeRecords: true, includeHistory: true,
+includePrevious: true })
 };
 if (ctrl) opts.signal = ctrl.signal;
 fetch(ORDER_ENDPOINT, opts).then(function (res) { return res.json(); }).then(function (data) {
@@ -17033,9 +17102,10 @@ return totals;
    先顯示這支裝置留底的紀錄，不會空白。
    接收端有回「拿到」明細就以那份為已送出紀錄；這支裝置上
    還沒送出的修改優先顯示，送出時只算差額 */
-function gachaApplyOrdersPayload(payload, force) {
+function gachaApplyOrdersPayload(payload, force, prefetchedPeople) {
 if (!payload || typeof payload !== "object" || payload.ok === false) return false;
-var fetched = gachaPeopleFromPayload(payload);
+var fetched = prefetchedPeople && prefetchedPeople.length
+? prefetchedPeople : gachaPeopleFromPayload(payload);
 if (!fetched) return false;
 var root = payload.gacha || payload.data || payload;
 var oldEntries = gachaState.people.map(function (person, idx) {
@@ -17204,25 +17274,26 @@ gachaSaveRecords();
 renderGachaPage();
 return true;
 }
-function gachaFetchOrders(force) {
+function gachaFetchOrders(force, skipInitialRender) {
 if (gachaState.loadStatus === "loading") return;
 if (!force && gachaState.loadStatus === "ready") return;
 if (!gachaToken || gachaToken === "preview") {
 gachaState.loadStatus = "error";
 gachaState.loadMsg = "要讀官網下單表的扭蛋許願，請從蝴蝶結輸入密碼進來。之前的紀錄還在結果區。";
-renderGachaPage();
+if (!skipInitialRender) renderGachaPage();
 return;
 }
 if (typeof ORDER_ENDPOINT !== "string" || !ORDER_ENDPOINT) {
 gachaState.loadStatus = "error";
 gachaState.loadMsg = "官網下單表尚未連上，許願名單還沒讀到，請通知 Iris。之前的紀錄還在結果區。";
-renderGachaPage();
+if (!skipInitialRender) renderGachaPage();
 return;
 }
 markGachaEntryBusy(30000);
+pauseLiveDataForGacha();
 gachaState.loadStatus = "loading";
 gachaState.loadMsg = "正在讀官網下單表的扭蛋許願…";
-renderGachaPage();
+if (!skipInitialRender) renderGachaPage();
 /* 進扭蛋後台太久（Yang 2026-12-23）：讀許願名單第一支 8 秒還
    沒回才再送一支競速，先回的算數、慢的取消，每支最多等 20 秒。
    原本 4 秒就複製一支，兩支一起讀表反而互相拖慢 */
@@ -17242,7 +17313,7 @@ attempts += 1;
 var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
 if (ctrl) controllers.push(ctrl);
 var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 20000) : null;
-var opts = { method: "POST", cache: "no-store",
+var opts = { method: "POST", cache: "no-store", priority: "high",
 headers: { "Content-Type": "text/plain;charset=utf-8" },
 body: JSON.stringify({ action: "gachaOrders", token: gachaToken, pv: PAGE_VERSION,
 includeRecords: true, includeHistory: true, includePrevious: true }) };
@@ -17253,9 +17324,12 @@ if (!res.ok) throw new Error("gacha orders " + res.status);
 return res.json();
 }).then(function (payload) {
 if (settled) return;
-if (!payload || typeof payload !== "object" || payload.ok === false ||
-!gachaPeopleFromPayload(payload)) throw new Error("gacha unavailable");
-finishFetch(function () { gachaApplyOrdersPayload(payload, force); });
+var fetchedPeople = payload && typeof payload === "object" &&
+payload.ok !== false ? gachaPeopleFromPayload(payload) : null;
+if (!fetchedPeople) throw new Error("gacha unavailable");
+finishFetch(function () {
+gachaApplyOrdersPayload(payload, force, fetchedPeople);
+});
 }).catch(function () {
 if (timer) clearTimeout(timer);
 if (settled) return;
@@ -18327,17 +18401,25 @@ ownerTab.hidden = !(typeof ownerTabShown !== "undefined" && ownerTabShown);
 ownerTab.setAttribute("aria-selected", "false");
 }
 document.title = "橘毛子 ｜ 扭蛋分配";
-/* 先把之前的紀錄讀回來顯示（Yang 2026-12-23 不能消失）：
-   不用等官網下單表讀完才看得到，讀回來再合併更新 */
-gachaRestoreLocalRecords();
 var view = document.getElementById("gacha-view");
 view.hidden = false;
 if (typeof syncNavBubble === "function") {
 requestAnimationFrame(function () { syncNavBubble(true); });
 }
 if (pageScroll) pageScroll.scrollTop = 0;
+/* 讀許願名單的請求先送出去再畫畫面（Yang 2026-12-23 進入太慢）：
+   不要等整頁畫完才開始讀；之前的紀錄照樣先讀回來顯示
+   （不能消失），不用等官網下單表讀完，讀回來再合併更新。
+   進頁只畫一次，不先畫一遍、開始讀又畫一遍 */
+if (gachaState.loadStatus !== "ready" &&
+gachaState.loadStatus !== "loading") {
+markGachaEntryBusy(30000);
+pauseLiveDataForGacha();
+}
+gachaFetchOrders(false, true);
+gachaRestoreLocalRecords();
 renderGachaPage();
-gachaFetchOrders(false);
+if (gachaState.loadStatus === "ready") clearGachaEntryBusy(1500);
 }
 function openGachaEntry() {
 if (gachaUnlocked) openGachaPage();
@@ -18367,7 +18449,17 @@ refreshChaewonReleaseStock();
 驗證搶同一支 Apps Script，驗證就被拖到逾時。延後12秒再讀，
 那時密碼驗證跟許願名單多半已進去；買手轉去逛商品也讀得到 */
 if (initialTabForLoad === "gacha") {
-setTimeout(function () { loadOrdersCsv(true); }, 12000);
+setTimeout(function deferLiveForGacha() {
+/* 還在密碼圓／扭蛋頁就繼續等（Yang 2026-12-23 進入太慢）：
+   12 秒到還沒進去時，五份大資料不要撞進來跟驗證搶 */
+if (document.body.classList.contains("gate-mode") ||
+document.body.classList.contains("gacha-mode") ||
+(typeof gachaEntryBusy === "function" && gachaEntryBusy())) {
+setTimeout(deferLiveForGacha, 5000);
+return;
+}
+loadOrdersCsv(true);
+}, 12000);
 } else {
 loadOrdersCsv(true);
 }
