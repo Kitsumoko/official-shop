@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261222-2336" />
+<meta name="page-version" content="20261222-2347" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -3148,6 +3148,8 @@ body.gacha-mode .wrap { min-height: 0; }
 .gacha-person { background: #fff; border: 1px solid var(--border); border-radius: 18px; padding: 12px 14px; margin-top: 10px; }
 .gacha-person-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .gacha-person-name { font-weight: 900; color: var(--pine-deep); overflow-wrap: anywhere; }
+.gacha-person-no { color: var(--pine-deep); font-weight: 900; }
+.gacha-person-who { color: #4a6a8a; font-weight: 900; }
 .gacha-badge { border-radius: 9999px; padding: 3px 11px; font-size: 12px; font-weight: 900; }
 .gacha-badge.missing { background: #f6d7de; color: #c81e1e; }
 .gacha-badge.done { background: #d7e6f2; color: #4a6a8a; }
@@ -3161,6 +3163,21 @@ body.gacha-mode .wrap { min-height: 0; }
 .gacha-want-total { margin: 0; font-size: 20px; font-weight: 900; line-height: 1.5; color: var(--pine-deep); overflow-wrap: anywhere; }
 .gacha-want-line { margin: 6px 0 0; font-size: 15px; font-weight: 700; line-height: 1.7; color: var(--dim); overflow-wrap: anywhere; }
 .gacha-want-line b { color: var(--pine-deep); }
+.gacha-totals-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: 8px; margin-top: 10px; }
+.gacha-total-cell { background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 10px 12px; }
+.gacha-total-cell-top { display: flex; align-items: center; gap: 7px; }
+.gacha-total-cell-top img { width: 28px; height: 28px; object-fit: contain; background: #fff; border-radius: 8px; flex: none; }
+.gacha-total-cell-name { flex: 1; min-width: 0; font-weight: 900; font-size: 14px; color: var(--pine-deep); overflow-wrap: break-word; }
+.gacha-total-nums { display: flex; align-items: flex-end; gap: 10px; margin-top: 8px; }
+.gacha-total-auto { flex: 1; min-width: 0; }
+.gacha-total-auto small, .gacha-total-final small { display: block; font-size: 11px; font-weight: 700; color: var(--dim); }
+.gacha-total-auto b { font-size: 22px; font-weight: 900; color: var(--pine-deep); line-height: 1.2; }
+.gacha-total-final { flex: none; }
+.gacha-total-final .gacha-num { width: 64px; }
+.gacha-line-label { color: var(--pine-deep); font-weight: 900; margin-right: 6px; }
+.gacha-count-item { display: inline-flex; align-items: center; gap: 2px; margin-right: 10px; vertical-align: middle; }
+.gacha-count-item img { width: 26px; height: 26px; object-fit: contain; background: #fff; border-radius: 7px; }
+.gacha-count-item b, .gacha-count-none { color: #4a6a8a; font-weight: 900; }
 @media (prefers-reduced-motion: reduce) { .gate-circle.shake { animation: none; } }
 
 /* 待購買加到 IRIS總表（Yang 2026-12-21）：勾選卡片、底部按鈕、
@@ -15764,6 +15781,7 @@ cumulative: {}, people: [], got: [], entered: [], personIdx: 0,
 buyer: "", note: "",
 loadStatus: "idle", loadMsg: "", submitMsg: "", submitErr: false,
 copyMsg: "", serverTotalsLoaded: false, submitting: false, ownerView: false,
+resultClearArmed: false, finalCounts: {},
 rejectedTransfers: {}
 };
 GACHA_MEMBERS.forEach(function (m) { gachaState.cumulative[m.name] = 0; });
@@ -15787,6 +15805,18 @@ function gachaEnteredCounts() {
 var counts = {};
 GACHA_MEMBERS.forEach(function (m) { counts[m.name] = 0; });
 gachaState.people.forEach(function (person, idx) {
+var got = gachaState.got[idx] || {};
+GACHA_MEMBERS.forEach(function (m) { counts[m.name] += got[m.name] || 0; });
+});
+return counts;
+}
+/* 本日總數確認區的自動計算：之前累計＋已確認進結果區的拿到，
+   還沒按確認的輸入不算進去（Yang 2026-12-22） */
+function gachaConfirmedCounts() {
+var counts = {};
+GACHA_MEMBERS.forEach(function (m) { counts[m.name] = 0; });
+gachaState.people.forEach(function (person, idx) {
+if (!gachaState.entered[idx]) return;
 var got = gachaState.got[idx] || {};
 GACHA_MEMBERS.forEach(function (m) { counts[m.name] += got[m.name] || 0; });
 });
@@ -15818,11 +15848,71 @@ return gachaState.people.map(function (person, idx) {
 return gachaPersonResult(person, gachaState.got[idx] || {});
 });
 }
-/* 買手只看到第幾個人；Yang 本人看得到名字 */
+/* 第幾個人照當天日期排（Yang 2026-12-22）：今天的佇列從第 1 個人
+   開始排。隔一天，前一天已經分配完的人不占今天的號，還沒分配到的
+   許願者就往前一個號（例：昨天的第 2 個人、還沒分配到，今天變
+   第 1 個人）；等釋出者不跟著降號，保留原來的號。買手只看到
+   第幾個人；Yang 本人看得到名字 */
+function gachaTaipeiToday() {
+try {
+return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei",
+year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+} catch (e) {
+var d = new Date();
+return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") +
+"-" + String(d.getDate()).padStart(2, "0");
+}
+}
+function gachaDateOfValue(value) {
+if (value == null || value === "") return "";
+if (typeof value === "number" && value > 20000 && value < 80000) {
+var serial = new Date(Math.round((value - 25569) * 86400000));
+return serial.toISOString().slice(0, 10);
+}
+var t = String(value).trim();
+var km = t.match(/KM(\d{4})(\d{2})(\d{2})/i);
+if (km) return km[1] + "-" + km[2] + "-" + km[3];
+var m = t.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/) ||
+t.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
+if (m) return m[1] + "-" + String(m[2]).padStart(2, "0") + "-" +
+String(m[3]).padStart(2, "0");
+return "";
+}
+function gachaIsReleaseOnly(person) {
+return !!person && gachaSum(person.wishes) <= 0 && !(person.wantQty > 0) &&
+(gachaSum(person.release) > 0 || person.releaseQty > 0);
+}
+function gachaAllocatedBeforeToday(person) {
+return !!person && !!person.date && person.date < gachaTaipeiToday() &&
+!gachaIsReleaseOnly(person) && !!person.prevAllocated && !person.prevMissing;
+}
+function gachaPersonNo(idx) {
+var person = gachaState.people[idx];
+if (!person) return idx + 1;
+if (gachaIsReleaseOnly(person) || gachaAllocatedBeforeToday(person)) {
+return idx + 1;
+}
+var no = 0;
+for (var i = 0; i <= idx; i++) {
+if (!gachaAllocatedBeforeToday(gachaState.people[i])) no++;
+}
+return Math.max(1, no);
+}
 function gachaPersonLabel(idx) {
 var person = gachaState.people[idx];
-if (gachaState.ownerView && person) return "第 " + (idx + 1) + " 個人 @" + person.name;
-return "第 " + (idx + 1) + " 個人";
+var label = "第 " + gachaPersonNo(idx) + " 個人";
+if (gachaState.ownerView && person) return label + " " + person.name;
+return label;
+}
+/* 第 1 個人酒紅字、名字灰藍字（Yang 2026-12-22） */
+function gachaPersonLabelHtml(idx) {
+var person = gachaState.people[idx];
+var html = '<span class="gacha-person-no">第 ' + gachaPersonNo(idx) +
+' 個人</span>';
+if (gachaState.ownerView && person) {
+html += ' <span class="gacha-person-who">' + esc(person.name) + '</span>';
+}
+return html;
 }
 /* 系統建議再分配（Yang 2026-12-20）：某個人拿到他不要的
    （超過許願＋等釋出的），建議分給其他還缺這個角色的人，
@@ -15959,7 +16049,8 @@ var order = [], byName = {};
 function personOf(name) {
 if (!byName[name]) {
 byName[name] = { name: name, wishes: {}, release: {}, cap: 0,
-wantQty: 0, releaseQty: 0, manual: false };
+wantQty: 0, releaseQty: 0, manual: false, date: "",
+prevAllocated: false, prevMissing: false };
 order.push(byName[name]);
 }
 return byName[name];
@@ -15974,6 +16065,37 @@ inherited.name || "（未填匿名）").trim();
 var cap = gachaNum(gachaPick(row, ["cap", "隨機扭蛋總上限", "上限總額",
 "maxQty", "上限", "扭蛋上限", "capQty", "limit", "randomCap"]));
 if (cap <= 0) cap = inherited.cap || 0;
+/* 這個人的日期照喊單／下單那天算（Yang 2026-12-22：第幾個人照
+   當天日期排）；接收端沒給日期就留空，號碼照原本順序不動。
+   已分配／還缺許願有給的話，記下來判斷是不是前一天已分配完 */
+var rowDate = "";
+["喊單時間", "下單時間", "訂單時間", "輸入時間", "日期", "date",
+"orderDate", "createdAt", "time", "timestamp"].forEach(function (key) {
+if (!rowDate) rowDate = gachaDateOfValue(row[key]);
+});
+if (!rowDate) {
+rowDate = gachaDateOfValue(gachaPick(row, ["橘毛子訂單編號",
+"orderNo", "orderNumber", "訂單編號"]));
+}
+if (!rowDate) rowDate = inherited.date || "";
+var allocQty = gachaNum(gachaPick(row, ["已分配", "allocated",
+"allocatedQty", "已扭數量", "twisted"]));
+var missingRaw = gachaPick(row, ["還缺許願", "missingWishTotal",
+"missingWish", "missing"]);
+var wishQtyRow = gachaNum(gachaPick(row, ["許願數量", "wishQty",
+"wantQty", "許願總數"]));
+var rowPrevMissing = !!inherited.prevMissing ||
+(missingRaw !== "" && gachaNum(missingRaw) > 0);
+var rowPrevAllocated = !!inherited.prevAllocated ||
+(allocQty > 0 && missingRaw !== "" && gachaNum(missingRaw) <= 0) ||
+(allocQty > 0 && wishQtyRow > 0 && allocQty >= wishQtyRow);
+function markPerson(person) {
+if (rowDate && (!person.date || rowDate < person.date)) {
+person.date = rowDate;
+}
+if (rowPrevAllocated) person.prevAllocated = true;
+if (rowPrevMissing) person.prevMissing = true;
+}
 /* 照人回傳：wishes／release 物件，或分配表「許願角色」文字
    （等釋出寫在同一格括號裡，分開算） */
 var wishCounts = {}, releaseCounts = {};
@@ -15990,6 +16112,7 @@ var releaseValue = gachaPick(row, ["release", "releases", "releaseCounts",
 gachaAddCounts(releaseCounts, gachaCountsFromValue(releaseValue));
 if (gachaSum(wishCounts) > 0 || gachaSum(releaseCounts) > 0) {
 var person = personOf(name);
+markPerson(person);
 gachaAddCounts(person.wishes, wishCounts);
 gachaAddCounts(person.release, releaseCounts);
 if (cap > person.cap) person.cap = cap;
@@ -16003,7 +16126,8 @@ if (!nested && Array.isArray(row[key]) && row[key].length) nested = row[key];
 });
 if (nested) {
 nested.forEach(function (item) {
-processRow(item, { name: name, cap: cap });
+processRow(item, { name: name, cap: cap, date: rowDate,
+prevAllocated: rowPrevAllocated, prevMissing: rowPrevMissing });
 });
 return;
 }
@@ -16024,6 +16148,7 @@ var qty = gachaNum(gachaPick(row, ["qty", "總數", "數量", "quantity",
 "count", "顆數", "件數"]));
 if (qty <= 0) qty = 1;
 var flatPerson = personOf(name);
+markPerson(flatPerson);
 var bucket = isRelease ? flatPerson.release : flatPerson.wishes;
 bucket[variant] = (bucket[variant] || 0) + qty;
 if (cap > flatPerson.cap) flatPerson.cap = cap;
@@ -16056,6 +16181,7 @@ gachaAddCounts(toRelease ? scannedRelease : scannedWish, counts);
 });
 if (gachaSum(scannedWish) > 0 || gachaSum(scannedRelease) > 0) {
 var scannedPerson = personOf(name);
+markPerson(scannedPerson);
 gachaAddCounts(scannedPerson.wishes, scannedWish);
 gachaAddCounts(scannedPerson.release, scannedRelease);
 if (cap > scannedPerson.cap) scannedPerson.cap = cap;
@@ -16075,6 +16201,7 @@ wantQty = 0;
 }
 if (wantQty > 0 || releaseQty > 0 || cap > 0) {
 var summaryPerson = personOf(name);
+markPerson(summaryPerson);
 summaryPerson.wantQty += wantQty;
 summaryPerson.releaseQty += releaseQty;
 if (cap > summaryPerson.cap) summaryPerson.cap = cap;
@@ -16357,6 +16484,8 @@ gachaState.got = gachaState.people.map(function () { return {}; });
 gachaState.entered = gachaState.people.map(function () { return false; });
 gachaState.personIdx = 0;
 gachaState.rejectedTransfers = {};
+gachaState.resultClearArmed = false;
+gachaState.finalCounts = {};
 gachaState.pendingGachaSig = "";
 gachaState.pendingGachaId = "";
 }
@@ -16414,22 +16543,50 @@ gachaState.submitErr = true;
 renderGachaPage();
 });
 }
-function gachaMemberRowsHtml() {
-return GACHA_MEMBERS.map(function (m) {
-var wishTotal = gachaState.people.reduce(function (s, person) {
-return s + (person.wishes[m.name] || 0) + (person.release[m.name] || 0);
-}, 0);
-return '<div class="gacha-member-row">' +
+/* 本日總數確認區（Yang 2026-12-22）：不用加減按鍵、不用一整排。
+   自動計算的各品項累積數字不能改，買手另外填最終統計的各品項
+   總數，兩邊對齊就顯示對齊，沒對齊顯示差幾顆 */
+function gachaTodayTotalsHtml() {
+var confirmed = gachaConfirmedCounts();
+var allFilled = true, allMatch = true;
+var cells = GACHA_MEMBERS.map(function (m) {
+var auto = (gachaState.cumulative[m.name] || 0) + confirmed[m.name];
+var finalRaw = gachaState.finalCounts[m.name];
+var filled = finalRaw !== "" && finalRaw != null;
+if (!filled) allFilled = false;
+var diff = filled ? Number(finalRaw) - auto : 0;
+if (filled && diff !== 0) allMatch = false;
+var badge = !filled ? ""
+: (diff === 0
+? '<span class="gacha-badge done">對齊</span>'
+: '<span class="gacha-badge missing">差 ' +
+(diff > 0 ? "+" + diff : diff) + '</span>');
+return '<div class="gacha-total-cell">' +
+'<div class="gacha-total-cell-top">' +
 '<img src="' + m.img + '" alt="' + esc(m.name) + ' 商品圖" />' +
-'<span class="gacha-member-name">' + esc(m.name) +
-'<small>許願＋等釋出共 ' + wishTotal + '・累計扭到 ' + (gachaState.cumulative[m.name] || 0) + '</small></span>' +
-stepperHtml(m.name, gachaState.cumulative[m.name] || 0,
-'data-gacha-member="' + esc(m.name) + '"') +
+'<span class="gacha-total-cell-name">' + esc(gachaShort(m.name)) + '</span>' +
+badge + '</div>' +
+'<div class="gacha-total-nums">' +
+'<span class="gacha-total-auto"><small>自動計算</small><b>' + auto + '</b></span>' +
+'<label class="gacha-total-final"><small>最終統計</small>' +
 '<input class="gacha-num" type="number" inputmode="numeric" min="0" max="999" ' +
-'aria-label="' + esc(m.name) + ' 累計扭到數量" ' +
-'data-gacha-num="' + esc(m.name) + '" value="' + (gachaState.cumulative[m.name] || 0) + '" />' +
-'</div>';
+'aria-label="' + esc(m.name) + ' 最終統計總數" ' +
+'data-gacha-final-num="' + esc(m.name) + '" value="' +
+(filled ? Number(finalRaw) : "") + '" placeholder="填總數" /></label>' +
+'</div></div>';
 }).join("");
+var autoTotal = gachaSum(gachaState.cumulative) + gachaSum(confirmed);
+var finalTotal = GACHA_MEMBERS.reduce(function (sum, m) {
+var v = gachaState.finalCounts[m.name];
+return sum + (v === "" || v == null ? 0 : Number(v));
+}, 0);
+return '<div class="gacha-totals-grid">' + cells + '</div>' +
+'<p class="gacha-total">自動計算共 ' + autoTotal + ' 顆' +
+(allFilled
+? '・最終統計共 ' + finalTotal + ' 顆・' +
+(allMatch ? '全部對齊' : '還沒對齊，差 ' +
+(finalTotal - autoTotal > 0 ? "+" : "") + (finalTotal - autoTotal) + ' 顆')
+: '') + '</p>';
 }
 /* 目前這個人拿到的輸入列：每個角色都可輸入，
    旁邊寫這個人要幾顆，扭到不是他要的也照實輸入 */
@@ -16456,24 +16613,48 @@ stepperHtml(m.name, got[m.name] || 0,
 '</div>';
 }).join("");
 }
+/* 結果區每個人的三行（Yang 2026-12-22）：要／拿到／還缺許願，
+   後面加品項圖片，再寫買手確認的數字，數字灰藍色 */
+function gachaCountsHtml(obj) {
+var parts = [];
+GACHA_MEMBERS.forEach(function (m) {
+if (obj && obj[m.name] > 0) {
+parts.push('<span class="gacha-count-item">' +
+'<img src="' + m.img + '" alt="' + esc(m.name) + '" />' +
+'<b>×' + obj[m.name] + '</b></span>');
+}
+});
+return parts.length ? parts.join("") : '<b class="gacha-count-none">無</b>';
+}
 function gachaPersonHtml(r, idx) {
 var person = r.person;
 var badge = r.missingWishTotal > 0
 ? '<span class="gacha-badge missing">還缺許願 ' + r.missingWishTotal + '</span>'
 : (gachaSum(person.wishes) > 0 ? '<span class="gacha-badge done">許願已拿到</span>' : "");
 if (r.missingReleaseTotal > 0) badge += '<span class="gacha-badge missing">等釋出還在等 ' + r.missingReleaseTotal + '</span>';
-var lines = "";
-if (gachaSum(person.wishes) > 0) lines += '<p class="gacha-person-line">隨機許願：<b>' + esc(gachaCountsText(person.wishes)) + '</b></p>';
-if (gachaSum(person.release) > 0) lines += '<p class="gacha-person-line">等釋出：<b>' + esc(gachaCountsText(person.release)) + '</b></p>';
-lines += '<p class="gacha-person-line">分到：<b>' + esc(gachaCountsText(r.got)) + '</b>，共 ' + r.total + ' 顆</p>';
-if (r.missingWishTotal > 0) {
-lines += '<p class="gacha-person-line">還缺：<b>' + esc(gachaCountsText(r.missingWish)) + '</b></p>';
+var wantTotal = gachaSum(person.wishes) || person.wantQty || 0;
+var lines =
+'<p class="gacha-person-line"><span class="gacha-line-label">要</span>' +
+gachaCountsHtml(person.wishes) +
+'<b class="gacha-count-none">共 ' + wantTotal + ' 顆</b></p>' +
+'<p class="gacha-person-line"><span class="gacha-line-label">拿到</span>' +
+gachaCountsHtml(r.got) +
+'<b class="gacha-count-none">共 ' + r.total + ' 顆</b></p>' +
+'<p class="gacha-person-line"><span class="gacha-line-label">還缺許願</span>' +
+gachaCountsHtml(r.missingWish) +
+'<b class="gacha-count-none">共 ' + r.missingWishTotal + ' 顆</b></p>';
+if (gachaSum(person.release) > 0) {
+lines += '<p class="gacha-person-line"><span class="gacha-line-label">等釋出</span>' +
+gachaCountsHtml(person.release) +
+'<b class="gacha-count-none">共 ' + gachaSum(person.release) + ' 顆</b></p>';
 }
 lines += '<p class="gacha-person-line">' +
 (person.cap > 0 ? '上限總額 ' + person.cap + '・已分 ' + r.total
 : '未寫上限・已分 ' + r.total) + '</p>';
 return '<div class="gacha-person"><div class="gacha-person-top">' +
-'<span class="gacha-person-name">' + esc(gachaPersonLabel(idx)) + '</span>' + badge +
+'<span class="gacha-person-name">' + gachaPersonLabelHtml(idx) + '</span>' + badge +
+'<button type="button" class="del-btn" data-gacha-edit="' + idx +
+'" aria-label="修改' + esc(gachaPersonLabel(idx)) + '">修改</button>' +
 '</div>' + lines + '</div>';
 }
 function renderGachaPage() {
@@ -16498,7 +16679,7 @@ return r.missingWishTotal <= 0 && r.missingReleaseTotal <= 0;
 var peopleList = gachaState.people.length
 ? gachaState.people.map(function (person, idx) {
 return '<div class="gacha-person"><div class="gacha-person-top">' +
-'<span class="gacha-person-name">' + esc(gachaPersonLabel(idx)) + '</span>' +
+'<span class="gacha-person-name">' + gachaPersonLabelHtml(idx) + '</span>' +
 (person.manual ? '<span class="gacha-badge done">手動新增</span>' : '') +
 '<button type="button" class="del-btn" data-del-person="' + idx + '" aria-label="移除 ' + esc(person.name) + '">移除</button></div>' +
 '<p class="gacha-person-line">' +
@@ -16522,7 +16703,7 @@ wantTotalAll += want;
 releaseTotalAll += release;
 capTotalAll += person.cap > 0 ? person.cap : want;
 if (person.cap > 0 && person.cap !== want) anyCap = true;
-return '<p class="gacha-want-line">' + esc(gachaPersonLabel(idx)) +
+return '<p class="gacha-want-line">' + gachaPersonLabelHtml(idx) +
 '：要 <b>' + want + ' 顆</b>' +
 (gachaSum(person.wishes) > 0 ? '（' + esc(gachaCountsText(person.wishes)) + '）' : '') +
 (person.cap > 0 && person.cap !== want ? '・上限 <b>' + person.cap + ' 顆</b>' : '') +
@@ -16552,24 +16733,8 @@ entryHtml = '<p class="gacha-note">還沒有許願名單，先讀官網下單表
 (gachaState.loadMsg ? '<p class="gacha-status' + (gachaState.loadStatus === "error" ? ' err' : '') + '" role="status">' + esc(gachaState.loadMsg) + '</p>' : '') +
 '<div class="gacha-actions"><button type="button" class="big-btn soft" data-gacha-reload>重新讀取官網下單表</button></div>';
 } else {
-var progressHtml = results.map(function (r, idx) {
-return '<div class="gacha-person"><div class="gacha-person-top">' +
-'<span class="gacha-person-name">' + esc(gachaPersonLabel(idx)) + '</span>' +
-(gachaState.entered[idx]
-? '<span class="gacha-badge done">已輸入</span>'
-: '<span class="gacha-badge missing">還沒輸入</span>') +
-(idx === curIdx ? '<span class="gacha-badge done">輸入中</span>' : '') +
-'<button type="button" class="del-btn" data-gacha-jump="' + idx + '" aria-label="輸入' + esc(gachaPersonLabel(idx)) + '">輸入這個人</button></div>' +
-'<p class="gacha-person-line">要 <b>' +
-(gachaSum(r.person.wishes) > 0 ? esc(gachaCountsText(r.person.wishes))
-: (r.person.wantQty > 0 ? r.person.wantQty + ' 顆（明細沒讀到）' : '明細沒讀到')) + '</b>' +
-(gachaSum(r.person.release) > 0 ? '（等釋出 <b>' + esc(gachaCountsText(r.person.release)) + '</b>）' : '') +
-'・拿到 <b>' + esc(gachaCountsText(r.got)) + '</b>，共 ' + r.total + ' 顆' +
-(r.missingWishTotal > 0 ? '・還缺許願 <b>' + esc(gachaCountsText(r.missingWish)) + '</b>' : '') +
-'</p></div>';
-}).join("");
 entryHtml =
-'<p class="gacha-total">' + esc(gachaPersonLabel(curIdx)) + '／共 ' + gachaState.people.length + ' 人</p>' +
+'<p class="gacha-total" id="gacha-current-person">' + gachaPersonLabelHtml(curIdx) + '／共 ' + gachaState.people.length + ' 人</p>' +
 '<p class="gacha-person-line">' +
 (gachaSum(curPerson.wishes) > 0
 ? '他要 <b>' + gachaSum(curPerson.wishes) + ' 顆</b>：<b>' + esc(gachaCountsText(curPerson.wishes)) + '</b>'
@@ -16579,18 +16744,15 @@ entryHtml =
 (gachaSum(curPerson.release) > 0 ? '・等釋出：<b>' + esc(gachaCountsText(curPerson.release)) + '</b>（不用扭）'
 : (curPerson.releaseQty > 0 ? '・等釋出 ' + curPerson.releaseQty + ' 顆（不用扭）' : '')) +
 (curPerson.cap > 0 ? '・上限總額 ' + curPerson.cap + ' 顆' : '') + '</p>' +
-'<p class="gacha-note">輸入這個人實際拿到哪幾個，沒拿到想要的也照實輸入，拿到 0 顆就全部留 0 再按確認。</p>' +
+'<p class="gacha-note">實際拿到哪幾個就輸入哪幾個，沒拿到想要的也照實輸入，拿到 0 顆就全部留 0 再按確認。按確認，這個人就進下面的結果區。</p>' +
 gachaGotRowsHtml(curPerson, gachaGotOf(curIdx)) +
 '<p class="gacha-total">這個人共拿到 ' + curResult.total + ' 顆' +
 (curResult.missingWishTotal > 0 ? '・還缺許願 ' + esc(gachaCountsText(curResult.missingWish)) : '') +
 '</p>' +
 '<div class="gacha-actions">' +
-'<button type="button" class="big-btn soft" id="gacha-prev-person"' + (curIdx <= 0 ? ' disabled' : '') + '>上一個人</button>' +
 '<button type="button" class="big-btn" id="gacha-next-person">' +
 (curIdx >= gachaState.people.length - 1 ? '確認這個人' : '確認，換下一個人') + '</button>' +
-'</div>' +
-'<p class="gacha-group-title">輸入進度（已確認 ' + enteredPeople + '／' + gachaState.people.length + ' 人，這次共 ' + enteredTotal + ' 顆）</p>' +
-progressHtml;
+'</div>';
 }
 /* Yang 審核再分配：系統建議把某個人不要的扭蛋分給其他想要的人，
    核准才移過去，不分配就留在原來那個人那邊；買手看不到這張卡 */
@@ -16602,8 +16764,8 @@ reviewHtml = '<div class="gacha-card"><h3>審核再分配</h3>' +
 (proposals.length ? proposals.map(function (p) {
 return '<div class="gacha-person"><div class="gacha-person-top">' +
 '<span class="gacha-person-name">' + esc(gachaShort(p.member)) + '×' + p.qty + '</span></div>' +
-'<p class="gacha-person-line">' + esc(gachaPersonLabel(p.from)) + ' 不要的 → 分給 ' +
-esc(gachaPersonLabel(p.to)) + '（他還缺' + esc(gachaShort(p.member)) + '）</p>' +
+'<p class="gacha-person-line">' + gachaPersonLabelHtml(p.from) + ' 不要的 → 分給 ' +
+gachaPersonLabelHtml(p.to) + '（他還缺' + esc(gachaShort(p.member)) + '）</p>' +
 '<div class="gacha-actions">' +
 '<button type="button" class="big-btn" data-transfer-approve="' + esc(p.key) + '">核准分配</button>' +
 '<button type="button" class="big-btn soft" data-transfer-reject="' + esc(p.key) + '">不分配</button>' +
@@ -16613,13 +16775,43 @@ esc(gachaPersonLabel(p.to)) + '（他還缺' + esc(gachaShort(p.member)) + '）<
 : '<p class="gacha-note">目前沒有可以再分配的：沒有人拿到不要的，或想要的人都已經拿到了。</p>') +
 '</div>';
 }
+/* 結果區（Yang 2026-12-22）：按「確認這個人」才進來這裡，
+   每個人有修改鍵，結果區有全部刪除鍵。買手看不到名字 */
+var confirmedResults = results.map(function (r, idx) {
+return gachaState.entered[idx] ? { r: r, idx: idx } : null;
+}).filter(Boolean);
+var resultHtml = '<div class="gacha-card" id="gacha-result-card"><h3>結果區</h3>' +
+'<div class="gacha-summary">' +
+'<span class="pill pink">已確認 ' + enteredPeople + '／' +
+gachaState.people.length + ' 人</span>' +
+'<span class="pill">這次共 ' + enteredTotal + ' 顆</span>' +
+(gachaState.ownerView
+? '<span class="pill orange">還沒拿到 ' + missingPeople.length + ' 人</span>'
+: '') +
+'</div>' +
+(confirmedResults.length
+? confirmedResults.map(function (item) {
+return gachaPersonHtml(item.r, item.idx);
+}).join("")
+: '<p class="gacha-note" style="margin-top:12px">還沒有人進結果區。上面輸入好一個人，按確認就會進來這裡。</p>') +
+'<div class="gacha-actions">' +
+(gachaState.ownerView
+? '<button type="button" class="big-btn soft" id="gacha-copy-alloc">複製分配結果</button>'
+: '') +
+(confirmedResults.length
+? '<button type="button" class="big-btn soft" id="gacha-clear-results">' +
+(gachaState.resultClearArmed ? '再按一次全部刪除' : '全部刪除') +
+'</button>'
+: '') +
+'</div>' +
+(gachaState.copyMsg ? '<p class="gacha-status" role="status">' + esc(gachaState.copyMsg) + '</p>' : '') +
+'</div>';
 view.innerHTML =
 '<div class="gacha-inner">' +
 '<h2 class="gacha-title">扭蛋分配</h2>' +
 '<p class="gacha-sub">LE SSERAFIM Fim\'s club 吊飾扭蛋（隨機＋等釋出）</p>' +
 '<div class="gacha-card"><h3>照人輸入（買手輸入）</h3>' +
 wantSummaryHtml +
-'<p class="gacha-note">照第一個人、第二個人這樣看他要幾個，輸入他實際拿到哪幾個；不是全部統整成一個總數，有人沒拿到想要的也照實輸入。每個人都確認過再送出，送出寫進扭蛋分配表，寫好才會顯示送出好了。</p>' +
 entryHtml +
 '<div class="field"><label for="gacha-buyer">輸入者（選填）</label>' +
 '<input class="input" id="gacha-buyer" autocomplete="off" placeholder="例：買手" value="' + esc(gachaState.buyer) + '" /></div>' +
@@ -16631,33 +16823,11 @@ entryHtml +
 '</div>' +
 (gachaState.submitMsg ? '<p class="gacha-status' + (gachaState.submitErr ? ' err' : '') + '" role="status">' + esc(gachaState.submitMsg) + '</p>' : '') +
 '</div>' +
-'<div class="gacha-card"><h3>累計扭到</h3>' +
-'<p class="gacha-note">之前扭到的累計在這裡，數字打錯可以直接改。這次照人輸入的拿到會另外加進去。</p>' +
-gachaMemberRowsHtml() +
-'<p class="gacha-total">累計共 ' + gachaSum(gachaState.cumulative) + ' 顆' +
-(enteredTotal > 0 ? '（含這次照人輸入共 ' + (gachaSum(gachaState.cumulative) + enteredTotal) + ' 顆）' : '') + '</p>' +
+resultHtml +
+'<div class="gacha-card"><h3>本日總數確認區</h3>' +
+'<p class="gacha-note">自動計算是之前累計加上已確認進結果區的，不能改。買手把最後數到的各品項總數填進最終統計，看兩邊有沒有對齊。</p>' +
+gachaTodayTotalsHtml() +
 '</div>' +
-(gachaState.ownerView ? '<div class="gacha-card"><h3>分配結果</h3>' +
-'<p class="gacha-note">照買手每個人輸入的拿到算，不用總數自動分配；還沒拿到許願的人排最上面。</p>' +
-'<div class="gacha-summary">' +
-'<span class="pill pink">這次扭到 ' + enteredTotal + ' 顆</span>' +
-'<span class="pill">已分配 ' + enteredTotal + '</span>' +
-'<span class="pill orange">還沒拿到 ' + missingPeople.length + ' 人</span>' +
-'</div>' +
-(missingPeople.length ? '<p class="gacha-group-title">還沒拿到許願</p>' +
-results.map(function (r, idx) {
-return (r.missingWishTotal > 0 || r.missingReleaseTotal > 0) ? gachaPersonHtml(r, idx) : "";
-}).join("") : '') +
-(donePeople.length ? '<p class="gacha-group-title">已拿到</p>' +
-results.map(function (r, idx) {
-return (r.missingWishTotal <= 0 && r.missingReleaseTotal <= 0) ? gachaPersonHtml(r, idx) : "";
-}).join("") : '') +
-(!results.length ? '<p class="gacha-note" style="margin-top:12px">還沒有許願名單，先讀官網下單表或手動新增。</p>' : '') +
-'<div class="gacha-actions"><button type="button" class="big-btn soft" id="gacha-copy-alloc">複製分配結果</button></div>' +
-(gachaState.copyMsg ? '<p class="gacha-status" role="status">' + esc(gachaState.copyMsg) + '</p>' : '') +
-'</div>' : '<div class="gacha-card"><h3>分配結果</h3>' +
-'<p class="gacha-note">每個人的結果送出後，分配結果由 Yang 查看。還沒拿到許願的客人，Yang 會再通知。</p>' +
-'<div class="gacha-summary"><span class="pill pink">這次已輸入 ' + enteredTotal + ' 顆</span></div></div>') +
 reviewHtml +
 (gachaState.ownerView ? '<div class="gacha-card"><h3>許願名單</h3>' +
 '<p class="gacha-note">許願跟上限寫在官網下單表，這裡讀回來照人輸入；等釋出跟隨機分開算。</p>' +
@@ -16696,39 +16866,66 @@ Math.max(0, Math.min(999, gachaNum(input.value)));
 setTimeout(renderGachaPage, 300);
 });
 });
-view.querySelectorAll("[data-gacha-member]").forEach(function (btn) {
-btn.addEventListener("click", function () {
-var member = btn.getAttribute("data-gacha-member");
-gachaState.cumulative[member] = Math.max(0, Math.min(999,
-(gachaState.cumulative[member] || 0) + Number(btn.getAttribute("data-step"))));
-renderGachaPage();
-});
-});
-view.querySelectorAll("[data-gacha-num]").forEach(function (input) {
-input.addEventListener("change", function () {
-gachaState.cumulative[input.getAttribute("data-gacha-num")] =
+view.querySelectorAll("[data-gacha-final-num]").forEach(function (input) {
+input.addEventListener("input", function () {
+gachaState.finalCounts[input.getAttribute("data-gacha-final-num")] =
+input.value === "" ? "" :
 Math.max(0, Math.min(999, gachaNum(input.value)));
-/* 延遲重畫：數字框失焦立刻重畫會把送出按鈕換掉，
-   第一下點送出就被吃掉，要點第二下才送得出去 */
+});
+input.addEventListener("change", function () {
+/* 延遲重畫：數字框失焦立刻重畫會把下一個要點的按鈕換掉 */
 setTimeout(renderGachaPage, 300);
 });
 });
-var prevBtn = view.querySelector("#gacha-prev-person");
-if (prevBtn) prevBtn.addEventListener("click", function () {
-gachaState.personIdx = Math.max(0, gachaState.personIdx - 1);
-renderGachaPage();
-});
+/* 確認這個人就打進結果區（Yang 2026-12-22），自動換下一個
+   還沒確認的人；全部確認完就捲到結果區看結果 */
 var nextBtn = view.querySelector("#gacha-next-person");
 if (nextBtn) nextBtn.addEventListener("click", function () {
 gachaState.entered[gachaState.personIdx] = true;
-if (gachaState.personIdx < gachaState.people.length - 1) gachaState.personIdx++;
+gachaState.resultClearArmed = false;
+gachaState.copyMsg = "";
+var nextIdx = -1;
+for (var step = 1; step <= gachaState.people.length; step++) {
+var candidate = (gachaState.personIdx + step) % gachaState.people.length;
+if (!gachaState.entered[candidate]) { nextIdx = candidate; break; }
+}
+if (nextIdx >= 0) gachaState.personIdx = nextIdx;
 renderGachaPage();
+if (nextIdx < 0) {
+var resultCard = view.querySelector("#gacha-result-card");
+if (resultCard) resultCard.scrollIntoView({ block: "start" });
+}
 });
-view.querySelectorAll("[data-gacha-jump]").forEach(function (btn) {
+/* 結果區修改鍵：這個人先離開結果區回到上面輸入，
+   改完再按一次確認才重新進結果區，拿到數字都還留著 */
+view.querySelectorAll("[data-gacha-edit]").forEach(function (btn) {
 btn.addEventListener("click", function () {
-gachaState.personIdx = Number(btn.getAttribute("data-gacha-jump"));
+var idx = Number(btn.getAttribute("data-gacha-edit"));
+gachaState.entered[idx] = false;
+gachaState.personIdx = idx;
+gachaState.resultClearArmed = false;
+gachaState.copyMsg = "";
 renderGachaPage();
+var current = view.querySelector("#gacha-current-person");
+if (current) current.scrollIntoView({ block: "start" });
 });
+});
+/* 結果區全部刪除鍵：按兩次才真的刪，免得誤按把輸入全清掉。
+   只清這頁還沒送出的輸入，扭蛋分配表裡已送出的不會動 */
+var clearResultsBtn = view.querySelector("#gacha-clear-results");
+if (clearResultsBtn) clearResultsBtn.addEventListener("click", function () {
+if (!gachaState.resultClearArmed) {
+gachaState.resultClearArmed = true;
+renderGachaPage();
+return;
+}
+gachaState.resultClearArmed = false;
+gachaState.got = gachaState.people.map(function () { return {}; });
+gachaState.entered = gachaState.people.map(function () { return false; });
+gachaState.personIdx = 0;
+gachaState.rejectedTransfers = {};
+gachaState.copyMsg = "結果區全部刪除了，每個人要重新輸入再按確認。";
+renderGachaPage();
 });
 view.querySelectorAll("[data-gacha-reload]").forEach(function (btn) {
 btn.addEventListener("click", function () { gachaFetchOrders(true); });
@@ -16771,6 +16968,7 @@ var idx = Number(btn.getAttribute("data-del-person"));
 gachaState.people.splice(idx, 1);
 gachaState.got.splice(idx, 1);
 gachaState.entered.splice(idx, 1);
+gachaState.resultClearArmed = false;
 if (gachaState.personIdx >= gachaState.people.length) gachaState.personIdx = 0;
 renderGachaPage();
 });
@@ -16786,7 +16984,8 @@ var cap = Math.max(0, gachaNum(view.querySelector("#gm-cap").value));
 var person = null;
 gachaState.people.forEach(function (candidate) { if (candidate.name === name) person = candidate; });
 if (!person) {
-person = { name: name, wishes: {}, release: {}, cap: 0, manual: true };
+person = { name: name, wishes: {}, release: {}, cap: 0, manual: true,
+date: gachaTaipeiToday(), prevAllocated: false, prevMissing: false };
 gachaState.people.push(person);
 gachaState.got.push({});
 gachaState.entered.push(false);
