@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261222-1657" />
+<meta name="page-version" content="20261222-2315" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -6835,12 +6835,11 @@ lastTrackGroups = [];
 lastHistoryGroups = [];
 resultsEl.hidden = true;
 resultsEl.innerHTML = "";
-/* 有登記 email、查詢時 email 沒填，就是這個原因擋住，
-直接顯示需填寫email（Yang 2026-12-22）；email 有填但對不到、
-或匿名本身查不到，維持原本的查不到訂單提示 */
-errEl.textContent = (!email && hasRecordedEmail)
-? "需填寫email"
-: "查不到訂單，確認匿名填對；有登記電子郵件的也要填電子郵件（密碼），或私訊 LINE @367gitns";
+/* 查不到的原因只會有一個、只顯示那一個（Yang 2026-12-22）：
+匿名本身查不到就只說查不到此匿名，有登記 email 沒填就只說
+需填寫email，email 填了但對不到就只說 email填錯了，
+都對了還是沒訂單就只說查不到訂單，不再把幾個原因寫在一起 */
+errEl.textContent = trackLookupFailReason(name, email, websiteRows);
 errEl.hidden = false;
 return;
 }
@@ -6943,6 +6942,34 @@ return Object.keys(registry).some(function (emailKey) {
 return normKey(registry[emailKey]) === key;
 });
 });
+}
+/* 查不到時的那一個原因（Yang 2026-12-22）：先看匿名在三個總表、
+登記列、官網下單列裡存不存在，不存在就是查不到此匿名（例如
+匿名數字打錯），不再連 email 一起提；匿名存在、有登記 email
+卻沒填，是需填寫email；填了但跟這個匿名對不到，是
+email填錯了；都對了還是沒訂單，才是查不到訂單 */
+function trackLookupFailReason(name, email, websiteRows) {
+if (!name) return "請填LINE社群匿名";
+var rows = Array.isArray(websiteRows) ? websiteRows : [];
+var key = normKey(name);
+var nameExists = uploadedOrders.concat(closedOrders, xuanOrders).some(function (o) {
+return normKey(o.name) === key;
+}) || Object.keys(emailNamesBySource).some(function (source) {
+var registry = emailNamesBySource[source] || {};
+return Object.keys(registry).some(function (emailKey) {
+return normKey(registry[emailKey]) === key;
+});
+}) || rows.some(function (o) { return normKey(o.name) === key; });
+if (!nameExists) return "查不到此匿名";
+var hasEmail = nameHasRecordedEmail(name) || rows.some(function (o) {
+return normKey(o.name) === key && extractEmails(o.email).length > 0;
+});
+if (hasEmail && !email) return "需填寫email";
+var pair = !!email && (!!resolvedNamesForEmail(email)[key] || rows.some(function (o) {
+return normKey(o.name) === key && emailCellMatches(o.email, email);
+}));
+if (hasEmail && !pair) return "email填錯了";
+return "查不到訂單";
 }
 /* 上一次查詢認證過的匿名＋信箱，已出貨歷史沿用同一組，
 不用再對一次官網下單表；改了任一格就不算 */
@@ -7195,7 +7222,7 @@ if (!hits.length) {
 lastHistoryGroups = [];
 initTrackDial();
 shippedHistoryPanel.innerHTML =
-'<p class="shipped-history-msg">查不到已出貨歷史，確認匿名填對；有登記電子郵件的也要填電子郵件（密碼），或私訊 LINE @367gitns</p>';
+'<p class="shipped-history-msg">查不到已出貨歷史</p>';
 return;
 }
 shippedHistoryPanel.innerHTML = trackResultsHtml(hits, true);
