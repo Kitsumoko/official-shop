@@ -3186,6 +3186,8 @@ body.gacha-mode .wrap { min-height: 0; }
 .gacha-total-auto b { font-size: 22px; font-weight: 900; color: var(--pine-deep); line-height: 1.2; }
 .gacha-total-final { flex: none; }
 .gacha-total-final .gacha-num { width: 56px; }
+/* 最終統計的「填總數」提示字縮小，不然塞不進輸入框（Yang 2026-12-23） */
+.gacha-total-final .gacha-num::placeholder { font-size: 12px; font-weight: 700; }
 .gacha-line-label { color: var(--pine-deep); font-weight: 900; margin-right: 6px; }
 .gacha-count-item { display: inline-flex; align-items: center; gap: 4px; margin-right: 12px; vertical-align: middle; white-space: nowrap; }
 .gacha-count-item img { width: 26px; height: 26px; object-fit: contain; background: #fff; border-radius: 7px; flex: none; }
@@ -6130,25 +6132,50 @@ return isNaN(d.getTime()) ? null : d;
 ok 不是 true、五份 CSV 缺任何一份，都回 null，不退回 CSV 檔案
 （舊版後台不能留，Yang 2026-12-21） */
 function fetchLiveData() {
+/* 後台進入太久（Yang 2026-12-23）：第一支 4 秒還沒回就再送一支
+競速，先回的算數、慢的那支取消，不要一支卡住就整頁等它。
+每支最多等 20 秒，兩支都失敗才算讀不到 */
+return new Promise(function (resolve) {
+var settled = false, attempts = 0, failed = 0;
+var controllers = [], hedgeTimer = null;
+function finish(data) {
+if (settled) return;
+settled = true;
+if (hedgeTimer) clearTimeout(hedgeTimer);
+controllers.forEach(function (ctrl) { try { ctrl.abort(); } catch (e) {} });
+resolve(data);
+}
+function attempt() {
+if (settled || attempts >= 2) return;
+attempts += 1;
 var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
+if (ctrl) controllers.push(ctrl);
+var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 20000) : null;
 var opts = { cache: "no-store" };
 if (ctrl) opts.signal = ctrl.signal;
 var cacheBust = Date.now() + "-" + Math.random().toString(36).slice(2);
-return fetch(LIVE_DATA_URL + "&pv=" + encodeURIComponent(PAGE_VERSION) + "&t=" + cacheBust, opts).then(function (res) {
+fetch(LIVE_DATA_URL + "&pv=" + encodeURIComponent(PAGE_VERSION) + "&t=" + cacheBust, opts).then(function (res) {
 if (timer) clearTimeout(timer);
 if (!res.ok) return null;
 return res.json();
 }).then(function (data) {
-if (!data || data.ok !== true || !data.files) return null;
+if (settled) return;
+if (!data || data.ok !== true || !data.files) throw new Error("live data missing");
 for (var i = 0; i < DATA_FILES.length; i++) {
 var text = data.files[DATA_FILES[i]];
-if (typeof text !== "string" || !text) return null;
+if (typeof text !== "string" || !text) throw new Error("live data incomplete");
 }
-return data;
+finish(data);
 }).catch(function () {
 if (timer) clearTimeout(timer);
-return null;
+if (settled) return;
+failed += 1;
+if (attempts < 2) attempt();
+else if (failed >= attempts) finish(null);
+});
+}
+attempt();
+hedgeTimer = setTimeout(function () { if (!settled) attempt(); }, 4000);
 });
 }
 function loadOrdersCsv(force) {
@@ -13092,8 +13119,10 @@ passInput.focus();
 /* 密碼送接收端驗證（Yang 2026-12-20 改成四個字的密碼）：密碼不寫在網頁裡，
 接收端驗對才給權杖，讀許願名單跟送出扭到數量都要帶權杖。
 四個字一打滿就自動送驗證、不用按Enter（Yang 2026-12-22），
-打到一半不送、不清掉；第一支0.7秒還沒回就再送一支競速，
-先回的算數，慢的那支取消，不要打完還泡好幾秒才進去。
+打到一半不送、不清掉；2.5秒還沒回就再送一支競速、7秒再送
+第三支，先回的算數，慢的取消。原本8秒就判連不上，接收端忙
+的時候密碼明明對也進不去（Yang 2026-12-23 截圖），改成等到
+25秒都沒回才判連不上，等待時畫面顯示驗證中。
 預覽模式不連正式接收端，輸入滿四個字先進去試版面，資料只用手動新增 */
 if (!fromButton && v.length < 4) return false;
 if (tryGachaPassword.busy || tryGachaPassword.lastTried === v) return true;
@@ -13104,22 +13133,24 @@ if (preview) { tryGachaPassword.busy = false; unlock("preview"); return true; }
 if (typeof ORDER_ENDPOINT !== "string" || !ORDER_ENDPOINT) {
 tryGachaPassword.busy = false;
 tryGachaPassword.lastTried = "";
-if (fromButton) wrong("密碼驗證尚未連上，請通知 Yang");
+if (fromButton) wrong("密碼驗證尚未連上，請通知 Iris");
 return false;
 }
+passError.textContent = "驗證中…";
+passError.hidden = false;
 var settled = false, attempts = 0, failed = 0, failMsg = "";
-var controllers = [], hedgeTimer = null, overallTimer = null;
+var controllers = [], hedgeTimers = [], overallTimer = null;
 function finishAuth(fn) {
 if (settled) return;
 settled = true;
-if (hedgeTimer) clearTimeout(hedgeTimer);
+hedgeTimers.forEach(function (t) { clearTimeout(t); });
 if (overallTimer) clearTimeout(overallTimer);
 controllers.forEach(function (ctrl) { try { ctrl.abort(); } catch (e) {} });
 tryGachaPassword.busy = false;
 fn();
 }
 function attemptAuth() {
-if (settled || attempts >= 2) return;
+if (settled || attempts >= 3) return;
 attempts += 1;
 var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
 if (ctrl) controllers.push(ctrl);
@@ -13140,8 +13171,8 @@ wrong("密碼不對，再試一次");
 });
 } else {
 failed += 1;
-failMsg = "密碼驗證尚未連上，請通知 Yang";
-if (attempts < 2) attemptAuth();
+failMsg = "密碼驗證尚未連上，請通知 Iris";
+if (attempts < 3) attemptAuth();
 else if (failed >= attempts) finishAuth(function () {
 tryGachaPassword.lastTried = "";
 wrong(failMsg);
@@ -13150,8 +13181,8 @@ wrong(failMsg);
 }).catch(function () {
 if (settled) return;
 failed += 1;
-failMsg = "密碼驗證連不上，請通知 Yang";
-if (attempts < 2) attemptAuth();
+failMsg = "密碼驗證連不上，請通知 Iris";
+if (attempts < 3) attemptAuth();
 else if (failed >= attempts) finishAuth(function () {
 tryGachaPassword.lastTried = "";
 wrong(failMsg);
@@ -13159,13 +13190,14 @@ wrong(failMsg);
 });
 }
 attemptAuth();
-hedgeTimer = setTimeout(function () { if (!settled) attemptAuth(); }, 700);
+hedgeTimers.push(setTimeout(function () { if (!settled) attemptAuth(); }, 2500));
+hedgeTimers.push(setTimeout(function () { if (!settled) attemptAuth(); }, 7000));
 overallTimer = setTimeout(function () {
 finishAuth(function () {
 tryGachaPassword.lastTried = "";
-wrong("密碼驗證連不上，請通知 Yang");
+wrong("密碼驗證連不上，請通知 Iris");
 });
-}, 8000);
+}, 25000);
 return true;
 }
 passInput.addEventListener("input", function (e) {
@@ -16308,15 +16340,30 @@ return;
 }
 if (typeof ORDER_ENDPOINT !== "string" || !ORDER_ENDPOINT) {
 gachaState.loadStatus = "error";
-gachaState.loadMsg = "官網下單表尚未連上，許願名單還沒讀到，請通知 Yang。";
+gachaState.loadMsg = "官網下單表尚未連上，許願名單還沒讀到，請通知 Iris。";
 renderGachaPage();
 return;
 }
 gachaState.loadStatus = "loading";
 gachaState.loadMsg = "正在讀官網下單表的扭蛋許願…";
 renderGachaPage();
+/* 進扭蛋後台太久（Yang 2026-12-23）：讀許願名單第一支4秒還沒回
+就再送一支競速，先回的算數、慢的取消，每支最多等20秒 */
+var settled = false, attempts = 0, failed = 0;
+var controllers = [], hedgeTimer = null;
+function finishFetch(fn) {
+if (settled) return;
+settled = true;
+if (hedgeTimer) clearTimeout(hedgeTimer);
+controllers.forEach(function (ctrl) { try { ctrl.abort(); } catch (e) {} });
+fn();
+}
+function attemptFetch() {
+if (settled || attempts >= 2) return;
+attempts += 1;
 var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
+if (ctrl) controllers.push(ctrl);
+var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 20000) : null;
 var opts = { method: "POST", cache: "no-store",
 headers: { "Content-Type": "text/plain;charset=utf-8" },
 body: JSON.stringify({ action: "gachaOrders", token: gachaToken, pv: PAGE_VERSION }) };
@@ -16326,10 +16373,12 @@ if (timer) clearTimeout(timer);
 if (!res.ok) throw new Error("gacha orders " + res.status);
 return res.json();
 }).then(function (payload) {
+if (settled) return;
 if (!payload || typeof payload !== "object" || payload.ok === false) throw new Error("gacha unavailable");
 var root = payload.gacha || payload.data || payload;
 var fetched = gachaPeopleFromPayload(payload);
 if (!fetched) throw new Error("gacha rows missing");
+finishFetch(function () {
 var manual = gachaState.people.filter(function (person) { return person.manual; });
 var oldGot = {}, oldEntered = {};
 gachaState.people.forEach(function (person, idx) {
@@ -16349,12 +16398,21 @@ gachaState.loadStatus = "ready";
 gachaState.loadMsg = "已讀官網下單表：扭蛋許願 " + fetched.length + " 人" +
 (totals ? "，累計扭到已同步" : "") + "。";
 renderGachaPage();
+});
 }).catch(function () {
 if (timer) clearTimeout(timer);
+if (settled) return;
+failed += 1;
+if (attempts < 2) attemptFetch();
+else if (failed >= attempts) finishFetch(function () {
 gachaState.loadStatus = "error";
-gachaState.loadMsg = "官網下單表扭蛋許願尚未連上（接收端還沒開 gachaOrders），許願名單還沒讀到，請通知 Yang。";
+gachaState.loadMsg = "官網下單表扭蛋許願尚未連上（接收端還沒開 gachaOrders），許願名單還沒讀到，請通知 Iris。";
 renderGachaPage();
 });
+});
+}
+attemptFetch();
+hedgeTimer = setTimeout(function () { if (!settled) attemptFetch(); }, 4000);
 }
 function gachaCopy(text, doneMsg) {
 function done() { gachaState.copyMsg = doneMsg; renderGachaPage(); }
@@ -16381,7 +16439,7 @@ var results = gachaResults();
 results.forEach(function (r, idx) {
 var line = gachaPersonLabel(idx) + "：要 " + gachaCountsText(r.person.wishes);
 if (gachaSum(r.person.release) > 0) line += "（等釋出 " + gachaCountsText(r.person.release) + "）";
-line += "；拿到 " + gachaCountsText(r.got) + "，共 " + r.total + " 顆";
+line += "；實拿 " + gachaCountsText(r.got) + "，共 " + r.total + " 顆";
 if (r.missingWishTotal > 0) line += "；還缺許願 " + gachaCountsText(r.missingWish);
 if (r.missingReleaseTotal > 0) line += "；等釋出還在等 " + gachaCountsText(r.missingRelease);
 lines.push(line);
@@ -16635,7 +16693,7 @@ gachaNumStepperHtml(m.name, got[m.name] || 0,
 '</div>';
 }).join("");
 }
-/* 結果區每個人的三行（Yang 2026-12-22）：要／拿到／還缺許願，
+/* 結果區每個人的三行（Yang 2026-12-22）：要／實拿／還缺許願，
    後面加品項圖片，再寫買手確認的數字，數字灰藍色。
    每個品項都要寫品相名稱（Yang 2026-12-23），等釋出行也一樣 */
 function gachaCountsHtml(obj) {
@@ -16661,7 +16719,7 @@ var lines =
 '<p class="gacha-person-line"><span class="gacha-line-label">要</span>' +
 gachaCountsHtml(person.wishes) +
 '<b class="gacha-count-none">共 ' + wantTotal + ' 顆</b></p>' +
-'<p class="gacha-person-line"><span class="gacha-line-label">拿到</span>' +
+'<p class="gacha-person-line"><span class="gacha-line-label">實拿</span>' +
 gachaCountsHtml(r.got) +
 '<b class="gacha-count-none">共 ' + r.total + ' 顆</b></p>' +
 '<p class="gacha-person-line"><span class="gacha-line-label">還缺許願</span>' +
@@ -16770,7 +16828,7 @@ entryHtml =
 (curPerson.cap > 0 ? '・上限總額 ' + curPerson.cap + ' 顆' : '・沒上限') + '</p>' +
 '<p class="gacha-note">實際拿到哪幾個就輸入哪幾個，沒拿到想要的也照實輸入。按確認，這個人就進下面的結果區。</p>' +
 gachaGotRowsHtml(curPerson, gachaGotOf(curIdx)) +
-'<p class="gacha-total">這個人共拿到 ' + curResult.total + ' 顆' +
+'<p class="gacha-total">這個人共實拿 ' + curResult.total + ' 顆' +
 (curResult.missingWishTotal > 0 ? '・還缺許願 ' + esc(gachaCountsText(curResult.missingWish)) : '') +
 '</p>' +
 '<div class="gacha-actions">' +
@@ -17100,7 +17158,15 @@ chaewonReleaseStockCheckedAt = Date.now();
 refreshOsakaKimachiStock();
 refreshChaewonReleaseStock();
 }
+/* 用扭蛋連結進來先不要讀五份大資料（Yang 2026-12-23 後台進入
+太久、密碼驗證連不上）：扭蛋頁用不到銷售清單，那支大請求跟密碼
+驗證搶同一支 Apps Script，驗證就被拖到逾時。延後12秒再讀，
+那時密碼驗證跟許願名單多半已進去；買手轉去逛商品也讀得到 */
+if (initialTabForLoad === "gacha") {
+setTimeout(function () { loadOrdersCsv(true); }, 12000);
+} else {
 loadOrdersCsv(true);
+}
 setInterval(function () {
 if (document.visibilityState !== "visible") return;
 /* 正在查訂單或在扭蛋密碼圓打字時，這一輪先不重讀整份資料，
