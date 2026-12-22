@@ -3657,6 +3657,31 @@ header.shop h1 { left: 0; transform: none; text-indent: 0; }
 body.rows-compact #shop-view .welcome-row { padding: 4px 2px; }
 body.rows-compact #shop-view .shop-sticky-rows { padding-right: 80px; }
 body.rows-compact #shop-view .tags { padding: 5px 2px; }
+
+/* 電腦版一排三個、商品卡占滿版面寬度（Yang 2026-12-23）：
+   原本外框限 880px 置中，電腦版左右兩邊非常空。
+   電腦版外框改滿版寬、只留左右邊距，商品格固定三欄，
+   每張卡撐滿自己那欄，整排貼齊版面左右邊。
+   手機版照舊兩欄不動；查訂單／交易說明／後台內框
+   本來就有自己的寬度上限，維持置中不跟著撐滿 */
+@media (min-width: 1024px) {
+  .wrap { max-width: none; padding: 0 clamp(28px, 3.5vw, 56px); }
+  #shop-view .grid {
+    width: 100%; max-width: none;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 72px 28px;
+  }
+  #shop-view .sticker-card { width: 100%; }
+  /* 黏在上方的兩行底色跟著滿版寬，捲動時兩邊不露洞 */
+  #shop-view .shop-sticky-rows {
+    margin: 0 calc(-1 * (clamp(28px, 3.5vw, 56px) + 2px));
+    padding: 0 calc(clamp(28px, 3.5vw, 56px) + 2px);
+  }
+}
+/* 輪播去背圖載不到時的備援原本商品圖（Yang 2026-12-23） */
+#shop-view .showcase-card .card-img img.cutout-main.is-fallback {
+  background: #fff !important; object-position: center top;
+}
 </style>
 </head>
 <body>
@@ -12074,6 +12099,11 @@ var cutoutSubByEntry = { "teleca": "teleca-black",
 "le-sserafim-eprint": "eprint-chaewon" };
 var slideImg = slide.querySelector(".card-img");
 if (slideImg && entry) {
+/* 去背圖載不到時換回原本商品圖（Yang 2026-12-23）：
+   輪播圖片顯示失敗、下面商品格沒事，先記下原本的圖，
+   去背圖失敗就用原本的，不留破圖 */
+var origImg = slideImg.querySelector("img");
+var origSrc = origImg ? origImg.getAttribute("src") : "";
 slideImg.className = "card-img";
 slideImg.removeAttribute("style");
 slideImg.innerHTML = "";
@@ -12084,6 +12114,7 @@ var subImg = document.createElement("img");
 subImg.className = "cutout-sub";
 subImg.src = "assets/cutout/" + cutoutSubByEntry[entry] + ".webp?v=20261223-0341";
 subImg.alt = "";
+subImg.onerror = function () { subImg.remove(); };
 subImg.setAttribute("aria-hidden", "true");
 slideImg.appendChild(subImg);
 }
@@ -12091,6 +12122,16 @@ var mainImg = document.createElement("img");
 mainImg.className = "cutout-main";
 mainImg.src = "assets/cutout/" + entry + ".webp?v=20261223-0341";
 mainImg.alt = cutTitle + "主商品去背圖";
+mainImg.onerror = function () {
+mainImg.onerror = null;
+if (origSrc) {
+mainImg.className = "cutout-main is-fallback";
+mainImg.src = origSrc;
+mainImg.alt = cutTitle + "商品圖";
+} else {
+mainImg.remove();
+}
+};
 slideImg.appendChild(mainImg);
 }
 var linkBtn = slide.querySelector(".card-link-btn");
