@@ -13,10 +13,31 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261223-0346" />
+<meta name="page-version" content="20261223-0400" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
+<script>
+/* 圖片載不到先自動重抓一次（Yang 2026-12-23 圖片還是沒有跑出來）：
+   網路瞬斷或快取到壞掉的回應時，同一張圖換個網址參數再抓一次；
+   再失敗就把破圖問號藏起來，不留 ? 在畫面上。
+   輪播去背圖有自己的備援（換回原本商品圖），不在這裡處理 */
+document.addEventListener("error", function (e) {
+var img = e.target;
+if (!img || img.tagName !== "IMG") return;
+if (img.classList.contains("cutout-main") ||
+img.classList.contains("cutout-sub")) return;
+var src = img.getAttribute("src") || "";
+if (!src || src.indexOf("data:") === 0) return;
+if (img.getAttribute("data-img-retried")) {
+img.style.opacity = "0";
+return;
+}
+img.setAttribute("data-img-retried", "1");
+img.src = src + (src.indexOf("?") >= 0 ? "&" : "?") +
+"r=" + Date.now();
+}, true);
+</script>
 <script>
 (function () {
 var ownMeta = document.querySelector('meta[name="page-version"]');
@@ -3682,6 +3703,8 @@ body.rows-compact #shop-view .tags { padding: 5px 2px; }
 #shop-view .showcase-card .card-img img.cutout-main.is-fallback {
   background: #fff !important; object-position: center top;
 }
+/* 載好之前先藏起來，不顯示破圖問號（Yang 2026-12-23） */
+#shop-view .showcase-card .card-img img.is-loading { opacity: 0; }
 </style>
 </head>
 <body>
@@ -12109,30 +12132,54 @@ slideImg.removeAttribute("style");
 slideImg.innerHTML = "";
 var titleEl = slide.querySelector(".card-title");
 var cutTitle = titleEl ? titleEl.textContent.trim() : entry;
+/* 去背圖載入要穩（Yang 2026-12-23 圖片還是沒有跑出來）：
+   先掛好 onload/onerror 再給 src，載好才顯示、不留破圖問號；
+   帶版本參數抓不到就改抓不帶參數的同一個檔，再抓不到
+   主圖換回原本商品圖、副圖直接拿掉，畫面永遠有圖 */
+function loadCutout(img, path, onFail) {
+var triedPlain = false;
+img.classList.add("is-loading");
+img.onload = function () { img.classList.remove("is-loading"); };
+img.onerror = function () {
+if (!triedPlain) {
+triedPlain = true;
+img.src = path;
+return;
+}
+img.onload = null;
+img.onerror = null;
+onFail();
+};
+img.src = path + "?v=20261223-0400";
+}
 if (cutoutSubByEntry[entry]) {
 var subImg = document.createElement("img");
 subImg.className = "cutout-sub";
-subImg.src = "assets/cutout/" + cutoutSubByEntry[entry] + ".webp?v=20261223-0341";
 subImg.alt = "";
-subImg.onerror = function () { subImg.remove(); };
 subImg.setAttribute("aria-hidden", "true");
 slideImg.appendChild(subImg);
+loadCutout(subImg,
+"assets/cutout/" + cutoutSubByEntry[entry] + ".webp",
+function () { subImg.remove(); });
 }
 var mainImg = document.createElement("img");
 mainImg.className = "cutout-main";
-mainImg.src = "assets/cutout/" + entry + ".webp?v=20261223-0341";
 mainImg.alt = cutTitle + "主商品去背圖";
-mainImg.onerror = function () {
-mainImg.onerror = null;
-if (origSrc) {
-mainImg.className = "cutout-main is-fallback";
-mainImg.src = origSrc;
-mainImg.alt = cutTitle + "商品圖";
-} else {
-mainImg.remove();
-}
-};
 slideImg.appendChild(mainImg);
+loadCutout(mainImg, "assets/cutout/" + entry + ".webp", function () {
+if (!origSrc) { mainImg.remove(); return; }
+mainImg.className = "cutout-main is-fallback is-loading";
+mainImg.alt = cutTitle + "商品圖";
+mainImg.onload = function () {
+mainImg.classList.remove("is-loading");
+};
+mainImg.onerror = function () {
+mainImg.onload = null;
+mainImg.onerror = null;
+mainImg.remove();
+};
+mainImg.src = origSrc;
+});
 }
 var linkBtn = slide.querySelector(".card-link-btn");
 if (linkBtn) {
