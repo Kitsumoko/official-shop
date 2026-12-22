@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261222-1213" />
+<meta name="page-version" content="20261222-1215" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -14817,18 +14817,20 @@ return ready.filter(function (b) { return batchCountry(b.name) === c; }).length;
 2026/12 這種月份，照舊條件三筆全被擋掉、3日未領變 0 筆
 （Yang 2026-12-22 截圖「你異常」）。
 只有賣貨便訂單編號、沒寫3天未取的不算，
-寫已取貨／已領取的也不算。三天未取／三天內未取／
-3天內未取都算同一種標記，編號前有日期時間
+寫已取貨／已領取的也不算。Yang 2026-12-22 指定寫法：
+「3日未取+」寫在 CM 前面（例如「3日未取+CM…」），
+這種一定要認得到。三天未取／三天內未取／
+3天內未取／3日未取都算同一種標記，編號前有日期時間
 （例如「12/16 10:00 三天內未取 CM…」）、
 標記寫在編號後面（「CM… 3天未取」，系統同步就是這樣寫）
 一樣算。同一個賣貨便訂單編號出現在多列只算一單，
-沒寫編號但有寫3天未取的一列算一單。
+沒寫編號但有寫3天未取／3日未取的一列算一單。
 顯示單數與這些列的最終金額總額 */
 var shippedUnpickedOrders = {};
 var shippedUnpicked = uploadedOrders.filter(function (o) {
 if (String(o.historyMark || "").trim()) return false;
 var text = String(o.pickup || "");
-var expired = /[3３三]\s*天\s*內?\s*未\s*[取領]/;
+var expired = /[3３三]\s*[天日]\s*內?\s*未\s*[取領]/;
 var picked = /(已取|已領)/;
 var re = /CM\d{8,}/gi, matches = [], m, counted = false;
 while ((m = re.exec(text)) !== null) matches.push(m);
