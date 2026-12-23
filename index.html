@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261223-1329" />
+<meta name="page-version" content="20261223-1332" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -171,17 +171,18 @@ window.addEventListener("online", function () { check(true); });
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","name":"橘毛子商行","alternateName":["橘毛子","kitsumoko"],"url":"https://kitsumoko.github.io/official-shop/"}
 </script>
-<meta property="og:image" content="https://kitsumoko.github.io/official-shop/assets/og-shop-preview-20261217.jpg" />
-<meta property="og:image:secure_url" content="https://kitsumoko.github.io/official-shop/assets/og-shop-preview-20261217.jpg" />
+<!-- 預覽圖用 Yang 2026-12-23 核准的電腦版截圖：橘毛子商行置中、類別放大、輪播從第一個 TELECA 開始；只換預覽圖，網站畫面不動 -->
+<meta property="og:image" content="https://kitsumoko.github.io/official-shop/assets/og-shop-preview-20261223.jpg" />
+<meta property="og:image:secure_url" content="https://kitsumoko.github.io/official-shop/assets/og-shop-preview-20261223.jpg" />
 <meta property="og:image:type" content="image/jpeg" />
-<meta property="og:image:width" content="1200" />
-<meta property="og:image:height" content="630" />
+<meta property="og:image:width" content="1920" />
+<meta property="og:image:height" content="986" />
 <meta property="og:image:alt" content="橘毛子 ｜ 預購下單" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="橘毛子 ｜ 預購下單" />
 <meta name="twitter:description" content="LINE官方帳號@367gitns" />
-<meta name="twitter:image" content="https://kitsumoko.github.io/official-shop/assets/og-shop-preview-20261217.jpg" />
-<link rel="image_src" href="https://kitsumoko.github.io/official-shop/assets/og-shop-preview-20261217.jpg" />
+<meta name="twitter:image" content="https://kitsumoko.github.io/official-shop/assets/og-shop-preview-20261223.jpg" />
+<link rel="image_src" href="https://kitsumoko.github.io/official-shop/assets/og-shop-preview-20261223.jpg" />
 <meta name="theme-color" content="#CCD6EB" />
 <!-- 三頁都要放 Logo（Yang 2026-12-17）：每頁圖示網址帶自己頁名，
 瀏覽器才會把 Logo 記到那一頁的紀錄上，交易說明不再變地球 -->
@@ -8878,15 +8879,17 @@ Yang 本人固定編號0（Yang 2026-12-19）：原本訪客13、14、15
 var OWNER_VISITOR_NAME = "在大阪的Iris";
 var OWNER_VISITOR_ID = "V-OWNER-0";
 var OWNER_VISITOR_DISPLAY = "在大阪的Iris（0）";
-/* Yang 測試訪客編號（Yang 2026-12-23）：截圖裡 281、282、283、284
-全部都是 Yang 本人在測試（281 還因為查／下單填了 Jere 被寫成
+/* Yang 測試訪客編號（Yang 2026-12-23 更正）：只有 281 是
+Yang 本人在測試（281 還因為查／下單填了 Jere 被寫成
 Jere（281）），不是客人，要改成 Yang、未來也要認定對。
-這四個編號不釋出給其他人，之後看到 281／282／283／284、
-或任何名字後面帶（281）～（284）的顯示（例如 Jere（281）、
-在大阪的Iris（281）），一律認定是 Yang 本人、不算客人統計。
+282、283、284 是其他人，不可以認定成 Yang，要算進統計，
+照一般客人處理。主人測試編號只留 281：之後看到 281、
+或任何名字後面帶（281）的顯示（例如 Jere（281）、
+在大阪的Iris（281）），一律認定是 Yang 本人、不算客人統計；
+282／283／284 或名字帶（282）～（284）一律照客人算。
 Jere 本人不是 Yang：只寫 Jere、或 Jere 帶其他編號，照常算客人，
 不要因為這次測試把真的 Jere 認成主人 */
-var OWNER_TEST_VISITOR_NUMBERS = [281, 282, 283, 284];
+var OWNER_TEST_VISITOR_NUMBERS = [281];
 function isOwnerTestVisitorNumber(value) {
 var n = Number(String(value == null ? "" : value).trim());
 return OWNER_TEST_VISITOR_NUMBERS.indexOf(n) >= 0;
@@ -9278,10 +9281,12 @@ analyticsTimer = setTimeout(function () { flushAnalytics(false); },
 gachaEntryBusy() ? 3000 : 600);
 }
 /* 接收端回傳這支裝置的訪客編號時認定主人測試編號
-（Yang 2026-12-23）：281、282、283、284 那幾支裝置存的只有隨機
-訪客代碼，頁面自己不知道被排到幾號；接收端回應只要帶訪客序號／
-訪客顯示／訪客編號而且是這四個編號之一，立刻把這支裝置永久標記
-成在大阪的Iris（0），之後每一列都送編號0、不再出現281～284，
+（Yang 2026-12-23 更正）：只有 281 是 Yang 本人測試，
+282、283、284 是其他人、不可以認定成 Yang。281 那支裝置
+存的只有隨機訪客代碼，頁面自己不知道被排到幾號；接收端回應
+只要帶訪客序號／訪客顯示／訪客編號而且是 281，立刻把這支
+裝置永久標記成在大阪的Iris（0），之後每一列都送編號0、
+不再出現281，282～284 照一般客人送、不標記，
 舊代碼照舊跟著送讓接收端對照。只認這幾個欄位，不拿回應裡其他
 剛好是281的數字（人數、金額）誤認成主人 */
 function noteAnalyticsResponseOwnerTest(payload, depth) {
@@ -12261,8 +12266,10 @@ cardImg.appendChild(linkBtn);
    進同一件商品；分類跟搜尋篩選時輪播跟著一起篩。
    已售罄的商品不放輪播卡（Yang 2026-12-23），只留在下面
    商品格沉到最後；之後才售罄的（截止到、庫存賣完）輪播
-   那張也會自己拿掉。自己慢慢往右輪播，手指碰到就停，
-   放開停一下再繼續；減少動態時不自動播，只用手滑 */
+   那張也會自己拿掉。輪播從第一張開始自己往右播，
+   客人碰到（滑、點、聚焦）就先停下來，停一陣子沒碰
+   再繼續播；「輪播從第一個開始」只改預覽截圖，
+   網站輪播照舊自動播（Yang 2026-12-23） */
 (function buildShowcase() {
 var showcase = document.getElementById("showcase-carousel");
 if (!showcase) return;
@@ -12367,27 +12374,35 @@ openProductEntry(entry, slide);
 });
 showcase.appendChild(slide);
 });
+/* 從第一張開始自動往右輪播（Yang 2026-12-23）：
+   每隔幾秒滑到下一張，播到最後一張再回到第一張；
+   客人自己滑、點或聚焦時先暫停，停一陣子沒碰再繼續，
+   不跟客人搶。系統設定減少動態時不自動播 */
+showcase.scrollLeft = 0;
 var showcasePausedUntil = 0;
-function pauseShowcase() { showcasePausedUntil = Date.now() + 8000; }
-["pointerdown", "wheel", "focusin", "touchstart"].forEach(function (type) {
+function pauseShowcase() {
+showcasePausedUntil = Date.now() + 8000;
+}
+["pointerdown", "touchstart", "wheel", "focusin"].forEach(function (type) {
 showcase.addEventListener(type, pauseShowcase, { passive: true });
 });
+if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
 setInterval(function () {
-if (document.visibilityState !== "visible") return;
 if (Date.now() < showcasePausedUntil) return;
-if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-if (document.body.classList.contains("gate-mode") ||
-document.body.classList.contains("gacha-mode") ||
-document.body.classList.contains("owner-mode")) return;
-var first = showcase.querySelector(".showcase-card:not([hidden])");
-if (!first) return;
-var step = first.getBoundingClientRect().width + 22;
+if (document.visibilityState !== "visible") return;
+if (!showcase.offsetParent) return;
+var visible = Array.prototype.filter.call(
+showcase.querySelectorAll(".showcase-card"),
+function (slide) { return !slide.hidden; });
+if (visible.length < 2) return;
+var step = visible[0].offsetWidth + 22;
 var maxLeft = showcase.scrollWidth - showcase.clientWidth;
 if (maxLeft <= 0) return;
 var next = showcase.scrollLeft + step;
-showcase.scrollTo({ left: next >= maxLeft - 4 ? 0 : next,
-behavior: "smooth" });
-}, 4200);
+if (next > maxLeft + 4) next = 0;
+showcase.scrollTo({ left: next, behavior: "smooth" });
+}, 3500);
+}
 })();
 
 /* 購買流程 */
@@ -15435,9 +15450,10 @@ analyticsSummary，那個名稱接收端不認，只會回「官網下單接收�
 接收端照 Asia/Taipei 今天彙總，全部都不算 Yang 本人
 （Yang 2026-12-19：進站人數跟查訂單都不能算我、
 統計表來源全部都不能算我）：彙總前先扣掉在大阪的Iris（0）／
-V-OWNER-0／是否主人寫「是」的列，還有 281、282、283、284
-主人測試編號的列（Yang 2026-12-23：這四個全部是她在測試，
-281 寫成 Jere（281）也一樣是她），進站人數與次數、查訂單人數
+V-OWNER-0／是否主人寫「是」的列，還有主人測試編號 281 的列
+（Yang 2026-12-23 更正：只有 281 是她在測試，281 寫成
+Jere（281）也一樣是她；282、283、284 是其他人，
+不可以扣掉、要算進統計），進站人數與次數、查訂單人數
 與次數、下單人數與次數與明細、來源統計、點選商品前五名
 每一項都一樣不算 Yang。
 今日進站人數＝商品各流程數據事件「進站」的不同訪客編號數、
@@ -15755,9 +15771,14 @@ var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null
 var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
 var opts = { cache: "no-store" };
 if (ctrl) opts.signal = ctrl.signal;
+/* 主人測試編號只留 281（Yang 2026-12-23 更正）：282、283、284
+是其他人、要算進統計，彙總時只扣 281，不要扣 282～284 */
 var url = ORDER_ENDPOINT + "?action=todayStats&env=" +
 encodeURIComponent("公開官網") + "&date=" + encodeURIComponent(selected) +
-"&day=" + encodeURIComponent(selected) + "&pv=" + encodeURIComponent(PAGE_VERSION) + "&t=" + now;
+"&day=" + encodeURIComponent(selected) +
+"&ownerTestVisitorNumbers=" +
+encodeURIComponent(OWNER_TEST_VISITOR_NUMBERS.join(",")) +
+"&pv=" + encodeURIComponent(PAGE_VERSION) + "&t=" + now;
 fetch(url, opts).then(function (res) {
 if (timer) clearTimeout(timer);
 if (!res.ok) throw new Error("today stats " + res.status);
