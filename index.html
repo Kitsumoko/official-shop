@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261223-1222" />
+<meta name="page-version" content="20261223-1329" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -8878,7 +8878,28 @@ Yang 本人固定編號0（Yang 2026-12-19）：原本訪客13、14、15
 var OWNER_VISITOR_NAME = "在大阪的Iris";
 var OWNER_VISITOR_ID = "V-OWNER-0";
 var OWNER_VISITOR_DISPLAY = "在大阪的Iris（0）";
+/* Yang 測試訪客編號（Yang 2026-12-23）：截圖裡 281、282、283、284
+全部都是 Yang 本人在測試（281 還因為查／下單填了 Jere 被寫成
+Jere（281）），不是客人，要改成 Yang、未來也要認定對。
+這四個編號不釋出給其他人，之後看到 281／282／283／284、
+或任何名字後面帶（281）～（284）的顯示（例如 Jere（281）、
+在大阪的Iris（281）），一律認定是 Yang 本人、不算客人統計。
+Jere 本人不是 Yang：只寫 Jere、或 Jere 帶其他編號，照常算客人，
+不要因為這次測試把真的 Jere 認成主人 */
+var OWNER_TEST_VISITOR_NUMBERS = [281, 282, 283, 284];
+function isOwnerTestVisitorNumber(value) {
+var n = Number(String(value == null ? "" : value).trim());
+return OWNER_TEST_VISITOR_NUMBERS.indexOf(n) >= 0;
+}
+function isOwnerTestVisitorDisplay(value) {
+var s = String(value == null ? "" : value).trim();
+if (!s) return false;
+if (/^\d+$/.test(s)) return isOwnerTestVisitorNumber(s);
+var m = s.match(/[（(](\d+)[）)]\s*$/);
+return !!m && isOwnerTestVisitorNumber(m[1]);
+}
 function isOwnerVisitorName(name) {
+if (isOwnerTestVisitorDisplay(name)) return true;
 /* 存名可能帶舊編號後綴（在大阪的Iris（13）／（沒有人）（14）／
 在大阪的Iris（15）），去掉後綴再比；只寫 Iris／IRIS 的也是 Yang。
 13、14、15 以後一律辨識成在大阪的Iris（0）（Yang 2026-12-19） */
@@ -9002,13 +9023,38 @@ if (registered) return registered;
 }
 return "";
 }
+/* 信箱是不是 Yang 本人的（Yang 2026-12-23）：Yang 測試時填客人
+名字（例如 Jere）但用自己的信箱，以前只看名字、把這支裝置登記成
+客人，之後每一列都寫客人名字。信箱在訂單資料裡對到在大阪的Iris，
+不管這次填的是誰的名字，都認定是 Yang 本人在測試；不看這支手機
+存的名字信箱對應，那份對應可能已經被測試填的客人名字寫錯了 */
+function emailBelongsToOwner(email) {
+if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim())) return false;
+var pools = [uploadedOrders, closedOrders, xuanOrders];
+for (var i = 0; i < pools.length; i++) {
+var pool = pools[i] || [];
+for (var j = 0; j < pool.length; j++) {
+if (pool[j].name && isOwnerVisitorName(pool[j].name) &&
+emailCellMatches(pool[j].email, email)) return true;
+}
+}
+var sources = Object.keys(emailNamesBySource);
+for (var s = 0; s < sources.length; s++) {
+var registered = (emailNamesBySource[sources[s]] || {})[normKey(email)];
+if (registered && isOwnerVisitorName(registered)) return true;
+}
+return false;
+}
 function registerVisitorIdentity(name, email) {
 name = String(name || "").trim();
 email = String(email || "").trim();
 if (!name && email) name = nameForEmail(email);
 /* Yang 本人編號0：用在大阪的Iris／（沒有人）查或下單就標記主人；
+填客人名字但信箱是 Yang 本人的，一樣是 Yang 在測試、標記主人，
+不把 Yang 的信箱記成那個客人的對應；
 已經是主人的裝置查客人名字也不改名、不把客人信箱記成主人對應 */
-if (isOwnerVisitorName(name) || ownerVisitorMarked()) return markOwnerVisitor();
+if (isOwnerVisitorName(name) || emailBelongsToOwner(email) ||
+ownerVisitorMarked()) return markOwnerVisitor();
 if (name) {
 registerVisitorName(name);
 if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -9231,6 +9277,37 @@ if (analyticsTimer) clearTimeout(analyticsTimer);
 analyticsTimer = setTimeout(function () { flushAnalytics(false); },
 gachaEntryBusy() ? 3000 : 600);
 }
+/* 接收端回傳這支裝置的訪客編號時認定主人測試編號
+（Yang 2026-12-23）：281、282、283、284 那幾支裝置存的只有隨機
+訪客代碼，頁面自己不知道被排到幾號；接收端回應只要帶訪客序號／
+訪客顯示／訪客編號而且是這四個編號之一，立刻把這支裝置永久標記
+成在大阪的Iris（0），之後每一列都送編號0、不再出現281～284，
+舊代碼照舊跟著送讓接收端對照。只認這幾個欄位，不拿回應裡其他
+剛好是281的數字（人數、金額）誤認成主人 */
+function noteAnalyticsResponseOwnerTest(payload, depth) {
+if (!payload || typeof payload !== "object" || (depth || 0) > 4) return false;
+if (Array.isArray(payload)) {
+for (var i = 0; i < payload.length; i++) {
+if (noteAnalyticsResponseOwnerTest(payload[i], (depth || 0) + 1)) return true;
+}
+return false;
+}
+var keys = ["visitorNumber", "visitorDisplay", "訪客序號", "訪客顯示",
+"訪客編號", "visitorId", "visitor"];
+for (var k = 0; k < keys.length; k++) {
+var v = payload[keys[k]];
+if (v != null && v !== "" && isOwnerTestVisitorDisplay(v)) {
+if (!ownerVisitorMarked()) markOwnerVisitor();
+return true;
+}
+}
+var nested = ["rows", "results", "result", "data", "visitorInfo", "identity"];
+for (var n = 0; n < nested.length; n++) {
+if (payload[nested[n]] &&
+noteAnalyticsResponseOwnerTest(payload[nested[n]], (depth || 0) + 1)) return true;
+}
+return false;
+}
 function flushAnalytics(useBeacon) {
 if (!analyticsQueue.length || typeof ORDER_ENDPOINT === "undefined") return;
 if (!useBeacon && gachaEntryBusy()) {
@@ -9256,6 +9333,10 @@ navigator.sendBeacon(ORDER_ENDPOINT, new Blob([body], { type: "text/plain;charse
 } else {
 fetch(ORDER_ENDPOINT, { method: "POST", keepalive: true, priority: "low",
 headers: { "Content-Type": "text/plain;charset=utf-8" }, body: body })
+.then(function (res) { return res.text(); })
+.then(function (text) {
+try { noteAnalyticsResponseOwnerTest(JSON.parse(text), 0); } catch (e) {}
+})
 .catch(function () {});
 }
 } catch (e) {}
@@ -9286,6 +9367,7 @@ queueAnalytics("商品各流程數據", {
 "訪客序號": vnumber, "訪客顯示": vdisplay,
 "是否主人": vid === OWNER_VISITOR_ID ? "是" : "",
 "舊訪客編號": vid === OWNER_VISITOR_ID ? ownerOldVisitorId() : "",
+"主人測試訪客編號": OWNER_TEST_VISITOR_NUMBERS.join(","),
 "分類": cat, "來源": info.source, "來源網址": info.sourceUrl,
 "進站頁面": info.landing, "是否新訪客": isNew, "第幾次進站": visitNo,
 "查訂單次數": lookupNo, "環境": env,
@@ -9297,6 +9379,7 @@ dwellSeconds: d, dwell: d, staySeconds: d, seconds: d,
 visitorId: vid, visitor: vid, visitorName: vname, visitorNumber: vnumber,
 visitorDisplay: vdisplay, isOwnerVisitor: vid === OWNER_VISITOR_ID,
 oldVisitorId: vid === OWNER_VISITOR_ID ? ownerOldVisitorId() : "",
+ownerTestVisitorNumbers: OWNER_TEST_VISITOR_NUMBERS,
 category: cat, source: info.source, referrer: info.sourceUrl,
 landingPage: info.landing, isNewVisitor: isNew, visitCount: visitNo,
 lookupCount: lookupNo, environment: env, sessionId: sessionId(),
@@ -9606,6 +9689,7 @@ queueAnalytics("訂單查詢紀錄", {
 "訪客序號": vnumber, "訪客顯示": vdisplay,
 "是否主人": vid === OWNER_VISITOR_ID ? "是" : "",
 "舊訪客編號": vid === OWNER_VISITOR_ID ? ownerOldVisitorId() : "",
+"主人測試訪客編號": OWNER_TEST_VISITOR_NUMBERS.join(","),
 "查詢停留秒數": dwell, "停留秒數": dwell,
 "有沒有點已出貨歷史": historyText,
 "有沒有用左側滑輪查詢月份": dialText,
@@ -9618,6 +9702,7 @@ found: foundText, count: c, visitorId: vid, visitor: vid, visitorName: vname,
 visitorNumber: vnumber, visitorDisplay: vdisplay,
 isOwnerVisitor: vid === OWNER_VISITOR_ID,
 oldVisitorId: vid === OWNER_VISITOR_ID ? ownerOldVisitorId() : "",
+ownerTestVisitorNumbers: OWNER_TEST_VISITOR_NUMBERS,
 dwellSeconds: dwell, clickedShippedHistory: historyText, usedTrackDial: dialText,
 sessionLookupCount: p.sessionLookupCount, totalLookupCount: p.totalLookupCount,
 lookupCount: p.sessionLookupCount, source: info.source,
@@ -15350,7 +15435,9 @@ analyticsSummary，那個名稱接收端不認，只會回「官網下單接收�
 接收端照 Asia/Taipei 今天彙總，全部都不算 Yang 本人
 （Yang 2026-12-19：進站人數跟查訂單都不能算我、
 統計表來源全部都不能算我）：彙總前先扣掉在大阪的Iris（0）／
-V-OWNER-0／是否主人寫「是」的列，進站人數與次數、查訂單人數
+V-OWNER-0／是否主人寫「是」的列，還有 281、282、283、284
+主人測試編號的列（Yang 2026-12-23：這四個全部是她在測試，
+281 寫成 Jere（281）也一樣是她），進站人數與次數、查訂單人數
 與次數、下單人數與次數與明細、來源統計、點選商品前五名
 每一項都一樣不算 Yang。
 今日進站人數＝商品各流程數據事件「進站」的不同訪客編號數、
