@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261223-0400" />
+<meta name="page-version" content="20261223-1222" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -8854,7 +8854,7 @@ var checkoutLogged = false;
 新欄都接在舊欄後面，舊欄順序不動；環境欄分空間試用／公開官網，
 空間試的數據不會跟公開官網混在一起 */
 var ANALYTICS_PRODUCT_HEADERS = ["事件時間", "商品", "規格", "事件", "數量", "金額", "單次停留秒數", "訪客編號",
-"分類", "來源", "來源網址", "進站頁面", "是否新訪客", "第幾次進站", "查訂單次數", "環境"];
+"分類", "來源", "來源網址", "進站頁面", "是否新訪客", "第幾次進站", "查訂單次數", "環境", "沒填什麼／未完成原因"];
 var ANALYTICS_LOOKUP_HEADERS = ["查詢時間", "匿名", "電子郵件", "有沒有找到", "找到筆數", "訪客編號",
 "查詢停留秒數", "有沒有點已出貨歷史", "有沒有用左側滑輪查詢月份",
 "本次查訂單次數", "累計查訂單次數", "來源", "來源網址", "進站頁面", "環境"];
@@ -9278,6 +9278,7 @@ var isNew = ex.isNewVisitor !== undefined ? ex.isNewVisitor : sessionIsNewVisito
 var visitNo = sessionVisitCount;
 var lookupNo = sessionLookupCount;
 var env = analyticsEnv();
+var missingFields = ex.missingFields || "";
 queueAnalytics("商品各流程數據", {
 "事件時間": t, "時間": t, "商品": p, "商品名稱": p, "規格": v,
 "事件": eventName, "事件名稱": eventName, "數量": q, "金額": a,
@@ -9288,6 +9289,7 @@ queueAnalytics("商品各流程數據", {
 "分類": cat, "來源": info.source, "來源網址": info.sourceUrl,
 "進站頁面": info.landing, "是否新訪客": isNew, "第幾次進站": visitNo,
 "查訂單次數": lookupNo, "環境": env,
+"沒填什麼／未完成原因": missingFields, "沒填什麼": missingFields, "未填欄位": missingFields,
 eventTime: t, time: t, timestamp: t, product: p, productName: p, title: p,
 variant: v, spec: v, option: v, event: eventName, eventName: eventName,
 type: eventName, qty: q, quantity: q, amount: a, total: a,
@@ -9297,10 +9299,11 @@ visitorDisplay: vdisplay, isOwnerVisitor: vid === OWNER_VISITOR_ID,
 oldVisitorId: vid === OWNER_VISITOR_ID ? ownerOldVisitorId() : "",
 category: cat, source: info.source, referrer: info.sourceUrl,
 landingPage: info.landing, isNewVisitor: isNew, visitCount: visitNo,
-lookupCount: lookupNo, environment: env, sessionId: sessionId()
+lookupCount: lookupNo, environment: env, sessionId: sessionId(),
+missingFields: missingFields, unfinishedReason: missingFields
 }, ANALYTICS_PRODUCT_HEADERS,
 [t, p, v, eventName, q, a, d, vid, cat, info.source, info.sourceUrl,
-info.landing, isNew, visitNo, lookupNo, env]);
+info.landing, isNew, visitNo, lookupNo, env, missingFields]);
 }
 /* 進站人數：每開一次頁面記一列進站，同一支手機同一個訪客編號，
 看不同編號數就是進站人數；是否新訪客、第幾次進站、來源一起寫 */
@@ -9642,6 +9645,83 @@ seen.dwell += dwell;
 viewedProducts[productView.name] = seen;
 productView = null;
 }
+/* 沒填什麼要寫出來（Yang 2026-12-23）：開始下單沒完成、下單被擋下、
+送出失敗時，把還沒填的每一格照結帳當下要填的欄位全部列出來，
+寫進規格欄後面＋「沒填什麼／未完成原因」欄，報告時直接照著講，
+不要只說未完成、原因沒記錄。只寫欄位名稱，不寫客人填的值。
+判斷跟按下單時的擋下條件同一套：匿名、電子郵件、匯款末五碼、
+確認金額（太低也寫）、賣貨便訂單編號、宅配收件人／電話／地址；
+選待討論不用末五碼跟確認金額，舊客不用取貨率跟新客定金，
+取貨率欄還沒跳出來（匿名還沒填）就不先列賣貨便訂單編號 */
+function checkoutMissingFields() {
+try { if (typeof syncContactFields === "function") syncContactFields(document); } catch (e) {}
+var missing = [];
+if (!customer.name.trim()) missing.push("LINE社群匿名沒填");
+if (!customer.email.trim()) missing.push("電子郵件沒填");
+else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email.trim()))
+missing.push("電子郵件格式不正確");
+var t = null;
+try { t = cartTotals(); } catch (e) {}
+if (!t) return missing;
+var remitTotal = remitDepositTotal(t);
+if (remitTotal > 0 && customer.remitMode === "paid") {
+if (!customer.lastFive.trim()) missing.push("匯款末五碼沒填");
+else if (!/^\d{5}$/.test(customer.lastFive.trim()))
+missing.push("匯款末五碼不是五碼");
+var amtLabel = confirmAmountLabel(t);
+var amtClean = customer.depositAmount.replace(/[,，\s]/g, "");
+if (!customer.depositAmount.trim()) missing.push(amtLabel + "沒填");
+else if (!/^\d+(\.\d+)?$/.test(amtClean))
+missing.push(amtLabel + "不是數字金額");
+else if (!(Number(amtClean) > 0)) missing.push(amtLabel + "沒填實際匯款金額");
+else if (enteredDepositMismatch(remitTotal))
+missing.push(amtLabel + "填太低（低於" + remitDueLabel(t) + " " + money(remitTotal) + "）");
+}
+if (t.needsPickup && customer.name.trim() && oldCustomerDataSettled()) {
+if (customer.pickupCheck === "myship") {
+var pickupVal = customer.pickupOrderNo.trim();
+if (!pickupVal || pickupVal === "舊客")
+missing.push("賣貨便訂單編號沒填（也沒選沒使用過賣貨便）");
+} else if (customer.pickupCheck !== "never") {
+missing.push("賣貨便取貨率確認沒選");
+}
+}
+if (t.hasDelivery) {
+if (!customer.recipient.trim()) missing.push("宅配收件人沒填");
+if (!customer.phone.trim()) missing.push("宅配電話沒填");
+if (!customer.address.trim()) missing.push("宅配地址沒填");
+}
+return missing;
+}
+function checkoutMissingText() {
+var missing = checkoutMissingFields();
+return missing.length ? "沒填：" + missing.join("、") : "欄位都填好了";
+}
+function checkoutUnfinishedText() {
+var text = checkoutMissingText();
+if (text !== "欄位都填好了") return text;
+return document.querySelector("#terms-agree")
+? "欄位都填好了，停在交易說明，還沒按同意送出"
+: "欄位都填好了，還沒按下單送出";
+}
+var lastBlockedLog = { text: "", at: 0 };
+function logOrderNotWritten(eventName, reason, items) {
+var list = (items && items.length ? items : cart).slice();
+if (!list.length) return;
+list.forEach(function (item) {
+logProductEvent(eventName, item.title,
+(item.variant ? item.variant + "；" : "") + reason,
+item.qty, item.price * item.qty, "", { missingFields: reason });
+});
+flushAnalytics(false);
+}
+function logCheckoutBlocked(reason) {
+var text = "擋下原因：" + reason + "；" + checkoutMissingText();
+var now = Date.now();
+if (lastBlockedLog.text === text && now - lastBlockedLog.at < 1500) return;
+lastBlockedLog = { text: text, at: now };
+logOrderNotWritten("下單被擋下", text);
+}
 /* 離開頁面時結算本次（Yang 2026-12-18）：
 點哪個商品沒下單＝看過但這次沒成功喊單的商品，一個商品一列，
 數量是點開次數、停留是看這個商品的總秒數；
@@ -9662,9 +9742,13 @@ logProductEvent("點商品未下單", title, "", seen.views, "", seen.dwell,
 { category: seen.category });
 });
 if (typeof cart !== "undefined") {
+var unfinishedText = checkoutLogged && cart.length ? checkoutUnfinishedText() : "";
 cart.forEach(function (item) {
 logProductEvent(checkoutLogged ? "開始下單未完成" : "加入購物車未結帳",
-item.title, item.variant, item.qty, item.price * item.qty, "");
+item.title,
+checkoutLogged ? (item.variant ? item.variant + "；" : "") + unfinishedText : item.variant,
+item.qty, item.price * item.qty, "",
+checkoutLogged ? { missingFields: unfinishedText } : undefined);
 });
 }
 var dwell = Math.max(1, Math.round((Date.now() - sessionStartedAt) / 1000));
@@ -12712,8 +12796,14 @@ var orderBtn = overlay.querySelector("#cart-order");
 if (orderBtn) orderBtn.addEventListener("click", function () {
 if (!checkoutVisible) { openCart(true); return;}
 var errEl = overlay.querySelector("#cart-error");
-function fail(msg, target, block) { showOrderError(errEl, msg, target, block);}
-if (contactBlocked(overlay, errEl)) return;
+function fail(msg, target, block) {
+if (typeof logCheckoutBlocked === "function") logCheckoutBlocked(msg);
+showOrderError(errEl, msg, target, block);
+}
+if (contactBlocked(overlay, errEl)) {
+if (typeof logCheckoutBlocked === "function") logCheckoutBlocked(contactError());
+return;
+}
 if (cart.some(function (i) { return i.newCustomerDeposit; }) &&
 !uploadedOrders.length && !closedOrders.length && !xuanOrders.length && !ordersLoadFailed) {
 loadOrdersCsv(true);
@@ -12958,6 +13048,7 @@ if (errEl) {
 errEl.textContent = "大阪聖誕金阿奇吊飾已售罄，已從購物車移除";
 errEl.hidden = false;
 }
+logOrderNotWritten("下單送出失敗", "失敗原因：大阪聖誕金阿奇吊飾已售罄，已從購物車移除");
 return;
 }
 if (chaewonReleaseSoldOut &&
@@ -12967,6 +13058,7 @@ if (errEl) {
 errEl.textContent = "LE SSERAFIM 采源棄單釋出已售罄，已從購物車移除";
 errEl.hidden = false;
 }
+logOrderNotWritten("下單送出失敗", "失敗原因：LE SSERAFIM 采源棄單釋出已售罄，已從購物車移除");
 return;
 }
 var telecaSoldOutItem = cart.filter(function (i) {
@@ -12979,6 +13071,8 @@ if (errEl) {
 errEl.textContent = (telecaSoldOutItem.key.indexOf("white") >= 0 ? "白盒" : "黑盒") + "已售完，已從購物車移除";
 errEl.hidden = false;
 }
+logOrderNotWritten("下單送出失敗", "失敗原因：" +
+(telecaSoldOutItem.key.indexOf("white") >= 0 ? "白盒" : "黑盒") + "已售完，已從購物車移除");
 return;
 }
 var orderedKimachi = cart.some(function (i) {
@@ -13106,6 +13200,7 @@ var failReason = err && /^order submit failed: /.test(err.message || "")
 var message = err && /售罄/.test(err.message || "") ? err.message
 : "下單送出失敗請再試一次或私訊 LINE @367gitns"
 + (failReason ? "（原因：" + failReason + "）" : "");
+if (!previewOrder) logOrderNotWritten("下單送出失敗", "失敗原因：" + message, orderedItems);
 if (!successShown) {
 function showOrderError() {
 orderSubmitting = false;
