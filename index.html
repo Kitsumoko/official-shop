@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261224-1810" />
+<meta name="page-version" content="20261225-0000" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -9065,17 +9065,20 @@ Yang 本人固定編號0（Yang 2026-12-19）：原本訪客13、14、15
 var OWNER_VISITOR_NAME = "在大阪的Iris";
 var OWNER_VISITOR_ID = "V-OWNER-0";
 var OWNER_VISITOR_DISPLAY = "在大阪的Iris（0）";
-/* Yang 測試訪客編號（Yang 2026-12-23 更正）：只有 281 是
-Yang 本人在測試（281 還因為查／下單填了 Jere 被寫成
-Jere（281）），不是客人，要改成 Yang、未來也要認定對。
+/* Yang 測試訪客編號（Yang 2026-12-23 更正、2026-12-25 再加 227）：
+281 跟 227 都是 Yang 本人（281 還因為查／下單填了 Jere 被寫成
+Jere（281）；227 被寫成卉嘉（227）、無群 maggie（227）），
+不是客人，顯示名稱改在大阪的Iris（227）／在大阪的Iris（281）、
+未來也要認定對，不算進後台統計。
 282、283、284 是其他人，不可以認定成 Yang，要算進統計，
-照一般客人處理。主人測試編號只留 281：之後看到 281、
-或任何名字後面帶（281）的顯示（例如 Jere（281）、
-在大阪的Iris（281）），一律認定是 Yang 本人、不算客人統計；
+照一般客人處理。主人測試編號留 227、281：之後看到 227／281、
+或任何名字後面帶（227）／（281）的顯示（例如卉嘉（227）、
+無群 maggie（227）、Jere（281）、在大阪的Iris（281）），
+一律認定是 Yang 本人、不算客人統計；
 282／283／284 或名字帶（282）～（284）一律照客人算。
 Jere 本人不是 Yang：只寫 Jere、或 Jere 帶其他編號，照常算客人，
 不要因為這次測試把真的 Jere 認成主人 */
-var OWNER_TEST_VISITOR_NUMBERS = [281];
+var OWNER_TEST_VISITOR_NUMBERS = [227, 281];
 function isOwnerTestVisitorNumber(value) {
 var n = Number(String(value == null ? "" : value).trim());
 return OWNER_TEST_VISITOR_NUMBERS.indexOf(n) >= 0;
@@ -9473,14 +9476,16 @@ analyticsTimer = setTimeout(function () { flushAnalytics(false); },
 gachaEntryBusy() ? 3000 : 600);
 }
 /* 接收端回傳這支裝置的訪客編號時認定主人測試編號
-（Yang 2026-12-23 更正）：只有 281 是 Yang 本人測試，
-282、283、284 是其他人、不可以認定成 Yang。281 那支裝置
-存的只有隨機訪客代碼，頁面自己不知道被排到幾號；接收端回應
-只要帶訪客序號／訪客顯示／訪客編號而且是 281，立刻把這支
-裝置永久標記成在大阪的Iris（0），之後每一列都送編號0、
-不再出現281，282～284 照一般客人送、不標記，
+（Yang 2026-12-23 更正、2026-12-25 再加 227）：227 跟 281
+都是 Yang 本人，282、283、284 是其他人、不可以認定成 Yang。
+227／281 那支裝置存的只有隨機訪客代碼，頁面自己不知道被排到
+幾號；接收端回應只要帶訪客序號／訪客顯示／訪客編號而且是
+227 或 281，立刻把這支裝置永久標記成在大阪的Iris（0），
+之後每一列都送編號0、不再出現227／281，舊列顯示改
+在大阪的Iris（227）／在大阪的Iris（281），
+282～284 照一般客人送、不標記，
 舊代碼照舊跟著送讓接收端對照。只認這幾個欄位，不拿回應裡其他
-剛好是281的數字（人數、金額）誤認成主人 */
+剛好是227／281的數字（人數、金額）誤認成主人 */
 function noteAnalyticsResponseOwnerTest(payload, depth) {
 if (!payload || typeof payload !== "object" || (depth || 0) > 4) return false;
 if (Array.isArray(payload)) {
@@ -15939,10 +15944,12 @@ analyticsSummary，那個名稱接收端不認，只會回「官網下單接收�
 接收端照 Asia/Taipei 今天彙總，全部都不算 Yang 本人
 （Yang 2026-12-19：進站人數跟查訂單都不能算我、
 統計表來源全部都不能算我）：彙總前先扣掉在大阪的Iris（0）／
-V-OWNER-0／是否主人寫「是」的列，還有主人測試編號 281 的列
-（Yang 2026-12-23 更正：只有 281 是她在測試，281 寫成
-Jere（281）也一樣是她；282、283、284 是其他人，
-不可以扣掉、要算進統計），進站人數與次數、查訂單人數
+V-OWNER-0／是否主人寫「是」的列，還有主人測試編號 227、281 的列
+（Yang 2026-12-23 更正、2026-12-25 再加 227：227 跟 281
+都是她本人，227 寫成卉嘉（227）、無群 maggie（227），
+顯示改在大阪的Iris（227）；281 寫成 Jere（281）也一樣是她；
+282、283、284 是其他人，不可以扣掉、要算進統計），
+進站人數與次數、查訂單人數
 與次數、下單人數與次數與明細、來源統計、點選商品前五名
 每一項都一樣不算 Yang。
 今日進站人數＝商品各流程數據事件「進站」的不同訪客編號數、
@@ -16260,8 +16267,9 @@ var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null
 var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
 var opts = { cache: "no-store" };
 if (ctrl) opts.signal = ctrl.signal;
-/* 主人測試編號只留 281（Yang 2026-12-23 更正）：282、283、284
-是其他人、要算進統計，彙總時只扣 281，不要扣 282～284 */
+/* 主人測試編號留 227、281（Yang 2026-12-25：227 是她本人，
+顯示改在大阪的Iris（227））：282、283、284
+是其他人、要算進統計，彙總時扣 227、281，不要扣 282～284 */
 var url = ORDER_ENDPOINT + "?action=todayStats&env=" +
 encodeURIComponent("公開官網") + "&date=" + encodeURIComponent(selected) +
 "&day=" + encodeURIComponent(selected) +
