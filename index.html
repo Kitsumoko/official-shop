@@ -2518,7 +2518,17 @@ border: 1px solid var(--border); border-radius: 14px; background: #fff;
 padding: 9px 14px; font-weight: 700; min-height: 46px; color: var(--text); min-width: 0;
 }
 .filter-row select[data-filter-field] { width: min(300px, 100%);}
-.filter-row .filter-value { flex: 1 1 180px; border-radius: 9999px;}
+.filter-row .filter-value { flex: 1 1 100px; min-width: 0; border-radius: 9999px;}
+/* 同一欄位多選值（Yang 2026-12-24）：值旁邊的＋再加一個值，
+同欄位的值是或，商品選兩個兩個都顯示；多於一個值時每個值
+旁邊有✕，可以拿掉那個值 */
+.filter-value-add, .filter-value-remove {
+border: 1px solid var(--border); border-radius: 9999px; background: #fff; color: var(--pine);
+width: 42px; height: 46px; flex: 0 0 auto; padding: 0;
+display: inline-flex; align-items: center; justify-content: center;
+font-size: 20px; font-weight: 900; line-height: 1;
+}
+.filter-value-remove { font-size: 15px; }
 .add-filter {
 border: 1px solid var(--border); border-radius: 9999px; background: #fff; color: var(--pine);
 padding: 8px 16px; font-weight: 900; min-height: 42px; margin-top: 10px;
@@ -14655,7 +14665,7 @@ requestAnimationFrame(function () { syncNavBubble();});
 var dataEl = overlay.querySelector("#owner-data");
 var state = {
 tab: "orders",
-filters: [{ field: "all", value: "" }],
+filters: [{ field: "all", values: [""] }],
 selected: {},
 showCount: 200,
 tax: {},
@@ -15638,14 +15648,28 @@ return freshWebsiteRows(pending, sales).concat(sales);
 function orderKey(o) {
 return (o.source || "orders") + ":" + o._i;
 }
+/* 同一欄位可以多選值（Yang 2026-12-24）：按值旁邊的＋再加
+一個值，同欄位的值是或（商品選 Mm93 吊飾跟另一個商品，
+兩個都顯示），不同欄位照舊是且。還沒選的空值不算，免得
+按了＋還沒選，結果就先變成全部 */
+function filterValues(f) {
+if (Array.isArray(f.values) && f.values.length) return f.values;
+return [f.value || ""];
+}
 function filterHits() {
 return queryOrders().filter(function (o) {
 return state.filters.every(function (f) {
-if (f.field === "all" || !f.value) return true;
+if (f.field === "all") return true;
+var vals = filterValues(f).filter(function (x) {
+return String(x || "").trim();
+});
+if (!vals.length) return true;
 var v = o[f.field] || "";
 var def = FILTER_FIELDS.filter(function (d) { return d.key === f.field; })[0];
-if (def && def.options) return v === f.value;
-return normKey(v).indexOf(normKey(f.value)) !== -1;
+return vals.some(function (val) {
+if (def && def.options) return v === val;
+return normKey(v).indexOf(normKey(val)) !== -1;
+});
 });
 });
 }
@@ -15810,6 +15834,16 @@ state.showCount += 200;
 renderResults();
 });
 }
+function filterValueBtns(fi, vi, total) {
+return (total > 1
+? '<button type="button" class="filter-value-remove" data-filter-value-remove="' +
+fi + ":" + vi + '" aria-label="移除這個值">✕</button>'
+: "") +
+(vi === total - 1 && total < 10
+? '<button type="button" class="filter-value-add" data-filter-value-add="' + fi +
+'" aria-label="再加一個值" title="再加一個值">＋</button>'
+: "");
+}
 function filtersHtml() {
 return state.filters.map(function (f, fi) {
 var def = FILTER_FIELDS.filter(function (d) { return d.key === f.field; })[0];
@@ -15820,14 +15854,22 @@ if (!def.fixedOptions) queryOrders().forEach(function (o) {
 var v = o[f.field] || "";
 if (v && !seen[v]) { seen[v] = true; options.push(v); }
 });
-valueHtml = '<select class="filter-value" data-filter-value="' + fi + '" aria-label="篩選值">' +
-'<option value="">全部</option>' +
+valueHtml = filterValues(f).map(function (val, vi, vals) {
+var control = '<select class="filter-value" data-filter-value="' + fi +
+'" data-filter-value-index="' + vi + '" aria-label="篩選值">' +
+'<option value="">' + (vals.length > 1 ? "請選擇" : "全部") + '</option>' +
 options.map(function (v) {
-return '<option value="' + esc(v) + '"' + (f.value === v ? " selected" : "") + '>' + esc(v) + '</option>';
+return '<option value="' + esc(v) + '"' + (val === v ? " selected" : "") + '>' + esc(v) + '</option>';
 }).join("") + '</select>';
+return control + filterValueBtns(fi, vi, vals.length);
+}).join("");
 } else if (f.field !== "all") {
-valueHtml = '<input class="filter-value" data-filter-value="' + fi +
-'" aria-label="查詢內容" placeholder="輸入查詢內容" value="' + esc(f.value) + '" />';
+valueHtml = filterValues(f).map(function (val, vi, vals) {
+var control = '<input class="filter-value" data-filter-value="' + fi +
+'" data-filter-value-index="' + vi +
+'" aria-label="查詢內容" placeholder="輸入查詢內容" value="' + esc(val) + '" />';
+return control + filterValueBtns(fi, vi, vals.length);
+}).join("");
 }
 return '<div class="filter-row">' +
 '<select data-filter-field="' + fi + '" aria-label="篩選或查詢欄位">' +
@@ -17143,7 +17185,7 @@ renderData();
 dataEl.querySelectorAll("[data-batch-card]").forEach(function (btn) {
 btn.addEventListener("click", function () {
 state.tab = "orders";
-state.filters = [{ field: "batch", value: btn.getAttribute("data-batch-card") }];
+state.filters = [{ field: "batch", values: [btn.getAttribute("data-batch-card")] }];
 state.showCount = 200;
 renderData();
 });
@@ -17152,17 +17194,50 @@ if (state.tab === "orders") {
 dataEl.querySelectorAll("[data-filter-field]").forEach(function (sel) {
 sel.addEventListener("change", function () {
 var fi = Number(sel.getAttribute("data-filter-field"));
-state.filters[fi] = { field: sel.value, value: "" };
+state.filters[fi] = { field: sel.value, values: [""] };
 state.showCount = 200;
 renderData();
 });
 });
 dataEl.querySelectorAll("[data-filter-value]").forEach(function (input) {
 var fi = Number(input.getAttribute("data-filter-value"));
+var vi = Number(input.getAttribute("data-filter-value-index") || 0);
 input.addEventListener(input.tagName === "SELECT" ? "change" : "input", function () {
-state.filters[fi].value = input.value;
+if (!Array.isArray(state.filters[fi].values)) {
+state.filters[fi].values = filterValues(state.filters[fi]).slice();
+}
+state.filters[fi].values[vi] = input.value;
 state.showCount = 200;
 renderResults();
+});
+});
+dataEl.querySelectorAll("[data-filter-value-add]").forEach(function (btn) {
+btn.addEventListener("click", function () {
+var fi = Number(btn.getAttribute("data-filter-value-add"));
+if (!Array.isArray(state.filters[fi].values)) {
+state.filters[fi].values = filterValues(state.filters[fi]).slice();
+}
+state.filters[fi].values.push("");
+state.showCount = 200;
+renderData();
+var next = dataEl.querySelector('[data-filter-value="' + fi + '"]' +
+'[data-filter-value-index="' + (state.filters[fi].values.length - 1) + '"]');
+if (next) {
+try { next.focus({ preventScroll: true }); } catch (e) { next.focus(); }
+}
+});
+});
+dataEl.querySelectorAll("[data-filter-value-remove]").forEach(function (btn) {
+btn.addEventListener("click", function () {
+var parts = btn.getAttribute("data-filter-value-remove").split(":");
+var fi = Number(parts[0]), vi = Number(parts[1]);
+if (!Array.isArray(state.filters[fi].values)) {
+state.filters[fi].values = filterValues(state.filters[fi]).slice();
+}
+state.filters[fi].values.splice(vi, 1);
+if (!state.filters[fi].values.length) state.filters[fi].values = [""];
+state.showCount = 200;
+renderData();
 });
 });
 dataEl.querySelectorAll("[data-filter-remove]").forEach(function (btn) {
@@ -17173,7 +17248,7 @@ renderData();
 });
 var addBtn = dataEl.querySelector("#add-filter");
 if (addBtn) addBtn.addEventListener("click", function () {
-state.filters.push({ field: "batch", value: "" });
+state.filters.push({ field: "batch", values: [""] });
 renderData();
 });
 renderResults();
