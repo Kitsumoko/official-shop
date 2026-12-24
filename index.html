@@ -8717,6 +8717,17 @@ setTimeout(finish, ms + 140);
 return finish;
 }
 function openModal(html, label) {
+/* 結帳畫面被別的彈窗換掉（回商品頁、跳後台等）也算離開結帳：
+換掉之前先記開始下單未完成＋沒填哪幾格（Yang 2026-12-24）。
+購物車重畫、進交易說明不算離開，不記 */
+if (typeof checkoutModalOpen !== "undefined" && checkoutModalOpen &&
+label !== "購物車" && label !== "交易說明") {
+try {
+syncContactFields(document);
+logCheckoutUnfinished("離開結帳畫面");
+} catch (e) {}
+checkoutModalOpen = false;
+}
 finalizeProductView();
 restoreFlipCard();
 modalClosing = false;
@@ -8785,6 +8796,20 @@ var busyOverlay = modalRoot.firstChild;
 if (modalClosing) return;
 if (orderSubmitting && busyOverlay &&
 busyOverlay.getAttribute("aria-busy") === "true") return;
+/* 關掉結帳或交易說明（按 X、點背景、Esc、返回）立刻記
+開始下單未完成＋沒填哪幾格（Yang 2026-12-24 不可以沒
+記錄到）：以前只等離頁才記，關掉結帳還留在站上就查不到
+原因。送出中、已成功喊單（checkoutLogged 已清）不記 */
+try {
+if (typeof checkoutLogged !== "undefined" && checkoutLogged &&
+!orderSubmitting && busyOverlay &&
+((typeof checkoutModalOpen !== "undefined" && checkoutModalOpen) ||
+(busyOverlay.querySelector && busyOverlay.querySelector("#terms-agree")))) {
+syncContactFields(document);
+logCheckoutUnfinished(checkoutModalOpen ? "關閉結帳畫面" : "關閉交易說明");
+}
+} catch (e) {}
+if (typeof checkoutModalOpen !== "undefined") checkoutModalOpen = false;
 /* 關掉商品頁（或從商品頁進的購物車），網址回到 #shop（Yang 2026-12-20）；
 用 replace 不多留一頁，上一頁不會又跳回剛關掉的商品 */
 if (currentProductEntry) {
@@ -8985,6 +9010,19 @@ gachaEntryBusyUntil = Date.now() + (delayMs || 0);
 }
 var productView = null;
 var checkoutLogged = false;
+/* 結帳未完成不可以沒記錄到（Yang 2026-12-24，螺絲113 18:08
+開始下單 MM93 2個，流程數據沒記錄原因）：以前只有離開頁面
+（pagehide）才記開始下單未完成，關掉結帳、切到背景、刪到空車
+都不記，開始下單那一列本身也沒帶沒填哪幾格，檢查時就只看到
+開始下單、原因空白。現在開始下單當下就把沒填哪幾格寫進規格欄
+＋沒填什麼欄，離開結帳畫面、切背景、離頁、刪到空車都立刻記
+開始下單未完成，被擋與送出失敗也都帶沒填哪幾格／失敗原因。
+checkoutSnapshot 留結帳當下的品項，購物車被刪空也還記得到是
+哪件商品；同一份未完成狀態 30 秒內只記一次，不重複洗版 */
+var checkoutModalOpen = false;
+var checkoutSnapshot = [];
+var checkoutLastMissingText = "";
+var lastCheckoutUnfinished = { signature: "", at: 0 };
 /* 新增數據（Yang 2026-12-18 都放）：進站人數、停留時間、點哪個分類、
 點哪個商品沒下單、加入購物車沒結帳、查訂單查幾次、從哪裡進來。
 進站／離站停留／點分類／點商品未下單／加入購物車未結帳都寫進
@@ -9885,8 +9923,8 @@ productView = null;
 不要只說未完成、原因沒記錄。只寫欄位名稱，不寫客人填的值。
 判斷跟按下單時的擋下條件同一套：匿名、電子郵件、匯款末五碼、
 確認金額（太低也寫）、賣貨便訂單編號、宅配收件人／電話／地址；
-選待討論不用末五碼跟確認金額，舊客不用取貨率跟新客定金，
-取貨率欄還沒跳出來（匿名還沒填）就不先列賣貨便訂單編號 */
+選待討論不用末五碼跟確認金額，舊客不用取貨率跟新客定金；
+取貨率還沒做完照當下狀態列出來，不可以沒記錄到 */
 function checkoutMissingFields() {
 try { if (typeof syncContactFields === "function") syncContactFields(document); } catch (e) {}
 var missing = [];
@@ -9911,14 +9949,20 @@ else if (!(Number(amtClean) > 0)) missing.push(amtLabel + "沒填實際匯款金
 else if (enteredDepositMismatch(remitTotal))
 missing.push(amtLabel + "填太低（低於" + remitDueLabel(t) + " " + money(remitTotal) + "）");
 }
-if (t.needsPickup && customer.name.trim() && oldCustomerDataSettled()) {
-if (customer.pickupCheck === "myship") {
-var pickupVal = customer.pickupOrderNo.trim();
-if (!pickupVal || pickupVal === "舊客")
+/* 取貨率還沒做完一定要列出來（Yang 2026-12-24）：以前匿名
+還沒填、或舊客名單還在讀時不列，開始下單那列就看不到這格
+還沒填；現在照當下狀態寫清楚卡在哪一步，選了沒使用過賣貨便、
+或賣貨便訂單編號已填，才算做完不列 */
+if (t.needsPickup && customer.pickupCheck !== "never" &&
+!(customer.pickupCheck === "myship" && customer.pickupOrderNo.trim() &&
+customer.pickupOrderNo.trim() !== "舊客")) {
+if (!customer.name.trim())
+missing.push("賣貨便取貨率確認還沒做（LINE匿名沒填，還不能確認是否舊客）");
+else if (!oldCustomerDataSettled())
+missing.push("賣貨便取貨率確認還沒做（舊客資料確認中）");
+else if (customer.pickupCheck === "myship")
 missing.push("賣貨便訂單編號沒填（也沒選沒使用過賣貨便）");
-} else if (customer.pickupCheck !== "never") {
-missing.push("賣貨便取貨率確認沒選");
-}
+else missing.push("賣貨便取貨率確認沒選");
 }
 if (t.hasDelivery) {
 if (!customer.recipient.trim()) missing.push("宅配收件人沒填");
@@ -9940,14 +9984,57 @@ return document.querySelector("#terms-agree")
 }
 var lastBlockedLog = { text: "", at: 0 };
 function logOrderNotWritten(eventName, reason, items) {
-var list = (items && items.length ? items : cart).slice();
+var list = (items && items.length ? items :
+(typeof cart !== "undefined" && cart.length ? cart : checkoutSnapshot)).slice();
 if (!list.length) return;
+/* 被擋、送出失敗都把沒填哪幾格一起寫（Yang 2026-12-24）：
+規格欄跟沒填什麼欄同一份文字，失敗原因後面接沒填清單，
+欄位都填好了也寫明，不留空白讓人猜 */
+var fullReason = reason;
+try {
+var missingText = checkoutMissingText();
+if (fullReason.indexOf(missingText) < 0)
+fullReason = fullReason + "；" + missingText;
+} catch (e) {}
 list.forEach(function (item) {
 logProductEvent(eventName, item.title,
-(item.variant ? item.variant + "；" : "") + reason,
-item.qty, item.price * item.qty, "", { missingFields: reason });
+(item.variant ? item.variant + "；" : "") + fullReason,
+item.qty, item.price * item.qty, "", { missingFields: fullReason });
 });
 flushAnalytics(false);
+}
+/* 開始下單後離開立刻記（Yang 2026-12-24）：關結帳、回商品頁、
+切背景、刪到空車、離頁都走這裡，規格欄＋沒填什麼欄都寫
+離開方式跟沒填哪幾格，不等離頁才記。購物車已刪空時用結帳
+快照品項＋最後一次算好的沒填清單。同一份品項＋同一份沒填
+狀態 30 秒內只記一次（關結帳後馬上離頁不重複），狀態變了
+（多填或少填一格）就再記一列新的 */
+function logCheckoutUnfinished(label, items, deferFlush) {
+if (!checkoutLogged) return;
+var list = (items && items.length ? items :
+(typeof cart !== "undefined" && cart.length ? cart : checkoutSnapshot)).slice();
+if (!list.length) return;
+var missingText;
+if (typeof cart !== "undefined" && cart.length) {
+missingText = checkoutUnfinishedText();
+checkoutLastMissingText = missingText;
+} else {
+missingText = checkoutLastMissingText || checkoutUnfinishedText();
+}
+var text = (label ? label + "；" : "") + missingText;
+var signature = list.map(function (item) {
+return item.title + "|" + (item.variant || "") + "|" + item.qty;
+}).join("；") + "#" + missingText;
+var now = Date.now();
+if (lastCheckoutUnfinished.signature === signature &&
+now - lastCheckoutUnfinished.at < 30000) return;
+lastCheckoutUnfinished = { signature: signature, at: now };
+list.forEach(function (item) {
+logProductEvent("開始下單未完成", item.title,
+(item.variant ? item.variant + "；" : "") + text,
+item.qty, item.price * item.qty, "", { missingFields: text });
+});
+if (!deferFlush) flushAnalytics(false);
 }
 function logCheckoutBlocked(reason) {
 var text = "擋下原因：" + reason + "；" + checkoutMissingText();
@@ -9976,14 +10063,16 @@ logProductEvent("點商品未下單", title, "", seen.views, "", seen.dwell,
 { category: seen.category });
 });
 if (typeof cart !== "undefined") {
-var unfinishedText = checkoutLogged && cart.length ? checkoutUnfinishedText() : "";
+if (checkoutLogged) {
+/* 離頁也記開始下單未完成（Yang 2026-12-24）：購物車刪空了
+也用快照記，不可以沒記錄到；送出交給 pagehide 的 beacon */
+logCheckoutUnfinished("離開頁面", null, true);
+} else {
 cart.forEach(function (item) {
-logProductEvent(checkoutLogged ? "開始下單未完成" : "加入購物車未結帳",
-item.title,
-checkoutLogged ? (item.variant ? item.variant + "；" : "") + unfinishedText : item.variant,
-item.qty, item.price * item.qty, "",
-checkoutLogged ? { missingFields: unfinishedText } : undefined);
+logProductEvent("加入購物車未結帳", item.title, item.variant,
+item.qty, item.price * item.qty, "");
 });
+}
 }
 var dwell = Math.max(1, Math.round((Date.now() - sessionStartedAt) / 1000));
 logProductEvent("離站停留", "本次停留", tabDwellSummary(), 1, "", dwell,
@@ -10008,12 +10097,17 @@ logVisit(false);
 });
 /* 切到 LINE／銀行 App 再回來不算離站：背景時間不計入停留，
 計時起點往後推背景的秒數，購物車與看過的商品都保留，
-不然去匯款回來就會多一列假的未結帳與進站 */
+不然去匯款回來就會多一列假的未結帳與進站。
+但開始下單還沒完成就切背景，要立刻記一列沒填哪幾格
+（Yang 2026-12-24 不可以沒記錄到）：人可能切走就不回來，
+等離頁才記就來不及；回來填好送出，後面會有成功喊單那列 */
 var analyticsHiddenAt = null;
 document.addEventListener("visibilitychange", function () {
 if (document.visibilityState === "hidden") {
 analyticsHiddenAt = Date.now();
 finalizeLookup();
+if (checkoutLogged && !orderSubmitting)
+logCheckoutUnfinished("切到背景／離開結帳畫面", null, true);
 flushAnalytics(true);
 } else if (analyticsHiddenAt) {
 var hiddenMs = Date.now() - analyticsHiddenAt;
@@ -10094,7 +10188,14 @@ if ((incomingTeleca && cartOther) || (incomingOther && cartTeleca)) {
 showTelecaStandaloneNotice();
 return;
 }
+/* 上一輪結帳還沒完成就又加商品：清掉開始下單標記之前，
+先把上一輪沒填哪幾格記下來（Yang 2026-12-24），不可以
+因為重新開始就把未完成原因洗掉；剛關結帳已記過的，
+同一份狀態 30 秒內不重複記 */
+if (checkoutLogged) logCheckoutUnfinished("離開結帳後又加入商品");
 checkoutLogged = false;
+checkoutSnapshot = [];
+checkoutLastMissingText = "";
 if (mode !== "order") {
 items.forEach(function (item) {
 logProductEvent("加入購物車", item.title, item.variant, item.qty, item.price * item.qty, "");
@@ -12943,11 +13044,28 @@ return entries.indexOf(item.group) >= 0 ? item.group : null;
 }
 function openCart(checkoutVisible, enteredFromCart) {
 if (typeof enteredFromCart === "boolean") cartEnteredFromCart = enteredFromCart;
-if (checkoutVisible && cart.length > 0 && !checkoutLogged) {
-checkoutLogged = true;
-cart.forEach(function (item) {
-logProductEvent("開始下單", item.title, item.variant, item.qty, item.price * item.qty, "");
+checkoutModalOpen = !!(checkoutVisible && cart.length > 0);
+if (checkoutVisible && cart.length > 0) {
+/* 結帳快照＋當下沒填清單（Yang 2026-12-24）：開始下單那列
+本身就帶沒填哪幾格，規格欄＋沒填什麼欄都寫，立刻送出，
+之後不管客人關結帳、切背景、刪到空車還是直接離開，
+流程數據都查得到原因，不可以只看到開始下單、原因空白 */
+checkoutSnapshot = cart.map(function (item) {
+return { title: item.title, variant: item.variant, qty: item.qty,
+price: item.price, key: item.key, group: item.group };
 });
+checkoutLastMissingText = checkoutUnfinishedText();
+if (!checkoutLogged) {
+checkoutLogged = true;
+lastCheckoutUnfinished = { signature: "", at: 0 };
+var startText = "開始下單當下；" + checkoutLastMissingText;
+cart.forEach(function (item) {
+logProductEvent("開始下單", item.title,
+(item.variant ? item.variant + "；" : "") + startText,
+item.qty, item.price * item.qty, "", { missingFields: startText });
+});
+flushAnalytics(false);
+}
 }
 var t = cartTotals();
 if (checkoutVisible && (t.pickupBasket || cart.some(function (i) { return i.newCustomerDeposit; }))) loadOrdersCsv(false);
@@ -13135,6 +13253,12 @@ btn.addEventListener("click", function () {
 var idx = Number(btn.getAttribute("data-cart-qty"));
 var item = cart[idx];
 var next = item.qty + Number(btn.getAttribute("data-step"));
+/* 結帳中把最後一件減到0：刪掉之前先記未完成＋沒填哪幾格
+（Yang 2026-12-24），刪空後就沒有品項可記了 */
+if (next <= 0 && checkoutVisible && cart.length === 1) {
+syncContactFields(overlay);
+logCheckoutUnfinished("結帳時把購物車商品數量減到0");
+}
 if (next <= 0) cart.splice(idx, 1);
 else {
 if (item.maxQty > 0) {
@@ -13150,6 +13274,12 @@ openCart(checkoutVisible);
 });
 overlay.querySelectorAll("[data-cart-del]").forEach(function (btn) {
 btn.addEventListener("click", function () {
+/* 結帳中刪掉最後一件：刪掉之前先記未完成＋沒填哪幾格
+（Yang 2026-12-24），刪空後就沒有品項可記了 */
+if (checkoutVisible && cart.length === 1) {
+syncContactFields(overlay);
+logCheckoutUnfinished("結帳時把購物車商品刪掉");
+}
 cart.splice(Number(btn.getAttribute("data-cart-del")), 1);
 refreshCartCount();
 openCart(checkoutVisible);
@@ -13240,9 +13370,14 @@ if (!oldCustomerDataSettled()) {
 loadOrdersCsv(true);
 return fail("舊客資料確認中，請稍後再按一次下單", overlay.querySelector(".sync-name"));
 }
-/* 取貨率欄位還沒跳出來（名字剛填好還沒離開欄位）：先跳出來再填 */
+/* 取貨率欄位還沒跳出來（名字剛填好還沒離開欄位）：先跳出來再填。
+這也是被擋下的一次，要記下單被擋下＋沒填哪幾格
+（Yang 2026-12-24），以前直接重畫就走，流程數據查不到原因 */
 if (!overlay.querySelector(".pickup-head")) {
-syncContactFields(overlay); openCart(true);
+syncContactFields(overlay);
+if (typeof logCheckoutBlocked === "function")
+logCheckoutBlocked("賣貨便取貨率確認欄位剛跳出來，還沒填賣貨便訂單編號、也沒選沒使用過賣貨便");
+openCart(true);
 return;
 }
 if (customer.pickupCheck !== "myship" && customer.pickupCheck !== "never")
@@ -13440,7 +13575,12 @@ month: ""
 };
 }
 function submitOrder(overlay) {
-if (orderSubmitting || cart.length === 0) return;
+if (orderSubmitting) return;
+if (cart.length === 0) {
+/* 按同意送出時購物車是空的也要記原因（Yang 2026-12-24） */
+logCheckoutUnfinished("按下同意送出時購物車是空的");
+return;
+}
 registerVisitorIdentity(customer.name, customer.email);
 var agreeBtn = overlay.querySelector("#terms-agree");
 var backBtn = overlay.querySelector("#terms-back");
@@ -13570,6 +13710,10 @@ if (typeof markOrderedTitles === "function") markOrderedTitles(orderedItems);
 cart = cart.filter(function (item) { return orderedItems.indexOf(item) === -1; });
 refreshCartCount();
 checkoutLogged = false;
+checkoutModalOpen = false;
+checkoutSnapshot = [];
+checkoutLastMissingText = "";
+lastCheckoutUnfinished = { signature: "", at: 0 };
 if (orderedKimachi) markOsakaKimachiSoldOut();
 if (orderedChaewon) markChaewonReleaseSoldOut();
 if (morph) finishOrderMorph(morph);
@@ -13655,6 +13799,8 @@ retryErr.hidden = false;
 顯示跟交易說明頁同一套設計、標題一樣是交易說明（Yang 2026-12-15）；
 內容照原本下單時跳出的說明，改交易說明頁時這邊也要一起改 */
 function openTerms() {
+/* 進交易說明不算離開結帳，關掉交易說明才記未完成 */
+checkoutModalOpen = false;
 var overlay = openModal(
 '<div class="sheet terms-sheet">' +
 '<div class="sheet-body terms-sheet-body">' +
