@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261225-1815" />
+<meta name="page-version" content="20261225-1825" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -1105,6 +1105,7 @@ justify-content: space-between; gap: 2px 12px;
 .track-group-total { margin: 0; font-size: 14px; line-height: 1.6;}
 .track-group-total b { font-size: 16px; color: var(--pine);}
 .track-group-total.shipped-total, .track-group-total.shipped-total b { color: #4a6a8a;}
+.track-group-total.taxfree-note { color: #4a6a8a;}
 .track-group-total .unpaid { margin-left: 8px;}
 .track-group-total .unpaid b { color: #993955; font-size: 14px;}
 .track-table { display: flex; margin-top: 8px; min-width: 0; max-width: 100%;}
@@ -2077,6 +2078,7 @@ justify-content: space-between; gap: 2px 12px;
 .track-group-total { margin: 0; font-size: 14px; line-height: 1.6;}
 .track-group-total b { font-size: 16px; color: var(--pine);}
 .track-group-total.shipped-total, .track-group-total.shipped-total b { color: #4a6a8a;}
+.track-group-total.taxfree-note { color: #4a6a8a;}
 .track-group-total .unpaid { margin-left: 8px;}
 .track-group-total .unpaid b { color: #993955; font-size: 14px;}
 .track-table { display: flex; margin-top: 8px; min-width: 0; max-width: 100%;}
@@ -7082,7 +7084,11 @@ groups.sort(function (a, b) { return a.sortKey - b.sortKey;});
 if (historyMode) lastHistoryGroups = groups;
 else lastTrackGroups = groups;
 var groupsHtml = groups.map(function (g, gi) {
-var ready = !historyMode && g.soonCount > 0;
+/* 最終金額只看該組有沒有一行711欄寫出貨中或CM賣貨便貨號（Yang 2026-12-25）；
+兩者都沒有又不是歷史，就是不含稅運未出貨，卡片右邊寫不含稅運深灰藍 */
+var ready = !historyMode && g.items.some(function (o) {
+return /出貨中/.test(String(o.pickup || "")) || /CM\d/i.test(String(o.pickup || ""));
+});
 var showFinal = ready || historyMode;
 var showStatus = !historyMode || g.items.some(function (o) {
 return trackStatus(o).cls === "missed";
@@ -7123,7 +7129,7 @@ return '<section class="track-group" id="' +
 ? '<p class="track-group-total">總額 <b>' + money(Math.round(g.total)) + "</b></p>"
 : historyMode
 ? '<p class="track-group-total shipped-total">已出貨總額 <b>' + money(Math.round(g.total)) + "</b></p>"
-: "") +
+: '<p class="track-group-total taxfree-note">不含稅運</p>') +
 "</div>" +
 '<div class="track-table">' +
 '<div class="track-names" aria-label="商品名稱，右滑看全名" tabindex="0">' +
