@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261225-1605" />
+<meta name="page-version" content="20261225-1815" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -7670,6 +7670,9 @@ function isHistoryOrder(o, pool) {
 /* 官網訂單還沒買（Yang 2026-12-20），永遠放主結果的尚未購買卡，
 不進已出貨歷史，歸屬月份是過去的月份也一樣 */
 if (o && o.source === "website") return false;
+/* 成為購買歷史有打勾（v／V）一律放已出貨歷史（Yang 2026-12-25），
+就算711欄寫已登記在其他排也一樣 */
+if (String(o.historyMark || "").trim()) return true;
 if (isOutOfStockOrder(o)) return false;
 /* 出貨中不算歷史，主結果最上面自己一個區塊；只有CM編號、
 已登記在其他排的也不因此掉進歷史，照對外寄出時間分組
