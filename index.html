@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261227-0213" />
+<meta name="page-version" content="20261227-0218" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -3478,6 +3478,7 @@ footer.shop { font-weight: 400; letter-spacing: 0.16em; line-height: 2.1; }
 .overlay .sheet:not(.detail-sheet):not(.add-iris-sheet) .sheet-body strong { font-weight: 600 !important; }
 .item-row { padding: 18px 0; }
 .item-name { font-size: 15px; font-weight: 500; letter-spacing: 0.1em; line-height: 1.75; text-transform: uppercase; }
+.deposit-red{color:#d92d20 !important;font-weight:700}
 .item-sub { font-size: 13px; font-weight: 400; letter-spacing: 0.08em; line-height: 1.8; margin-top: 4px; }
 .item-price { font-weight: 500; letter-spacing: 0.08em; }
 .bts-variant-name { font-weight: 500; letter-spacing: 0.08em; }
@@ -10623,7 +10624,7 @@ var overlay = openModal(
 '<p class="pill-row">' +
 '<span class="pill pink">韓國</span>' +
 '<span class="pill orange">不含稅運</span>' +
-'<span class="pill brown">定金 NT$700／件</span>' +
+'<span class="pill brown deposit-red">定金 NT$700／件</span>' +
 '<span class="pill ' + (info.closed? "": "deadline") + '">' + esc(info.text) + '</span>' +
 '<span class="pill">賣貨便預計 2027/3月初出貨</span>' +
 '</p></div>' +
@@ -10736,7 +10737,7 @@ var overlay = openModal(
 '<p class="pill-row">' +
 '<span class="pill pink">日本</span>' +
 '<span class="pill orange">含稅運</span>' +
-'<span class="pill brown">定金 NT$50／個</span>' +
+'<span class="pill brown deposit-red">定金 NT$50／個</span>' +
 '<span class="pill ' + (info.closed? "": "deadline") + '">' + esc(info.text) + '</span>' +
 '<span class="pill">賣貨便預計 2027/1月出貨</span>' +
 '</p></div>' +
@@ -10889,7 +10890,7 @@ var overlay = openModal(
 '<p class="pill-row">' +
 '<span class="pill pink">日本</span>' +
 '<span class="pill orange">不含稅運</span>' +
-'<span class="pill brown">定金 NT$2,000</span>' +
+'<span class="pill brown deposit-red">定金 NT$2,000</span>' +
 '<span class="pill deadline">只剩1件</span>' +
 '<span class="pill">賣貨便3月第3週～最後1週出貨</span>' +
 '</p></div>' +
@@ -10986,7 +10987,7 @@ var overlay = openModal(
 '<p class="pill-row">' +
 '<span class="pill pink">日本</span>' +
 '<span class="pill orange">不含稅運</span>' +
-'<span class="pill brown">定金：不含稅運價總額扣200</span>' +
+'<span class="pill brown deposit-red">定金：不含稅運價總額扣200</span>' +
 '<span class="pill ' + (info.closed ? "" : "deadline") + '">' + esc(info.text) + '</span>' +
 '<span class="pill">賣貨便3月第3週～最後1週出貨</span>' +
 '</p></div>' +
@@ -11118,7 +11119,7 @@ var overlay = openModal(
 '<p class="pill-row">' +
 '<span class="pill pink">韓國／日本</span>' +
 '<span class="pill orange">不含稅運</span>' +
-'<span class="pill brown">定金 NT$500／件</span>' +
+'<span class="pill brown deposit-red">定金 NT$500／件</span>' +
 '<span class="pill deadline">韓國1月出貨・日本2月出貨</span>' +
 '</p></div>' +
 '<button type="button" class="close-btn" data-close aria-label="關閉商品">✕</button>' +
@@ -11347,7 +11348,7 @@ var overlay = openModal(
 '<p class="pill-row">' +
 '<span class="pill pink">韓國</span>' +
 '<span class="pill orange">不含稅運</span>' +
-'<span class="pill brown">新客定金 NT$200／件</span>' +
+'<span class="pill brown deposit-red">新客定金 NT$200／件</span>' +
 '<span class="pill">舊客不用定金</span>' +
 '</p></div>' +
 '<button type="button" class="close-btn" data-close aria-label="關閉商品">✕</button>' +
@@ -11487,7 +11488,7 @@ var overlay = openModal(
 '<span class="pill pink">日本</span>' +
 '<span class="pill orange">不含稅運</span>' +
 '<span class="pill deadline">售罄</span>' +
-'<span class="pill brown">新客定金 NT$200／件</span>' +
+'<span class="pill brown deposit-red">新客定金 NT$200／件</span>' +
 '<span class="pill">舊客不用定金</span>' +
 '</p></div>' +
 '<button type="button" class="close-btn" data-close aria-label="關閉商品">✕</button>' +
@@ -11595,7 +11596,7 @@ var overlay = openModal(
 '<span class="pill pink">韓國</span>' +
 '<span class="pill orange">不含稅運</span>' +
 '<span class="pill">賣貨便預計1月中底出貨</span>' +
-'<span class="pill brown">新客定金 NT$200／件</span>' +
+'<span class="pill brown deposit-red">新客定金 NT$200／件</span>' +
 '<span class="pill">舊客不用定金</span>' +
 '</p></div>' +
 '<button type="button" class="close-btn" data-close aria-label="關閉商品">✕</button>' +
@@ -11660,7 +11661,7 @@ var overlay = openModal(
 '<p class="pill-row">' +
 '<span class="pill pink">日本</span>' +
 '<span class="pill orange">含稅運</span>' +
-'<span class="pill brown">不用定金</span>' +
+'<span class="pill brown deposit-red">不用定金</span>' +
 '<span class="pill">賣貨便取貨率確認</span>' +
 '</p></div>' +
 '<button type="button" class="close-btn" data-close aria-label="關閉商品">✕</button>' +
@@ -11796,7 +11797,7 @@ var overlay = openModal(
 '<p class="pill-row">' +
 '<span class="pill pink">日本</span>' +
 '<span class="pill orange">含稅運</span>' +
-'<span class="pill brown">不用定金</span>' +
+'<span class="pill brown deposit-red">不用定金</span>' +
 '<span class="pill deadline" id="osaka-kimachi-stock-pill">' +
 (osakaKimachiSoldOut ? "售罄" : "只剩1隻") + '</span>' +
 '<span class="pill">預計賣貨便1月出貨</span>' +
@@ -11923,7 +11924,7 @@ var overlay = openModal(
 '<p class="pill-row">' +
 '<span class="pill pink">美國＋日本</span>' +
 '<span class="pill orange">含稅運</span>' +
-'<span class="pill brown">不用定金</span>' +
+'<span class="pill brown deposit-red">不用定金</span>' +
 '<span class="pill deadline" id="chaewon-release-stock-pill">' +
 (chaewonReleaseSoldOut ? "售罄" : "只剩1組") + '</span>' +
 (chaewonReleaseSoldOut ? "" : '<span class="pill">今天可出貨</span>') +
@@ -12015,7 +12016,7 @@ var overlay = openModal(
 '<p class="pill-row">' +
 '<span class="pill pink">日本</span>' +
 '<span class="pill orange">含稅運</span>' +
-'<span class="pill brown">新客定金 NT$50／張</span>' +
+'<span class="pill brown deposit-red">新客定金 NT$50／張</span>' +
 '<span class="pill">舊客不用定金・不用取貨率確認</span>' +
 '<span class="pill ' + (info.closed ? "" : "deadline") + '">' + (info.closed ? "售罄" : "2027/12/19 23:59 截止") + '</span>' +
 '<span class="pill">每一單＋A4紙箱 NT$25</span>' +
@@ -12121,7 +12122,7 @@ var overlay = openModal(
 '<p class="pill-row">' +
 '<span class="pill pink">韓國</span>' +
 '<span class="pill orange">不含稅運</span>' +
-'<span class="pill brown">不用定金</span>' +
+'<span class="pill brown deposit-red">不用定金</span>' +
 '<span class="pill ' + (info.closed ? "" : "deadline") + '">' + (info.closed ? "售罄" : "12/23 23:59 截止") + '</span>' +
 '<span class="pill">賣貨便取貨率確認</span>' +
 '<span class="pill">賣貨便2月上旬出貨</span>' +
@@ -12481,7 +12482,7 @@ return '<li class="item-row">' +
 '<div class="item-main">' +
  '<div class="item-name">' + esc(p.name) + (p.soldOut ? '（售罄）' : '') + '</div>' +
 '<div class="item-price">' + money(p.price) + ' 不含稅運</div>' +
-'<div class="item-sub">定金 ' + money(osakaDeposit(p.price)) + '／件</div>' +
+'<div class="item-sub deposit-red">定金 ' + money(osakaDeposit(p.price)) + '／件</div>' +
 ((p.soldOutOpts && p.soldOutOpts.length) ? '<div class="item-sub">' + esc(p.soldOutOpts.join("、")) + ' 售罄</div>' : '') +
 '<div class="item-controls">' +
 (p.soldOut ? '<span class="nj-soldout-tag">售罄</span>' : p.opts
@@ -12979,7 +12980,7 @@ return '<div class="field">' +
 'placeholder="請填匯款末五碼" value="' + esc(customer.lastFive) + '" />'
 : "") +
 /* 定金共那段灰藍色，後面加尾款賣貨便貨到付款（Yang 2026-12-20） */
-'<label for="' + (paid? "cart-deposit-amount": "cart-discuss-note") + '" style="display:block;margin-top:14px">' + confirmLabel + (paid? '<span class="req" aria-hidden="true">＊</span>': "") + (depositTotal > 0? (dueLabel === "定金共"? '<span style="color:#5f7d9c">（' + dueLabel + ' ' + money(depositTotal) + '，尾款賣貨便貨到付款）</span>': '（' + dueLabel + ' ' + money(depositTotal) + '）'): "") + '</label>' +
+'<label for="' + (paid? "cart-deposit-amount": "cart-discuss-note") + '" style="display:block;margin-top:14px">' + '<span class="deposit-red">' + confirmLabel + '</span>' + (paid? '<span class="req" aria-hidden="true">＊</span>': "") + (depositTotal > 0? (dueLabel === "定金共"? '<span class="deposit-red">（' + dueLabel + ' ' + money(depositTotal) + '，尾款賣貨便貨到付款）</span>': '（' + dueLabel + ' ' + money(depositTotal) + '）'): "") + '</label>' +
 (paid
 ? '<input class="input' + (depositMismatch? " deposit-mismatch": "") + '" id="cart-deposit-amount" aria-label="' + confirmLabel + '" inputmode="numeric" autocomplete="off" ' +
 'placeholder="請填實際匯款的金額" value="' + esc(customer.depositAmount) + '" />'
