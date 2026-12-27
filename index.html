@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261227-1836" />
+<meta name="page-version" content="20261227-2344" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -10875,13 +10875,14 @@ var overlay = openModal(
 GACHA_MEMBERS.map(function (m) { return '<option value="' + esc(m.name) + '">' + esc(m.name) + '</option>';}).join("") +
 '</select></div>' +
 '<div id="gacha-rows">' + rowsHtml("wish") + '</div>' +
-'<div class="field"><label for="gacha-cap">上限總額（隨機扭蛋選填，全部款式合計最多要多少就停）</label>' +
+'<div class="field"><label for="gacha-cap">上限總額（選填，全部款式合計數量到達您設定的上限則會停止）</label>' +
 '<select class="input" id="gacha-cap" aria-label="上限總額，選填">' + capOptions + '</select></div>' +
 /* 等釋出（Yang 2026-12-20）：跟隨機一模一樣的下拉選成員加數量，
    只是跟隨機的分開，不用扭、有人釋出才排 */
-'<div class="field"><label for="gacha-release-member">等釋出（可複選）</label>' +
-'<select class="input" id="gacha-release-member" aria-label="選擇等釋出成員，可複選">' +
-'<option value="">請選等釋出成員（可複選）</option>' +
+'<div class="field"><label for="gacha-release-member">等釋出</label>' +
+'<p style="font-size:14px;line-height:1.7;color:var(--dim);margin:0 0 8px">如隨機都沒出現許願角色，想要等哪些成員釋出？（可重複填許願欄位有選的項目）<br>如不想要隨機，可單純填此欄位。</p>' +
+'<select class="input" id="gacha-release-member" aria-label="選擇等釋出成員">' +
+'<option value="">請選等釋出成員</option>' +
 GACHA_MEMBERS.map(function (m) { return '<option value="' + esc(m.name) + '">' + esc(m.name) + '</option>';}).join("") +
 '</select></div>' +
 '<div id="gacha-release-rows">' + rowsHtml("release") + '</div>' +
