@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261228-2333" />
+<meta name="page-version" content="20261228-2348" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -3695,7 +3695,6 @@ header.shop h1 { left: 0; transform: none; text-indent: 0; }
   top: -54px; right: -2px; width: 76%; height: 198px;
 }
 /* BTS 黑膠輪播第一張（Yang 2026-12-28）：兩張黑膠去背圖一起放大貼右上角 */
-#shop-view .showcase-card[data-entry="bts-lp"] { padding-top: 102px; }
 #shop-view .showcase-card[data-entry="bts-lp"] .card-img {
   top: -44px; right: -2px; width: 102%; height: 146px;
 }
@@ -5209,6 +5208,8 @@ positionRailDot();
 }
 function closeRail() {
 railSyncCards = false;
+railDrag = null;
+railHapticIdx = null;
 var grid = document.getElementById("product-grid");
 if (grid) { grid.style.transform = ""; grid.style.opacity = "";}
 tagRail.classList.remove("open");
@@ -5294,7 +5295,7 @@ railEdgeRaf = requestAnimationFrame(railEdgeStep);
 tagRail.addEventListener("pointerdown", function (e) {
 e.preventDefault();
 railSyncCards = true;
-railDrag = { id: e.pointerId, startY: e.clientY, lastY: e.clientY,
+railDrag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, lastY: e.clientY,
 clientY: e.clientY, idx: railDotTarget, moved: false,
 dotY: railDotY === null ? railDotYForIdx(railDotTarget) : railDotY };
 railStartTag = currentTag;
@@ -5313,6 +5314,13 @@ var delta = e.clientY - railDrag.lastY;
 railDrag.lastY = e.clientY;
 railDrag.clientY = e.clientY;
 if (Math.abs(e.clientY - railDrag.startY) > 8) railDrag.moved = true;
+/* 側欄往右滑就收起（Yang 2026-12-28 故障：側欄卡住沒辦法移動） */
+if (e.clientX - railDrag.startX > 36 &&
+e.clientX - railDrag.startX > Math.abs(e.clientY - railDrag.startY)) {
+railLabelClickSuppressUntil = Date.now() + 700;
+closeRail();
+return;
+}
 if (delta) {
 /* 手指帶著黑球一比一跟著滑；黑球頂到最上／最下之後手指
 還一直滑，黑球停在邊邊、標籤繼續往下／往上捲 */
@@ -5365,6 +5373,13 @@ setTimeout(closeRail, Math.abs(railDotTarget - railDotIdx) > 0.05 ? 560 : 250);
 }
 tagRail.addEventListener("pointerup", endRail);
 tagRail.addEventListener("pointercancel", endRail);
+/* 放開事件漏掉時側欄會卡住、頁面被鎖不能滑：在 window 再接一次，
+   側欄自己先處理過的話 railDrag 已清空，這裡直接跳過 */
+window.addEventListener("pointerup", endRail);
+window.addEventListener("pointercancel", endRail);
+tagRail.addEventListener("lostpointercapture", function (e) {
+if (railDrag && railDrag.id === e.pointerId) endRail(e);
+});
 document.addEventListener("pointerdown", function (e) {
 if (tagRail.classList.contains("open") && !tagRail.contains(e.target) && !tagsEl.contains(e.target)) closeRail();
 });
@@ -6087,9 +6102,7 @@ if (filterBtn) filterBtn.addEventListener("click", function () { jump("filter");
 })();
 
 /* 查訂單查詢：匿名必填，表裡有 email 的人電子郵件（密碼）也要打對，沒 email 的只打匿名（Yang 2026-12-21）。
-這支公開網頁沒有自己的後台，查詢結果開原本的貨況查詢頁看，
-資料還是同一份，不用透過任何人轉傳。 */
-var TRACK_URL = "https://yannnnng2.appsmith.com/app/my-first-application/page-6aba315671c4033791caed67?environment=production";
+查詢留在官網 #track，不開外部查詢頁。 */
 
 /* 公開頁資料：即時讀 Apps Script 的 action=data（試算表不公開，由它讀），
 回傳五份 CSV 文字餵同一套 parser。缺一不可：orders.csv（IRIS總表）查訂單與後台訂單、performance.csv（業績）
@@ -6098,7 +6111,7 @@ xuan.csv（瑄總表）歷史與瑄的金額（已含在業績的行號拆分裡
 不再退回任何 CSV 檔案（Yang 2026-12-21）：舊版網頁也有後台，CSV
 檔案留著舊版就讀得到舊後台資料，而且是舊數字；五份 CSV 檔案已刪，
 讀不到即時資料就顯示等待同步，不拿舊數字充數。
-表頭認欄位、黑色分隔條分月份。還沒讀到資料時查訂單照原本開貨況查詢頁，
+表頭認欄位、黑色分隔條分月份。還沒讀到資料時查訂單留在官網 #track 顯示資料未載入，
 後台顯示等待同步。 */
 var uploadedOrders = [];
 var closedOrders = [];
@@ -7662,7 +7675,13 @@ if (isFinal) finishLookup();
 if (!uploadedOrders.length && !closedOrders.length && !xuanOrders.length && !poolHits.length) {
 if (!isFinal) return;
 logLookup(name, email, "資料未載入", "");
-window.open(TRACK_URL, "_blank", "noreferrer");
+if (trackDialCleanup) { trackDialCleanup(); trackDialCleanup = null; }
+lastTrackGroups = [];
+lastHistoryGroups = [];
+resultsEl.hidden = true;
+resultsEl.innerHTML = "";
+errEl.textContent = "資料未載入，請稍後再查";
+errEl.hidden = false;
 return;
 }
 if (isFinal) logLookup(name, email, poolHits.length > 0, poolHits.length);
