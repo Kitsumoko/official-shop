@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261228-1617" />
+<meta name="page-version" content="20261228-1624" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -3790,6 +3790,31 @@ body.rows-compact #shop-view .tags { padding: 5px 2px; }
 }
 /* 載好之前先藏起來，不顯示破圖問號（Yang 2026-12-23） */
 #shop-view .showcase-card .card-img img.is-loading { opacity: 0; }
+
+/* 標題間距收緊（Yang 2026-12-28）：標題的字距跟行高都太開，
+   商品頁標題、商品卡／輪播品名、購物車品名、頁面標題一起收。
+   只動標題，內文、按鈕、分類、底欄的字距照舊不動 */
+header.shop h1 { letter-spacing: 0.08em; }
+#shop-view .card-title { letter-spacing: 0.02em; line-height: 1.45; }
+#shop-view .showcase-card .card-title { letter-spacing: 0.02em; line-height: 1.45; }
+#shop-view .showcase-card[data-entry="mm93"] .card-title { letter-spacing: 0.02em; }
+.flip-clone-title { letter-spacing: 0.02em; line-height: 1.45; }
+.overlay .sheet:not(.detail-sheet):not(.add-iris-sheet) .sheet-head h2,
+.overlay .sheet.detail-sheet .sheet-head h2 {
+  letter-spacing: 0.02em; line-height: 1.4;
+}
+.overlay .sheet:not(.detail-sheet):not(.add-iris-sheet) .sheet-body h3,
+.overlay .sheet:not(.detail-sheet):not(.add-iris-sheet) .sheet-body h4 {
+  letter-spacing: 0.02em; line-height: 1.45;
+}
+.item-name { letter-spacing: 0.02em; line-height: 1.45; }
+.chosen-top .name, .chosen-top.name { letter-spacing: 0.02em; line-height: 1.45; }
+.pickup-title { letter-spacing: 0.02em; }
+.success-body h2 { letter-spacing: 0.04em; line-height: 1.5; }
+.track-head h2 { letter-spacing: 0.06em; line-height: 1.4; }
+.track-group-head h3 { letter-spacing: 0.03em; line-height: 1.5; }
+.ref-head h2 { letter-spacing: 0.06em; line-height: 1.4; }
+.ref-section h3 { letter-spacing: 0.04em; line-height: 1.5; }
 </style>
 </head>
 <body>
