@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 CSV 檔案已刪，官網 repo 裡舊路徑的五份 CSV 要一併刪掉。 -->
-<meta name="page-version" content="20261228-2325" />
+<meta name="page-version" content="20261228-2333" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -3695,8 +3695,12 @@ header.shop h1 { left: 0; transform: none; text-indent: 0; }
   top: -54px; right: -2px; width: 76%; height: 198px;
 }
 /* BTS 黑膠輪播第一張（Yang 2026-12-28）：兩張黑膠去背圖一起放大貼右上角 */
+#shop-view .showcase-card[data-entry="bts-lp"] { padding-top: 102px; }
 #shop-view .showcase-card[data-entry="bts-lp"] .card-img {
-  top: -42px; right: -2px; width: 78%; height: 190px;
+  top: -44px; right: -2px; width: 102%; height: 146px;
+}
+#shop-view .showcase-card[data-entry="bts-lp"] .card-img img.cutout-main {
+  object-position: right bottom;
 }
 /* 輪播卡大小統一（Yang 2026-12-24）：所有輪播卡同一個大小，
    以第二張 LE SSERAFIM TELECA 黑白盒為標準，第一張 JISOO
