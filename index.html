@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 舊資料路徑不保留。 -->
-<meta name="page-version" content="20261230-1322" />
+<meta name="page-version" content="20261230-1639" />
 <script>
 /* 圖片載不到先自動重抓一次（Yang 2026-12-23 圖片還是沒有跑出來）：
    網路瞬斷或快取到壞掉的回應時，同一張圖換個網址參數再抓一次；
@@ -6267,6 +6267,21 @@ if (hit) map[field] = idx;
 });
 });
 });
+/* 711欄、對外寄出時間欄表頭前面加了符號或說明、開頭對不到時，
+只要表頭裡有寄取時間／對外寄出時間就認那一欄（Yang 2026-12-30
+升2027/01三筆，Rescene年曆711欄寫出貨中，查訂單卻顯示不含稅運）：
+711欄讀不到，出貨中跟CM都看不見，整組最終金額就不會顯示。
+訂單編號與711寄取時間這種表頭先被訂單編號認走時，同一欄也當711欄讀 */
+if (map.pickup == null || map.outbound == null) {
+headerRow.forEach(function (cell, idx) {
+var key = normKey(cell);
+if (!key) return;
+if (map.pickup == null &&
+(key.indexOf("寄取時間") !== -1 ||
+(key.indexOf("711") !== -1 && key.indexOf("訂單編號") !== -1))) map.pickup = idx;
+if (map.outbound == null && key.indexOf("對外寄出時間") !== -1) map.outbound = idx;
+});
+}
 return map;
 }
 function monthKeyOf(year, month) {
@@ -6364,11 +6379,19 @@ IRIS總表、已結案、瑄總表三個表表頭寫對外寄出時間的那一�
 就不能放出貨中）。其他格式內容跟照對外寄出時間分的區塊一樣，
 只改標題 */
 function trackGroupLabel(o, historyMode, pool) {
+if (!historyMode && isTrackShippingNow(o, pool)) return "出貨中";
+return trackBaseGroupLabel(o, historyMode);
+}
+/* 不拆出貨中區塊時這一列原本的組名（照對外寄出時間分的那組）：
+同組任一列出貨中或有CM，整組顯示最終金額要用這個組名對回去，
+出貨中那列拆到最上面之後，留在原組的列才不會變回不含稅運
+（Yang 2026-12-30 升2027/01三筆，Rescene年曆711欄寫出貨中，
+另外兩筆同組卻顯示不含稅運、沒最終金額） */
+function trackBaseGroupLabel(o, historyMode) {
 /* 官網下單表裡的都還沒買（Yang 2026-12-20）：不管該列寫什麼
 對外寄出時間／集運批次，查詢結果一律放「尚未購買」區域卡，
 不照寄出時間散到其他卡 */
 if (!historyMode && o && o.source === "website") return "尚未購買";
-if (!historyMode && isTrackShippingNow(o, pool)) return "出貨中";
 var outbound = (o.outbound || "").trim();
 if (outbound && !/^CM\d/i.test(outbound)) return outbound;
 if (!historyMode) return trackShipLabel(o);
@@ -6378,6 +6401,17 @@ var segName = (o.segment || "").replace(/（各國）/g, "").trim();
 這種標籤一律退回已出貨歷史（Yang 2026-12-16 還是有欸） */
 if (segName && !/^\d{4}年\d{1,2}月已出貨$/.test(segName)) return segName;
 return "已出貨歷史";
+}
+/* 這一列算不算已經出貨、要顯示最終金額（Yang 2026-12-25、2026-12-30
+同組任一列規則）：711欄寫出貨中或CM賣貨便貨號就算，CM寫在
+訂單編號欄、或出貨中／CM寫在對外寄出時間欄也算同一列已出貨。
+官網下單列還沒買，不算 */
+function trackRowShowsFinal(o) {
+if (!o || o.source === "website") return false;
+return /出貨中/.test(String(o.pickup || "")) ||
+/CM\d/i.test(String(o.pickup || "")) ||
+/CM\d/i.test(String(o.orderNo || "")) ||
+/出貨中|CM\d/i.test(String(o.outboundRaw || ""));
 }
 /* 查訂單區塊標題不寫即將賣貨便出貨，改寫出貨中，跟711欄
 寫的一樣（Yang 2026-12-17更正）。只改標題顯示文字，
@@ -7084,7 +7118,11 @@ IRIS總表（orders）、瑄總表（xuan）該欄內容寫出貨中的列
 Ming連帽黑外套XL的711欄只有CM編號，所以不是出貨中 */
 function isTrackShippingNow(o) {
 if (!o || (o.source !== "orders" && o.source !== "xuan")) return false;
-return /(^|[\s，,、])出貨中($|[\s，,、])/.test(String(o.pickup || "").trim());
+/* 711欄只要寫到出貨中就算，不要求整格只有這三個字，前面接批次、
+後面接標點或備註也認（Yang 2026-12-30 升Rescene年曆）；
+已經寫已取／已領的是領完了，不再放出貨中區塊 */
+var pickup = String(o.pickup || "");
+return pickup.indexOf("出貨中") !== -1 && !/已取|已領/.test(pickup);
 }
 /* 主結果／歷史的歸屬不跟著出貨中一起縮小：711欄只有CM編號、
 或寫已登記在其他排、還沒標已取的列，原本就放在主結果，
@@ -7154,6 +7192,15 @@ return { text: "已喊單尚未購買", cls: "pending" };
 數量後的金額（Yang 2026-12-15），顯示跟未付計算都直接用單價、
 不要再乘數量 */
 function trackResultsHtml(hits, historyMode) {
+/* 同組任一列出貨中或有CM，整組顯示最終金額總額（Yang 2026-12-30
+升2027/01三筆，Rescene年曆711欄寫出貨中，查訂單卻顯示不含稅運）：
+先照對外寄出時間的原組名記下哪些組已經有列出貨，出貨中那列拆到
+最上面自己的區塊之後，留在原組的列照原組名對回來，一樣顯示
+最終金額欄跟該組總額，不再寫不含稅運 */
+var readyLabels = {};
+if (!historyMode) hits.forEach(function (o) {
+if (trackRowShowsFinal(o)) readyLabels[trackBaseGroupLabel(o, false)] = true;
+});
 var groups = [];
 hits.forEach(function (o) {
 var shippingNow = !historyMode && isTrackShippingNow(o, hits);
@@ -7187,11 +7234,13 @@ groups.sort(function (a, b) { return a.sortKey - b.sortKey;});
 if (historyMode) lastHistoryGroups = groups;
 else lastTrackGroups = groups;
 var groupsHtml = groups.map(function (g, gi) {
-/* 最終金額只看該組有沒有一行711欄寫出貨中或CM賣貨便貨號（Yang 2026-12-25）；
-兩者都沒有又不是歷史，就是不含稅運未出貨，卡片右邊寫不含稅運深灰藍 */
-var ready = !historyMode && g.items.some(function (o) {
-return /出貨中/.test(String(o.pickup || "")) || /CM\d/i.test(String(o.pickup || ""));
-});
+/* 最終金額看同組有沒有任一列711欄寫出貨中或CM賣貨便貨號
+（Yang 2026-12-25，2026-12-30 同組任一列規則）：出貨中那列拆到
+最上面之後，原組照readyLabels對回來一樣算已出貨、顯示最終金額
+總額；同組一列都沒有又不是歷史，才是不含稅運未出貨，
+卡片右邊寫不含稅運深灰藍 */
+var ready = !historyMode &&
+(!!readyLabels[g.name] || g.items.some(trackRowShowsFinal));
 var showFinal = ready || historyMode;
 var showStatus = !historyMode || g.items.some(function (o) {
 return trackStatus(o).cls === "missed";
