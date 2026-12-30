@@ -13,7 +13,7 @@
 接收端只接受 pv >= 20261221-1449，舊版沒帶 pv 就讀不到後台資料、
 也送不出單（統計 analytics 帶 pv 但不要擋，留著看還有沒有舊版在跑）。
 舊資料路徑不保留。 -->
-<meta name="page-version" content="20261230-1639" />
+<meta name="page-version" content="20261230-1655" />
 <script>
 /* 圖片載不到先自動重抓一次（Yang 2026-12-23 圖片還是沒有跑出來）：
    網路瞬斷或快取到壞掉的回應時，同一張圖換個網址參數再抓一次；
@@ -7166,13 +7166,16 @@ if (o.month) return Number(o.month.slice(5, 7)) + "月出貨";
 return "舊單";
 }
 function trackStatus(o) {
-/* 下單後的狀態（Yang 2026-12-20）：還沒買到寫已喊單尚未購買，
-不寫未購買；官網下單表裡的購買情況寫待審核也一樣 */
-if (o && o.source === "website") return { text: "已喊單尚未購買", cls: "pending" };
-if (OUT_OF_STOCK_RE.test(o.purchase)) return { text: "等待補貨", cls: "missed" };
-if (/已購買|在我手上|已下單|^v$/i.test(o.purchase.trim()))
-return { text: "已購買", cls: "purchased" };
-return { text: "已喊單尚未購買", cls: "pending" };
+/* 購買情況照 Yang 在表裡寫的原字顯示，不改寫（Yang 2026-12-30）：
+寫待審核就顯示待審核、寫已喊單 尚未購買就照樣顯示、寫還沒收到款項
+就顯示還沒收到款項，三個總表跟官網下單表都一樣。顏色照類別分，
+文字不換 */
+var text = String((o && o.purchase) || "").trim();
+if (!text && o && o.source === "website") text = "已喊單 尚未購買";
+if (OUT_OF_STOCK_RE.test(text)) return { text: text, cls: "missed" };
+if (/已購買|在我手上|已下單|^v$/i.test(text))
+return { text: text, cls: "purchased" };
+return { text: text, cls: "pending" };
 }
 /* 查訂單結果跟已出貨歷史共用同一個結果頁面（Yang 2026-12-15：
 已出貨歷史要跟查詢訂單結果一模一樣）：同一套分組卡、商品右滑看全名、
@@ -7802,9 +7805,15 @@ var salesHits = trackPoolHits(name, email, lookupAllowed, websiteRowsAll);
 var multiEmailName = Object.keys(trackNameEmails(name, websiteRowsAll)).length > 1;
 var websiteMatched = lookupAllowed
 ? websiteRowsAll.filter(function (o) {
-if (normKey(o.name) !== normKey(name)) return false;
+/* 認證已經過了，接收端回的列不要再自己篩掉（Yang 2026-12-30
+der已喊單尚未購買查不到）：列裡匿名或信箱被接收端拿掉沒帶回來
+的，照樣是這次查詢對到的列，空白不當不同人擋掉；有寫匿名、
+信箱的才照同名不同信箱分人比對 */
+if (o.name && normKey(o.name) !== normKey(name)) return false;
 if (!multiEmailName) return true;
-return orderEmailKeys(o).indexOf(trackQueryEmail(email)) >= 0;
+var rowEmailKeys = orderEmailKeys(o);
+if (!rowEmailKeys.length) return true;
+return rowEmailKeys.indexOf(trackQueryEmail(email)) >= 0;
 }) : [];
 var websiteHits = mergeWebsiteHits(salesHits, websiteMatched);
 renderPool(salesHits.concat(websiteHits), parts[1], true);
@@ -8124,8 +8133,13 @@ var num = fields.num;
 var product = String(pick(["product", "商品", "商品🔗", "title", "item"]) || "").trim();
 if (!product) return null;
 /* 之後官網表某列標了已購買／已出貨，就不要再放尚未購買卡；
-待審核、未購買、空白都算還沒買（Yang 2026-12-20） */
-var purchaseRaw = String(pick(["purchase", "購買情況"]) || "");
+待審核、未購買、空白都算還沒買（Yang 2026-12-20）。
+購買情況原文留著，查訂單狀況照原字顯示、不改寫
+（Yang 2026-12-30：寫還沒收到款項就顯示還沒收到款項） */
+var purchaseRaw = String(pick(["purchase", "購買情況", "status", "審核狀態"]) || "").trim();
+/* 接收端沒帶購買情況才照來源批次補（待審核／已喊單 尚未購買），
+狀況不留空白；有寫的一律原字，不改寫 */
+if (!purchaseRaw) purchaseRaw = String(raw._purchaseFallback || "已喊單 尚未購買");
 if (/已購買|在我手上|已出貨|已寄出|已取貨|已領貨/.test(purchaseRaw)) return null;
 var option = String(pick(["option", "variant", "規格"]) || "").trim();
 var qty = num(["qty", "總數", "數量", "quantity"]);
@@ -8157,7 +8171,7 @@ batch: String(pick(["batch", "集運批次", "該集運批次"]) || ""),
 outbound: String(pick(["outbound", "對外寄出時間"]) || ""),
 outboundRaw: String(pick(["outbound", "對外寄出時間"]) || ""),
 company: "", special: "",
-purchase: "已喊單尚未購買", ship: "", status: "已喊單尚未購買", pickup: "",
+purchase: purchaseRaw, ship: "", status: purchaseRaw, pickup: "",
 orderNo: String(pick(["orderNo", "訂單編號", "官網訂單編號", "橘毛子訂單編號"]) || ""),
 lastFive: "", originalTotal: 0, pickupRate: "",
 month: parseMonthText(String(pick(["month", "業績月份", "歸屬月份", "月份"]) || "")),
@@ -8172,27 +8186,78 @@ weight: pick(["weight", "重量g", "重量"]) === "" ? null : num(["weight", "�
 }
 function websiteRowsFromPayload(payload) {
 if (!payload || typeof payload !== "object" || payload.ok === false) return null;
-var roots = [payload, payload.data, payload.websiteOrders,
-payload.pendingReview, payload.pendingOrders, payload.pending];
-for (var i = 0; i < roots.length; i++) {
-var root = roots[i];
-if (!root || typeof root !== "object") continue;
-var rows = Array.isArray(root.rows) ? root.rows
+/* 待審核跟已喊單尚未購買可能分開回（Yang 2026-12-30 der剛下單
+aespa隨機小卡4件待審核，查訂單沒出現）：rows 只放已喊單那批、
+待審核另外放在 pendingReview 時，只拿第一份就會把剛下單的
+待審核列漏掉。每一處放列的地方全部收進來合併，同一列在
+兩處重複出現只算一次，同一份清單裡真的買兩次一樣的照樣兩列。
+哪一批來的也記住：該列沒帶購買情況時，狀況照批次補待審核或
+已喊單 尚未購買，不留空白；有帶購買情況的一律照原字顯示 */
+var rootSpecs = [
+{ obj: payload, fallback: "" },
+{ obj: payload.data, fallback: "" },
+{ obj: payload.websiteOrders, fallback: "" },
+{ obj: payload.pendingReview, fallback: "待審核" },
+{ obj: payload.pendingOrders, fallback: "待審核" },
+{ obj: payload.pending, fallback: "待審核" },
+{ obj: payload.unpurchased, fallback: "已喊單 尚未購買" },
+{ obj: payload.pendingPurchase, fallback: "已喊單 尚未購買" }
+];
+var extraSpecs = [];
+rootSpecs.forEach(function (spec) {
+var root = spec.obj;
+if (!root || typeof root !== "object" || Array.isArray(root)) return;
+[["pendingReview", "待審核"], ["pendingOrders", "待審核"],
+["pending", "待審核"], ["unpurchased", "已喊單 尚未購買"],
+["pendingPurchase", "已喊單 尚未購買"], ["websiteOrders", ""]
+].forEach(function (pair) {
+var nested = root[pair[0]];
+if (!nested || typeof nested !== "object") return;
+var known = rootSpecs.concat(extraSpecs).some(function (knownSpec) {
+return knownSpec.obj === nested;
+});
+if (!known) extraSpecs.push({ obj: nested, fallback: pair[1] });
+});
+});
+var merged = [], seenCounts = {}, foundAny = false;
+rootSpecs.concat(extraSpecs).forEach(function (spec) {
+var root = spec.obj;
+if (!root || typeof root !== "object") return;
+var rows = Array.isArray(root) ? root
+: Array.isArray(root.rows) ? root.rows
 : Array.isArray(root.items) ? root.items
 : Array.isArray(root.list) ? root.list
 : Array.isArray(root.orders) ? root.orders
 : Array.isArray(root.details) ? root.details
 : Array.isArray(root.websiteOrders) ? root.websiteOrders : null;
-if (rows) return rows;
+if (!rows) return;
+foundAny = true;
+var localCounts = {};
+rows.forEach(function (row) {
+var key;
+try { key = JSON.stringify(row); } catch (err) { key = String(row); }
+localCounts[key] = (localCounts[key] || 0) + 1;
+if (localCounts[key] > (seenCounts[key] || 0)) {
+seenCounts[key] = localCounts[key];
+if (row && typeof row === "object" && spec.fallback &&
+!row._purchaseFallback) {
+row = Object.assign({}, row, { _purchaseFallback: spec.fallback });
 }
-return null;
+merged.push(row);
+}
+});
+});
+return foundAny ? merged : null;
 }
 /* 官網下單查詢不要泡（Yang 2026-12-22 查詢花4秒、要1秒）：同一組
 匿名＋信箱查過的20 秒內直接用上次結果、還在查的共用同一支請求，
 不重複送；第一支0.7 秒還沒回就再送一支競速，先回的算數，慢的那支
 取消，不等到3秒才競速；總共最多等5 秒，逾時先只顯示三個表的結果，
 不讓按鈕一直停在查詢中。
-查不到（null）不存進快取，下一次按查詢照常重查，新單才顯示得出來 */
+查不到（null）不存進快取，下一次按查詢照常重查，新單才顯示得出來。
+查到空清單也不存（Yang 2026-12-30 der剛下單查不到）：打字先查
+或剛下單前查的那次空結果存 60 秒，之後按查詢都拿舊空結果，
+新單一直不出現；有列才存，空的每次重查 */
 var websiteLookupCache = {};
 var websiteLookupInflight = {};
 function fetchWebsiteOrders(name, email) {
@@ -8204,8 +8269,41 @@ if (cached && Date.now() - cached.at < 60000)
 return Promise.resolve(cached.rows.slice());
 if (websiteLookupInflight[key]) return websiteLookupInflight[key];
 var promise = websiteLookupRace(name, email).then(function (rows) {
+/* 匿名大小寫跟官網下單表寫的不同也要查得到（Yang 2026-12-30
+der第35列已喊單尚未購買，查訂單沒出現）：表裡寫 der、查詢打
+Der，接收端照原文比對就對不到、回空清單。空清單時換小寫、
+首字大寫各再查一次，信箱同一組不變，還是同一個人；
+查到列就用那批，待審核、已喊單尚未購買都照樣顯示 */
+if (rows && !rows.length) {
+var variants = [];
+var lowerName = String(name || "").toLowerCase();
+var capName = lowerName
+? lowerName.charAt(0).toUpperCase() + lowerName.slice(1) : "";
+[lowerName, capName].forEach(function (variant) {
+if (variant && variant !== name && variants.indexOf(variant) === -1)
+variants.push(variant);
+});
+var lowerEmail = String(email || "").toLowerCase();
+var chain = Promise.resolve(rows);
+variants.forEach(function (variant) {
+chain = chain.then(function (current) {
+if (current && current.length) return current;
+return websiteLookupRace(variant, lowerEmail);
+});
+});
+if (lowerEmail && lowerEmail !== email) {
+chain = chain.then(function (current) {
+if (current && current.length) return current;
+return websiteLookupRace(name, lowerEmail);
+});
+}
+return chain;
+}
+return rows;
+}).then(function (rows) {
 delete websiteLookupInflight[key];
-if (rows) websiteLookupCache[key] = { at: Date.now(), rows: rows };
+if (rows && rows.length)
+websiteLookupCache[key] = { at: Date.now(), rows: rows };
 return rows ? rows.slice() : null;
 });
 websiteLookupInflight[key] = promise;
@@ -16048,8 +16146,8 @@ return;
 if (state.pendingReview) {
 if (kind === "approve") {
 picked.forEach(function (o) {
-o.purchase = "已喊單尚未購買";
-o.status = "已喊單尚未購買";
+o.purchase = "已喊單 尚未購買";
+o.status = "已喊單 尚未購買";
 o.reviewKind = "unpurchased";
 });
 state.pendingReview.unpurchasedRows =
@@ -16961,11 +17059,13 @@ special: String(pick(["special", "特殊出貨方式"]) || ""),
 email: fields.allEmails() || String(pick(["email", "Email", "電子郵件", "信箱"]) || ""),
 outbound: String(pick(["outbound", "對外寄出時間"]) || ""),
 outboundRaw: String(pick(["outbound", "對外寄出時間"]) || ""),
-/* 後台照表裡原文顯示（Yang 2026-12-21）：待審核就寫待審核，
-已喊單 尚未購買統一寫已喊單尚未購買，兩批在後台分得出來 */
-purchase: reviewKind === "pending" ? "待審核"
-: reviewKind === "unpurchased" ? "已喊單尚未購買" : purchaseRaw,
-status: reviewKind === "pending" ? "待審核" : "已喊單尚未購買",
+/* 購買情況照 Yang 寫的原字顯示，不改寫（Yang 2026-12-30）：
+待審核、已喊單 尚未購買、還沒收到款項都照原文，分流照 reviewKind；
+接收端沒帶購買情況才照分流補，不留空白 */
+purchase: purchaseRaw || (reviewKind === "pending" ? "待審核"
+: reviewKind === "unpurchased" ? "已喊單 尚未購買" : ""),
+status: purchaseRaw || (reviewKind === "pending" ? "待審核"
+: reviewKind === "unpurchased" ? "已喊單 尚未購買" : ""),
 reviewKind: reviewKind,
 ship: "",
 pickup: "",
@@ -17026,8 +17126,8 @@ var row = pendingReviewRow(raw, 10000 + idx);
 if (row && row.reviewKind === "pending" &&
 !String(raw.purchase || raw["購買情況"] || "").trim()) {
 row.reviewKind = "unpurchased";
-row.purchase = "已喊單尚未購買";
-row.status = "已喊單尚未購買";
+row.purchase = "已喊單 尚未購買";
+row.status = "已喊單 尚未購買";
 }
 return row;
 }).filter(function (o) { return o && o.reviewKind === "unpurchased"; });
