@@ -7169,11 +7169,13 @@ function trackStatus(o) {
 /* 購買情況照 Yang 在表裡寫的原字顯示，不改寫（Yang 2026-12-30）：
 寫待審核就顯示待審核、寫已喊單 尚未購買就照樣顯示、寫還沒收到款項
 就顯示還沒收到款項，三個總表跟官網下單表都一樣。顏色照類別分，
-文字不換 */
+文字不換。唯一例外：購買情況寫 v／V 不要顯示 v，要顯示打勾 ✓
+（Yang 2026-12-30） */
 var text = String((o && o.purchase) || "").trim();
 if (!text && o && o.source === "website") text = "已喊單 尚未購買";
+if (/^v$/i.test(text)) return { text: "✓", cls: "purchased" };
 if (OUT_OF_STOCK_RE.test(text)) return { text: text, cls: "missed" };
-if (/已購買|在我手上|已下單|^v$/i.test(text))
+if (/已購買|在我手上|已下單/i.test(text))
 return { text: text, cls: "purchased" };
 return { text: text, cls: "pending" };
 }
@@ -7214,10 +7216,11 @@ var sortValue = trackGroupSortValue(label, o);
 if (!group) {
 group = {
 name: label, shippingNow: shippingNow,
-/* 尚未購買卡（官網訂單，Yang 2026-12-20）排在出貨中後面、
-照寄出時間分的卡前面，剛下單的人一查就看到自己的單 */
-sortKey: shippingNow ? -999999999
-: label === "尚未購買" ? -999999998
+/* 尚未購買卡（官網訂單）卡在最上面（Yang 2026-12-30 der剛下單
+沒出現）：剛下單的人一查就先看到自己的新單確認有入系統，
+出貨中排第二，再來才是照寄出時間分的卡 */
+sortKey: label === "尚未購買" ? -999999999
+: shippingNow ? -999999998
 : sortValue ? (historyMode ? -sortValue : sortValue) : 999999,
 items: [], total: 0, unpaid: 0, soonCount: 0
 };
@@ -7248,10 +7251,13 @@ var showFinal = ready || historyMode;
 var showStatus = !historyMode || g.items.some(function (o) {
 return trackStatus(o).cls === "missed";
 });
-var cols = showFinal && showStatus ? "46px 24px 46px 48px 50px" : "50px 26px 50px 52px";
+/* 狀況欄改叫購買狀態（Yang 2026-12-30），欄寬加大到放得下四個字，
+單價／已匯款各收一點，商品名照舊右滑 */
+var cols = showFinal && showStatus ? "44px 24px 44px 56px 48px"
+: showStatus ? "48px 26px 48px 56px" : "50px 26px 50px 52px";
 var head = '<span class="track-num track-unit">單價</span><span class="track-qty">數量</span>' +
 '<span class="track-num">已匯款</span>' +
-(showStatus ? '<span class="track-status">狀況</span>' : "") +
+(showStatus ? '<span class="track-status">購買狀態</span>' : "") +
 (showFinal ? '<span class="track-final">最終金額</span>' : "");
 var names = g.items.map(function (o) {
 return '<div class="track-name-row" aria-label="' + esc(o.product) + '">' +
@@ -8256,8 +8262,10 @@ return foundAny ? merged : null;
 不讓按鈕一直停在查詢中。
 查不到（null）不存進快取，下一次按查詢照常重查，新單才顯示得出來。
 查到空清單也不存（Yang 2026-12-30 der剛下單查不到）：打字先查
-或剛下單前查的那次空結果存 60 秒，之後按查詢都拿舊空結果，
-新單一直不出現；有列才存，空的每次重查 */
+或剛下單前查的那次空結果存起來，之後按查詢都拿舊空結果，
+新單一直不出現；有列才存，空的每次重查。存也只存4秒，
+打字先查到按查詢這段夠用，隔幾秒重查就拿新資料，
+剛下單的列才不會被舊結果蓋掉 */
 var websiteLookupCache = {};
 var websiteLookupInflight = {};
 function fetchWebsiteOrders(name, email) {
@@ -8265,41 +8273,56 @@ if (typeof ORDER_ENDPOINT !== "string" || !ORDER_ENDPOINT)
 return Promise.resolve(null);
 var key = normKey(name) + "|" + normKey(email);
 var cached = websiteLookupCache[key];
-if (cached && Date.now() - cached.at < 60000)
+if (cached && Date.now() - cached.at < 4000)
 return Promise.resolve(cached.rows.slice());
 if (websiteLookupInflight[key]) return websiteLookupInflight[key];
-var promise = websiteLookupRace(name, email).then(function (rows) {
-/* 匿名大小寫跟官網下單表寫的不同也要查得到（Yang 2026-12-30
-der第35列已喊單尚未購買，查訂單沒出現）：表裡寫 der、查詢打
-Der，接收端照原文比對就對不到、回空清單。空清單時換小寫、
-首字大寫各再查一次，信箱同一組不變，還是同一個人；
-查到列就用那批，待審核、已喊單尚未購買都照樣顯示 */
-if (rows && !rows.length) {
-var variants = [];
+/* 匿名大小寫全部一起查再合併（Yang 2026-12-30 der剛下單沒出現，
+實測接收端照原文比對、分大小寫）：官網下單表新單寫 der、
+舊單寫 Der，同一信箱同一個人，查 Der 只回舊單、不是空清單，
+之前只在空清單時才換大小寫重查，新單就一直漏掉。
+現在打的寫法、小寫、首字大寫、全大寫同時查，信箱同一組，
+回來的列合併、同一列重複出現只算一次，
+待審核、已喊單尚未購買都照樣顯示在尚未購買卡最上面 */
 var lowerName = String(name || "").toLowerCase();
-var capName = lowerName
-? lowerName.charAt(0).toUpperCase() + lowerName.slice(1) : "";
-[lowerName, capName].forEach(function (variant) {
-if (variant && variant !== name && variants.indexOf(variant) === -1)
-variants.push(variant);
-});
 var lowerEmail = String(email || "").toLowerCase();
-var chain = Promise.resolve(rows);
-variants.forEach(function (variant) {
-chain = chain.then(function (current) {
-if (current && current.length) return current;
-return websiteLookupRace(variant, lowerEmail);
+var specs = [{ name: name, email: email }];
+if (/[A-Za-z]/.test(String(name || ""))) {
+[lowerName,
+lowerName ? lowerName.charAt(0).toUpperCase() + lowerName.slice(1) : "",
+String(name || "").toUpperCase()
+].forEach(function (variant) {
+if (variant) specs.push({ name: variant, email: lowerEmail });
 });
-});
-if (lowerEmail && lowerEmail !== email) {
-chain = chain.then(function (current) {
-if (current && current.length) return current;
-return websiteLookupRace(name, lowerEmail);
-});
+} else if (lowerEmail && lowerEmail !== email) {
+specs.push({ name: name, email: lowerEmail });
 }
-return chain;
+var seenSpecs = {};
+specs = specs.filter(function (spec) {
+var specKey = spec.name + "|" + spec.email;
+if (seenSpecs[specKey]) return false;
+seenSpecs[specKey] = true;
+return true;
+});
+var promise = Promise.all(specs.map(function (spec) {
+return websiteLookupRace(spec.name, spec.email);
+})).then(function (parts) {
+var anyRows = parts.some(function (rows) { return rows !== null; });
+if (!anyRows) return null;
+var merged = [], seenCounts = {};
+parts.forEach(function (rows) {
+if (!rows) return;
+var localCounts = {};
+rows.forEach(function (o) {
+var rowKey = [o.orderNo || "", normKey(o.product), o.qty, o.unit,
+o.paid, o.purchase || ""].join("|");
+localCounts[rowKey] = (localCounts[rowKey] || 0) + 1;
+if (localCounts[rowKey] > (seenCounts[rowKey] || 0)) {
+seenCounts[rowKey] = localCounts[rowKey];
+merged.push(o);
 }
-return rows;
+});
+});
+return merged;
 }).then(function (rows) {
 delete websiteLookupInflight[key];
 if (rows && rows.length)
