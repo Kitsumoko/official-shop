@@ -1,3 +1,4 @@
+# 舊官網已搬移至 https://kitsumoko-official-shop.pages.dev/
+# 頁面已設 noindex；允許抓取是為了讓搜尋引擎讀到 noindex 並移除舊網址。
 User-agent: *
 Allow: /
-Sitemap: https://kitsumoko.github.io/official-shop/sitemap.xml
